@@ -7,7 +7,6 @@ stack_up
 put_lineage $LIN_A owner
 put_machine owner $LIN_A
 put_database $LIN_A "$(date -u +%FT%TZ)"
-echo "{\"id\":\"$DB\",\"name\":\"shop\",\"key\":\"$KEY\"}" >"$TMP/kit.json"
 add_pg owner $IMAGE
 within 40 started owner
 
@@ -22,12 +21,6 @@ archive_all() { # VM
   local seg; seg=$(on "$1" "select pg_walfile_name(pg_current_wal_lsn())")
   on "$1" "select pg_switch_wal()" >/dev/null
   within 30 sh -c "[ \"\$(docker exec $P-$1 psql -U postgres -XAtc \"select last_archived_wal >= '$seg' from pg_stat_archiver\")\" = t ]"
-}
-# restore MACHINE ARGS...: prints the exit code. The output goes to files.
-restore() {
-  local name=$1 code=0; shift
-  akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$name" "$@" >"$TMP/$name.out" 2>"$TMP/$name.err" || code=$?
-  echo $code
 }
 show() { cat "$TMP/$1.err" "$TMP/$1.out" | cut -c1-400 | sed 's/^/      /'; }
 # owned MACHINE: the lineage that its record names.

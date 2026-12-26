@@ -114,6 +114,7 @@ vm() { local name=$1; shift; docker exec $P-$name "$@"; }
 # add_pg NAME DOCKER-ARGS...: a VM with the Postgres image. VMKEY replaces KEY.
 KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 IMAGE=akuda-postgres:local
+echo "{\"id\":\"$DB\",\"name\":\"shop\",\"key\":\"$KEY\"}" >"$TMP/kit.json"
 add_pg() {
   local name=$1; shift
   add_vm "$name" --init -e AKUDA_GATEWAY=$GW -e AKUDA_BUCKET=$BUCKET -e WALG_LIBSODIUM_KEY="${VMKEY-$KEY}" -e POSTGRES_PASSWORD=local "$@"
@@ -135,6 +136,13 @@ put_database() {
 # akuda ARGS...: the CLI as the operator runs it, with Docker for virtax.
 akuda() {
   R2_ENDPOINT=$R2_ENDPOINT R2_BUCKET=$BUCKET AKUDA_GATEWAY=$GW AKUDA_DEV_DOCKER=$TMP/docker.json bin/akuda-dev "$@"
+}
+
+# restore MACHINE ARGS...: prints the exit code. The output goes to files.
+restore() {
+  local name=$1 code=0; shift
+  akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$name" "$@" >"$TMP/$name.out" 2>"$TMP/$name.err" || code=$?
+  echo $code
 }
 
 # put_machine NAME OWN [READ [UNTIL]]

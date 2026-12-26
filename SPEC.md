@@ -412,6 +412,9 @@ Each test is a script that builds its own database, breaks one thing, checks the
 - **Rows lost:** confirmed in the log, missing from the table.
 - **Seconds lost:** newest confirmed row minus newest restored row.
 - **Holes:** missing rows below the newest restored row. This must be zero.
+- **After the target:** with `--at`, rows inserted after the target. This must be zero, and so must the rows lost before it.
+
+Each row carries the database's own time, so the writer's clock does not matter. A row whose commit was not confirmed is tried again under the same number. If the writer reconnects to a database that no longer has the rows it confirmed, it stops, because writing on would hide the loss.
 
 **Benchmarks to publish**, each run five times with the median and worst case:
 
