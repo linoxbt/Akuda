@@ -118,3 +118,65 @@ func (b *Bucket) createJSON(ctx context.Context, key string, record any) error {
 	}
 	return b.putSmall(ctx, key, raw, "If-None-Match", "*")
 }
+
+// Database is databases/<db_id>.json.
+type Database struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	PGMajor        int      `json:"pg_major"`
+	CPUs           int      `json:"cpus"`
+	Memory         string   `json:"memory"`
+	DataDisk       string   `json:"data_disk"`
+	CurrentLineage string   `json:"current_lineage"`
+	History        []Tenure `json:"history"`
+}
+
+// Tenure says since when a lineage is the database's current one. It ends where
+// the next one begins.
+type Tenure struct {
+	Lineage string    `json:"lineage"`
+	From    time.Time `json:"from"`
+}
+
+var databaseID = regexp.MustCompile(`^db_[A-Za-z0-9]{1,64}$`)
+
+func databaseKey(id string) (string, error) {
+	if !databaseID.MatchString(id) {
+		return "", fmt.Errorf("database ID %q is not valid", id)
+	}
+	return "akuda/v1/databases/" + id + ".json", nil
+}
+
+// GetDatabase reads a database record, and the version that ReplaceDatabase
+// needs. The error is ErrNotFound only if there is none.
+func (b *Bucket) GetDatabase(ctx context.Context, id string) (d Database, version string, err error) {
+	key, err := databaseKey(id)
+	if err != nil {
+		return d, "", err
+	}
+	raw, version, err := b.getSmall(ctx, key)
+	if err != nil {
+		return d, "", err
+	}
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return d, "", fmt.Errorf("%s: %w", key, err)
+	}
+	if d.ID != id || version == "" {
+		return d, "", fmt.Errorf("%s is about database %q, version %q", key, d.ID, version)
+	}
+	return d, version, nil
+}
+
+// ReplaceDatabase writes a database record over the version that was read. It
+// returns ErrConflict if the record has changed since.
+func (b *Bucket) ReplaceDatabase(ctx context.Context, d Database, version string) error {
+	key, err := databaseKey(d.ID)
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	return b.putSmall(ctx, key, raw, "If-Match", version)
+}

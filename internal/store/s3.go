@@ -100,7 +100,11 @@ func (b *Bucket) Do(ctx context.Context, r Request) (*http.Response, error) {
 	if err := b.signer.SignHTTP(ctx, b.creds, req, hash, "s3", "auto", time.Now()); err != nil {
 		return nil, err
 	}
-	return b.client.Do(req)
+	resp, err := b.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return resp, nil
 }
 
 var (
@@ -108,6 +112,9 @@ var (
 	ErrNotFound = errors.New("object does not exist")
 	// ErrConflict means that a conditional write found another state.
 	ErrConflict = errors.New("object exists or has changed")
+	// ErrUnavailable means that the bucket gave no answer, or one that it may
+	// give differently a little later.
+	ErrUnavailable = errors.New("the bucket is not available")
 )
 
 // ErrorCode reads the code of an S3 error answer, such as NoSuchKey.
@@ -142,7 +149,7 @@ func (b *Bucket) getSmall(ctx context.Context, key string) (body []byte, etag st
 		// must not read as "this machine owns nothing".
 		return nil, "", ErrNotFound
 	}
-	return nil, "", fmt.Errorf("get %s: bucket answered %d %s", key, resp.StatusCode, ErrorCode(body))
+	return nil, "", answerError("get "+key, resp.StatusCode, body)
 }
 
 func (b *Bucket) putSmall(ctx context.Context, key string, body []byte, condition, value string) error {
@@ -161,5 +168,13 @@ func (b *Bucket) putSmall(ctx context.Context, key string, body []byte, conditio
 	case http.StatusPreconditionFailed, http.StatusConflict:
 		return ErrConflict
 	}
-	return fmt.Errorf("put %s: bucket answered %d %s", key, resp.StatusCode, ErrorCode(answer))
+	return answerError("put "+key, resp.StatusCode, answer)
+}
+
+func answerError(what string, status int, body []byte) error {
+	err := fmt.Errorf("%s: bucket answered %d %s", what, status, ErrorCode(body))
+	if status >= 500 || status == http.StatusTooManyRequests {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return err
 }

@@ -36,10 +36,13 @@ func FromEnv() (Config, error) {
 	return c, nil
 }
 
+// ValidKey says whether key can be a database's encryption key.
+func ValidKey(key string) bool { return hexKey.MatchString(key) }
+
 // Environ is the environment for WAL-G, for one lineage.
 func (c Config) Environ(lineage string) ([]string, error) {
 	// Without a key WAL-G uploads plaintext and reports success.
-	if !hexKey.MatchString(c.Key) {
+	if !ValidKey(c.Key) {
 		return nil, errors.New("WALG_LIBSODIUM_KEY must be 64 hex digits: refusing to run without encryption")
 	}
 	if !policy.ValidLineageID(lineage) {
@@ -90,7 +93,11 @@ var backupSettings = []string{
 	"S3_MAX_THROTTLING_RETRY_DELAY=30000",
 	"UPLOAD_CONCURRENCY=4",
 	"WALG_UPLOAD_CONCURRENCY=4",
-	"WALG_DOWNLOAD_CONCURRENCY=4",
+	// A file that does not decrypt or unpack is damaged, or the key is wrong. By
+	// default WAL-G would try for over an hour. With these two settings it tries
+	// once more after a minute.
+	"WALG_DOWNLOAD_CONCURRENCY=2",
+	"WALG_DOWNLOAD_FILE_RETRIES=0",
 	"PGHOST=/var/run/postgresql",
 	"PGUSER=postgres",
 }

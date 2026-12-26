@@ -272,7 +272,7 @@ Step 4 is the safety guarantee. Step 5 is housekeeping. The system must stay saf
 2. Refuse a target outside the window and print the window.
 3. Check that WAL is continuous from the chosen backup to the target. A gap stops the restore here.
 4. Create a machine with no public port. Grant it read access to the old lineage for 6 hours and ownership of a new one.
-5. Fetch the newest base backup that finished before the target.
+5. Fetch the newest base backup that finished before the target. If the database was restored before, use the lineage that was current at the target, from `history`.
 6. Write `recovery.signal` and these settings, then start Postgres:
 
 ```ini
@@ -285,7 +285,11 @@ recovery_target_action = 'promote'
 8. Take a base backup into the new lineage.
 9. Switch `current_lineage` with `If-Match`, route the port and print the measured times.
 
-Without `--at`, omit the target and recover everything available.
+The settings go on Postgres's command line and not in a file, because files end up in the next base backup, and a restore from that would stop at the old target again. `recovery_target_timeline` is `current`, the timeline that step 3 checked.
+
+Without `--at`, omit the target and recover everything available. Then also check that recovery got as far as the newest segment in the listing, because Postgres takes a segment that vanished in between for the end of the archive.
+
+With `--at`, Postgres needs to see a commit after the target. If the database was idle from the target to the end of the archive, the restore fails loudly and says that `--latest` gives the same data.
 
 **The exit-code trap.** Postgres reads an ordinary nonzero exit from `restore_command` as “no more WAL”. A network failure would then end recovery early and silently lose data. `akuda-wal fetch` must separate the two cases:
 
@@ -356,7 +360,7 @@ It starts a base backup every 6 hours by default and connects to Postgres over t
 | `akuda prune shop --keep 7` | Delete old backups, dry run unless `--yes` |
 | `akuda doctor` | Check virtax, services, bucket and clock |
 
-Every command supports `--json`. Exit codes follow `vx`: 0 success, 2 bad input, 3 not found, 4 not allowed now, 7 unavailable. Akuda adds 10 for “restored but failed verification”.
+Every command supports `--json`. Exit codes follow `vx`: 0 success, 2 bad input, 3 not found, 4 not allowed now, 7 unavailable. Akuda adds 1 for any other failure and 10 for “restored but failed verification”.
 
 `status` prints one of three states: `PROTECTED`, `UNPROTECTED` (no complete base backup in this lineage) or `LAGGING` (oldest unarchived write is over 60 seconds old).
 

@@ -1,0 +1,296 @@
+package restore
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/linoxbt/akuda/internal/policy"
+	"github.com/linoxbt/akuda/internal/store"
+	"github.com/linoxbt/akuda/internal/vx"
+)
+
+// readGrant is how long the new machine may read the old lineage.
+const readGrant = 6 * time.Hour
+
+// Runner restores databases.
+type Runner struct {
+	Bucket   *store.Bucket
+	Machines vx.Machines
+	Gateway  string // the gateway's URL, as machines reach it
+	Log      func(format string, args ...any)
+}
+
+// Options say what to restore.
+type Options struct {
+	DB     string     // ID
+	Key    string     // the encryption key from the recovery kit
+	Name   string     // of the new machine
+	Target *time.Time // nil for everything that the archive has
+}
+
+// Report is the result of a restore.
+type Report struct {
+	Database   string     `json:"database"`
+	From       string     `json:"from_lineage"`
+	Backup     string     `json:"backup"`
+	Lineage    string     `json:"lineage"`
+	Machine    string     `json:"machine"`
+	Target     *time.Time `json:"target"`
+	LastCommit *time.Time `json:"last_commit"`
+	Seconds    Timings    `json:"seconds"`
+}
+
+// Timings are in seconds.
+type Timings struct {
+	Recovery float64 `json:"recovery"` // from the start until Postgres takes writes
+	Verify   float64 `json:"verify"`
+	Backup   float64 `json:"backup"`
+	Total    float64 `json:"total"`
+}
+
+// ErrVerify means that the database came up, but is not what was asked for.
+var ErrVerify = errors.New("restored, but the verification failed")
+
+// Plan reads the archive and decides what to restore from. It changes nothing.
+func (r Runner) Plan(ctx context.Context, o Options) (Plan, error) {
+	db, _, err := r.Bucket.GetDatabase(ctx, o.DB)
+	if err != nil {
+		return Plan{}, fmt.Errorf("database %s: %w", o.DB, err)
+	}
+	return r.plan(ctx, db, o.Target)
+}
+
+func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) (Plan, error) {
+	lineage, err := LineageAt(db, target)
+	if err != nil {
+		return Plan{}, err
+	}
+	archive, err := ReadArchive(ctx, r.Bucket, lineage)
+	if err != nil {
+		return Plan{}, err
+	}
+	return Choose(archive, target)
+}
+
+// Run restores a database onto a new machine and makes that the current one.
+// Until the last step the database record still names the old lineage, so a
+// failed restore changes nothing for the database. It leaves the new machine for
+// a look.
+func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
+	start := time.Now()
+	db, version, err := r.Bucket.GetDatabase(ctx, o.DB)
+	if err != nil {
+		return Report{}, fmt.Errorf("database %s: %w", o.DB, err)
+	}
+	plan, err := r.plan(ctx, db, o.Target)
+	if err != nil {
+		return Report{}, err
+	}
+	r.Log("%s can be restored to %s", plan.Lineage, plan.Window)
+	r.Log("using %s and the WAL up to %s", plan.Backup.Name, plan.Through)
+
+	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: newLineageID(start), Target: o.Target}
+	env := map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name(), "AKUDA_RESTORE_BACKUP": plan.Backup.Name}
+	if o.Target != nil {
+		env["AKUDA_RESTORE_TARGET"] = o.Target.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
+	}
+	report.Machine, err = r.Machines.Create(ctx, vx.MachineSpec{
+		Name: o.Name, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
+		Env: env, Secrets: map[string]string{"WALG_LIBSODIUM_KEY": o.Key},
+	})
+	if err != nil {
+		return report, fmt.Errorf("create the machine: %w", err)
+	}
+	r.Log("machine %s will own %s", report.Machine, report.Lineage)
+	if err := r.finish(ctx, db, version, plan, start, &report); err != nil {
+		return report, fmt.Errorf("%w\nThe record of %s is unchanged. Machine %s is left for a look", err, db.Name, report.Machine)
+	}
+	report.Seconds.Total = time.Since(start).Seconds()
+	return report, nil
+}
+
+func (r Runner) finish(ctx context.Context, db store.Database, version string, plan Plan, start time.Time, report *Report) error {
+	// The machine waits for its record, so that comes last.
+	now := time.Now().UTC()
+	until := now.Add(readGrant)
+	if err := r.Bucket.CreateLineage(ctx, store.Lineage{
+		ID: report.Lineage, DB: db.ID, OwnerMachine: report.Machine, Reason: "restore",
+		Parent: &plan.Lineage, RestoredTo: report.Target, CreatedAt: now,
+	}); err != nil {
+		return fmt.Errorf("write the lineage record: %w", err)
+	}
+	if err := r.Bucket.CreateMachine(ctx, store.Machine{
+		Machine: report.Machine, Own: &report.Lineage, Read: []string{plan.Lineage}, ReadUntil: &until,
+	}); err != nil {
+		return fmt.Errorf("write the machine record: %w", err)
+	}
+
+	if err := r.waitForRecovery(ctx, report.Machine); err != nil {
+		return err
+	}
+	report.Seconds.Recovery = time.Since(start).Seconds()
+	r.Log("recovery has ended after %.0f s, verifying", report.Seconds.Recovery)
+
+	step := time.Now()
+	out, code, err := r.Machines.Exec(ctx, report.Machine, "postgres", "akuda-verify")
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrVerify, err)
+	}
+	if code != 0 {
+		return fmt.Errorf("%w: %s", ErrVerify, strings.TrimSpace(out))
+	}
+	state, err := parseState(out)
+	if err == nil {
+		report.LastCommit = state.LastCommit
+		err = checkState(state, plan, report.Target)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrVerify, err)
+	}
+	report.Seconds.Verify = time.Since(step).Seconds()
+
+	r.Log("verified, taking the first base backup into %s", report.Lineage)
+	step = time.Now()
+	out, code, err = r.Machines.Exec(ctx, report.Machine, "postgres", "akuda-wal", "backup")
+	if err != nil {
+		return fmt.Errorf("the first base backup: %w", err)
+	}
+	if code != 0 {
+		return fmt.Errorf("the first base backup failed: %s", tail(out, 5))
+	}
+	report.Seconds.Backup = time.Since(step).Seconds()
+
+	db.CurrentLineage = report.Lineage
+	db.History = append(db.History, store.Tenure{Lineage: report.Lineage, From: time.Now().UTC()})
+	if err := r.Bucket.ReplaceDatabase(ctx, db, version); err != nil {
+		return fmt.Errorf("switch the database record: %w", err)
+	}
+	return nil
+}
+
+// waitForRecovery returns nil once Postgres accepts writes.
+func (r Runner) waitForRecovery(ctx context.Context, machine string) error {
+	for {
+		out, code, err := r.Machines.Exec(ctx, machine, "postgres", "psql", "-U", "postgres", "-XAtc", "select pg_is_in_recovery()")
+		if err == nil && code == 0 && strings.TrimSpace(out) == "f" {
+			return nil
+		}
+		running, err := r.Machines.Running(ctx, machine)
+		if err != nil {
+			return err
+		}
+		if !running {
+			logs, err := r.Machines.Logs(ctx, machine, 200)
+			if err != nil {
+				logs = err.Error()
+			}
+			return fmt.Errorf("the recovery failed:\n%s", explain(logs))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// explain picks the lines that say why the machine stopped.
+func explain(logs string) string {
+	var why []string
+	for line := range strings.Lines(logs) {
+		if strings.Contains(line, "does not exist") {
+			continue // the normal end of the archive
+		}
+		if strings.Contains(line, "FATAL") || strings.HasPrefix(line, "akuda-wal:") || strings.HasPrefix(line, "ERROR") {
+			why = append(why, line)
+		}
+	}
+	if strings.Contains(logs, "recovery ended before configured recovery target was reached") {
+		why = append(why, "No commit after the target has been archived. If the database was idle then, --latest gives the same data.\n")
+	}
+	if len(why) == 0 {
+		return tail(logs, 10)
+	}
+	return tail(strings.Join(why, ""), 10)
+}
+
+func tail(text string, lines int) string {
+	all := strings.Split(strings.TrimSpace(text), "\n")
+	return strings.Join(all[max(0, len(all)-lines):], "\n")
+}
+
+// state is what akuda-verify prints once its own checks have passed.
+type state struct {
+	RecoveryEnded bool       `json:"recovery_ended"`
+	LastCommit    *time.Time `json:"last_commit"`
+	ReplayedTo    string     `json:"replayed_to"`
+}
+
+func parseState(out string) (state, error) {
+	var s state
+	line := tail(out, 1)
+	if err := json.Unmarshal([]byte(line), &s); err != nil {
+		return s, fmt.Errorf("akuda-verify printed %q", line)
+	}
+	return s, nil
+}
+
+// checkState compares the restored database with what was asked for.
+func checkState(s state, plan Plan, target *time.Time) error {
+	if !s.RecoveryEnded {
+		return errors.New("the database is still in recovery")
+	}
+	if target != nil {
+		if s.LastCommit != nil && s.LastCommit.After(*target) {
+			return fmt.Errorf("the last commit is of %s, after the target", s.LastCommit.UTC().Format(time.RFC3339Nano))
+		}
+		return nil
+	}
+	// Postgres takes a segment that has vanished for the end of the archive, so
+	// check that it got as far as the listing did.
+	replayed, err := parseLSN(s.ReplayedTo)
+	if err != nil {
+		return err
+	}
+	if start := plan.Through.Number * (16 << 20); replayed <= start {
+		return fmt.Errorf("recovery ended at %s, before WAL segment %s", s.ReplayedTo, plan.Through)
+	}
+	return nil
+}
+
+func parseLSN(text string) (uint64, error) {
+	high, low, ok := strings.Cut(text, "/")
+	h, err1 := strconv.ParseUint(high, 16, 32)
+	l, err2 := strconv.ParseUint(low, 16, 32)
+	if !ok || err1 != nil || err2 != nil {
+		return 0, fmt.Errorf("%q is not a WAL position", text)
+	}
+	return h<<32 | l, nil
+}
+
+// newLineageID returns a new ID in the form of a ULID: time first, then chance.
+func newLineageID(now time.Time) string {
+	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	var raw [16]byte
+	binary.BigEndian.PutUint64(raw[:8], uint64(now.UnixMilli())<<16)
+	rand.Read(raw[6:])
+	high, low := binary.BigEndian.Uint64(raw[:8]), binary.BigEndian.Uint64(raw[8:])
+	id := make([]byte, 26)
+	for i := 25; i >= 0; i-- {
+		id[i] = digits[low&31]
+		low = low>>5 | high<<59
+		high >>= 5
+	}
+	lineage := "lin_" + string(id)
+	if !policy.ValidLineageID(lineage) {
+		panic("bad lineage ID " + lineage)
+	}
+	return lineage
+}

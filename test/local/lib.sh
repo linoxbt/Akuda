@@ -20,6 +20,7 @@ GW=http://$SUBNET.1:9000
 lineage() { echo "lin_01$(head -c 400 /dev/urandom | tr -dc 0-9A-HJKMNP-TV-Z | head -c 24)"; }
 LIN_A=$(lineage)
 LIN_B=$(lineage)
+DB=db_t$RUN
 failed=0
 vms=0
 
@@ -42,8 +43,13 @@ cleanup() {
   docker network rm $P-vms >/dev/null 2>&1 || true
   docker rmi $P-gw:dev >/dev/null 2>&1 || true
   if [[ "${AKUDA_TEST_R2:-}" == 1 && "${KEEP:-}" != 1 ]]; then
-    local prefix key n=0
-    for prefix in akuda/v1/lineages/$LIN_A/ akuda/v1/lineages/$LIN_B/ akuda/v1/machines/${M}_; do
+    local prefix key n=0 lineages="$LIN_A $LIN_B"
+    # A restore makes lineages of its own. The records of this run's machines
+    # name them.
+    for key in $(keys "akuda/v1/machines/${M}_"); do
+      lineages+=" $(operator GET "/$key" | grep -o '"own":"lin_[0-9A-Z]*"' | cut -d'"' -f4)"
+    done
+    for prefix in $(printf 'akuda/v1/lineages/%s/ ' $(tr ' ' '\n' <<<"$lineages" | sort -u)) akuda/v1/databases/$DB.json akuda/v1/machines/${M}_; do
       for key in $(keys "$prefix"); do operator DELETE "/$key" >/dev/null && n=$((n + 1)); done
     done
     echo "removed the $n objects of this run from the bucket"
@@ -87,6 +93,7 @@ stack_up() {
   fi
   echo '{}' >"$TMP/callers.json"
   echo "{\"port\":9000,\"metrics_port\":${METRICS#*:},\"bucket\":\"$BUCKET\",\"endpoint\":\"$R2_ENDPOINT\"}" >"$TMP/config.json"
+  echo "{\"network\":\"$P-vms\",\"subnet\":\"$SUBNET\",\"image\":\"$IMAGE\",\"callers\":\"$TMP/callers.json\",\"prefix\":\"$P-\",\"id_prefix\":\"${M}_\"}" >"$TMP/docker.json"
   # The container has its own CA list, and this machine may need another one and
   # a proxy to reach the internet.
   docker run -d --name $P-gw --network host -v "$TMP:/etc/akuda:ro" -e R2_KEY_ID -e R2_SECRET \
@@ -119,6 +126,16 @@ wal() { local name=$1 code=0; shift; docker exec -u postgres $P-$name akuda-wal 
 
 # put_lineage LINEAGE OWNER
 put_lineage() { operator PUT /akuda/v1/lineages/$1/meta.json --data-binary "{\"id\":\"$1\",\"owner_machine\":\"${M}_$2\"}"; }
+
+# put_database LINEAGE FROM: the record of the database "shop".
+put_database() {
+  operator PUT /akuda/v1/databases/$DB.json --data-binary "{\"id\":\"$DB\",\"name\":\"shop\",\"pg_major\":17,\"cpus\":1,\"memory\":\"1G\",\"data_disk\":\"20G\",\"current_lineage\":\"$1\",\"history\":[{\"lineage\":\"$1\",\"from\":\"$2\"}]}"
+}
+
+# akuda ARGS...: the CLI as the operator runs it, with Docker for virtax.
+akuda() {
+  R2_ENDPOINT=$R2_ENDPOINT R2_BUCKET=$BUCKET AKUDA_GATEWAY=$GW AKUDA_DEV_DOCKER=$TMP/docker.json bin/akuda-dev "$@"
+}
 
 # put_machine NAME OWN [READ [UNTIL]]
 put_machine() {
