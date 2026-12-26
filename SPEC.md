@@ -178,9 +178,12 @@ AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED
 WALG_COMPRESSION_METHOD=zstd
 WALG_LIBSODIUM_KEY_TRANSFORM=hex
 WALG_PREVENT_WAL_OVERWRITE=true
+TOTAL_BG_UPLOADED_LIMIT=1            # each WAL push confirms its own file, see below
 # WALG_LIBSODIUM_KEY comes from the database's own virtax secret
 # WALG_S3_PREFIX is set by akuda-wal from the machine's lineage
 ```
+
+`akuda-wal` refuses to run without a valid key, because WAL-G would upload plaintext and report success. It also turns WAL-G's background uploads off. WAL-G notes those in a file in the data directory and later trusts it without asking the bucket, but a fork or a restored copy has that file and a different archive.
 
 ## Bucket layout and records
 
@@ -292,7 +295,7 @@ Without `--at`, omit the target and recover everything available.
 | 74, file not in archive | 1 | Normal end of recovery |
 | Anything else, after 5 retries | 255 | Recovery aborts, nothing is promoted |
 
-Postgres documents that shell-level failures such as “command not found” abort recovery. That exit 255 does the same is an assumption, and test F7 must confirm it.
+Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. Test F7 must still confirm it in a full restore.
 
 ### Drill
 

@@ -244,6 +244,21 @@ func TestBucketFaultsAreNotMissingObjects(t *testing.T) {
 	}
 }
 
+// TestMissingBucketDuringRestore: WAL-G asks with HEAD whether a segment exists,
+// and a 404 to HEAD does not say what is missing. The lookup of the read grant,
+// which comes before every read, has to notice that it is the bucket.
+func TestMissingBucketDuringRestore(t *testing.T) {
+	g := newRig(t)
+	g.who.id = "m-restore"
+	g.bucket.objects["/test/akuda/v1/machines/m-restore.json"] = `{"machine":"m-restore","own":"` + linB + `","read":["` + linA + `"],"read_until":"` +
+		time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}`
+	g.bucket.objects["/test/akuda/v1/lineages/"+linB+"/meta.json"] = `{"id":"` + linB + `","owner_machine":"m-restore"}`
+	g.want(404, "HEAD", walA, "")
+	g.want(200, "GET", "/whoami", "") // the machine is known as the owner of B by now
+	g.bucket.set(func(w http.ResponseWriter, r *http.Request) bool { s3Error(w, 404, "NoSuchBucket"); return true })
+	g.want(503, "HEAD", walA, "")
+}
+
 func TestWhatIsRemembered(t *testing.T) {
 	g := newRig(t)
 	recordsDown := func(w http.ResponseWriter, r *http.Request) bool {
