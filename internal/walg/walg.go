@@ -83,6 +83,30 @@ var fetchSettings = []string{
 	"S3_RESPONSE_HEADER_TIMEOUT=15",
 }
 
+// A base backup is long, so WAL-G rides out short trouble by itself. It uploads
+// parts of 20 MB from memory, and 4 at a time leaves room in a 1 GB machine.
+var backupSettings = []string{
+	"S3_MAX_RETRIES=8",
+	"S3_MAX_THROTTLING_RETRY_DELAY=30000",
+	"UPLOAD_CONCURRENCY=4",
+	"WALG_UPLOAD_CONCURRENCY=4",
+	"WALG_DOWNLOAD_CONCURRENCY=4",
+	"PGHOST=/var/run/postgresql",
+	"PGUSER=postgres",
+}
+
+// PushBackup takes a full base backup of the running Postgres. It returns what
+// Push returns.
+func PushBackup(ctx context.Context, environ []string, dataDir string) (int, error) {
+	return run(ctx, append(environ, backupSettings...), "backup-push", dataDir)
+}
+
+// FetchBackup writes a base backup into an empty directory. The name can be
+// LATEST. It returns what Push returns.
+func FetchBackup(ctx context.Context, environ []string, name, dataDir string) (int, error) {
+	return run(ctx, append(environ, backupSettings...), "backup-fetch", dataDir, name)
+}
+
 // Push archives a WAL file. It returns WAL-G's exit code, or -1 if WAL-G did not
 // start or was killed.
 func Push(ctx context.Context, environ []string, path string) (int, error) {

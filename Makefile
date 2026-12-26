@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local
+.PHONY: build build-dev images test local local-r2
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/...
@@ -21,3 +21,11 @@ test:
 local: images build-dev
 	test/local/gateway.sh
 	test/local/wal.sh
+	test/local/backup.sh
+
+# The same against the real bucket in R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+# R2_SECRET. Callers are still identified by a file and not by virtax.
+local-r2: images build-dev
+	AKUDA_TEST_R2=1 test/local/gateway.sh
+	AKUDA_TEST_R2=1 test/local/wal.sh
+	AKUDA_TEST_R2=1 test/local/backup.sh

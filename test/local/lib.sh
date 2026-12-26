@@ -1,26 +1,53 @@
-# Shared by the local tests: a gateway between a closed network of "VMs" and a
-# local stand-in for R2 (Versity). Callers are identified by a file in place of
-# virtax. What passes here is a local check, not a final result.
+# Shared by the local tests: a gateway for a closed network of "VMs".
+#
+# The bucket is a stand-in (Versity), or the real R2 bucket in R2_BUCKET if
+# AKUDA_TEST_R2=1. Callers are identified by a file in place of virtax, so what
+# passes here is never a final result.
+#
+# On R2 each run makes its own lineages and machines, and removes only those.
+# KEEP=1 leaves them for a look.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-P=akuda-t$$
+RUN=$$$RANDOM
+P=akuda-t$RUN
+M=mch_t$RUN
 TMP=$(mktemp -d)
 chmod 755 "$TMP"
 SUBNET=172.31.$((RANDOM % 200 + 20))
-BUCKET=akuda-local
-S3_KEY=local$RANDOM
-S3_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)
-LIN_A=lin_01JAAAAAAAAAAAAAAAAAAAAAAA
-LIN_B=lin_01JBBBBBBBBBBBBBBBBBBBBBBB
-GW=http://$SUBNET.2:9000
+METRICS=127.0.0.1:$((RANDOM % 10000 + 20000))
+GW=http://$SUBNET.1:9000
+lineage() { echo "lin_01$(head -c 400 /dev/urandom | tr -dc 0-9A-HJKMNP-TV-Z | head -c 24)"; }
+LIN_A=$(lineage)
+LIN_B=$(lineage)
 failed=0
 vms=0
 
+if [[ "${AKUDA_TEST_R2:-}" == 1 ]]; then
+  : "${R2_ENDPOINT:?}" "${R2_BUCKET:?}" "${R2_KEY_ID:?}" "${R2_SECRET:?}"
+  R2_ENDPOINT=${R2_ENDPOINT%/}
+  WHERE="real R2"
+else
+  R2_ENDPOINT=http://127.0.0.1:$((RANDOM % 10000 + 30000))
+  R2_BUCKET=akuda-local
+  R2_KEY_ID=local$RANDOM
+  R2_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)
+  WHERE="stand-in for R2, so this is a rehearsal"
+fi
+export R2_KEY_ID R2_SECRET # for docker -e NAME, which keeps the values off command lines
+BUCKET=$R2_BUCKET
+
 cleanup() {
   docker ps -aq --filter "name=^$P-" | xargs -r docker rm -fv >/dev/null 2>&1 || true
-  docker network rm $P-vms $P-out >/dev/null 2>&1 || true
+  docker network rm $P-vms >/dev/null 2>&1 || true
   docker rmi $P-gw:dev >/dev/null 2>&1 || true
+  if [[ "${AKUDA_TEST_R2:-}" == 1 && "${KEEP:-}" != 1 ]]; then
+    local prefix key n=0
+    for prefix in akuda/v1/lineages/$LIN_A/ akuda/v1/lineages/$LIN_B/ akuda/v1/machines/${M}_; do
+      for key in $(keys "$prefix"); do operator DELETE "/$key" >/dev/null && n=$((n + 1)); done
+    done
+    echo "removed the $n objects of this run from the bucket"
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -36,47 +63,66 @@ within() {
   until "$@" >/dev/null 2>&1; do ((SECONDS < end)) || return 1; sleep 0.3; done
 }
 
-# operator METHOD KEY [BODY]: straight to the bucket, with the bucket's keys.
+# operator METHOD PATH [CURL-ARGS...]: straight to the bucket, with its keys.
 operator() {
-  docker exec -i $P-op curl -sS --fail-with-body --retry 10 --retry-connrefused --retry-delay 1 -X "$1" \
-    --aws-sigv4 aws:amz:auto:s3 --user "$S3_KEY:$S3_SECRET" ${3+--data-binary "$3"} "http://$P-s3:9000/$BUCKET$2"
+  local method=$1 path=$2; shift 2
+  curl -sS --fail-with-body --retry 10 --retry-connrefused --retry-delay 1 -X "$method" --aws-sigv4 aws:amz:auto:s3 \
+    -K <(printf 'user = "%s:%s"\n' "$R2_KEY_ID" "$R2_SECRET") "$@" "$R2_ENDPOINT/$BUCKET$path"
 }
+
+# keys PREFIX: the first 1000 object keys under it.
+keys() { operator GET "?list-type=2&prefix=${1//\//%2F}" | grep -o '<Key>[^<]*' | sed 's/<Key>//' || true; }
 
 stack_up() {
-  # The VMs' network has no way out, like egress "none".
-  docker network create --internal --subnet $SUBNET.0/24 $P-vms >/dev/null
-  docker network create $P-out >/dev/null
+  echo "--- bucket: $WHERE"
+  # The VMs' network has no way out, like egress "none". The gateway runs on the
+  # host and listens on the host's address in it, as a virtax host service does.
+  docker network create --internal --subnet $SUBNET.0/24 --gateway $SUBNET.1 $P-vms >/dev/null
   docker build -q -t $P-gw:dev --build-arg BINARY=akuda-gateway-dev -f images/gateway/Dockerfile . >/dev/null
-  docker run -d --name $P-s3 --network $P-out -e ROOT_ACCESS_KEY=$S3_KEY -e ROOT_SECRET_KEY="$S3_SECRET" \
-    versity/versitygw:latest --port :9000 --region auto posix /tmp >/dev/null
-  docker run -d --name $P-op --network $P-out --entrypoint sleep curlimages/curl:latest 1800 >/dev/null
-  operator PUT "" "<CreateBucketConfiguration><LocationConstraint>auto</LocationConstraint></CreateBucketConfiguration>" >/dev/null
-
+  if [[ "${AKUDA_TEST_R2:-}" != 1 ]]; then
+    docker run -d --name $P-s3 -p "${R2_ENDPOINT#http://}:9000" -e ROOT_ACCESS_KEY=$R2_KEY_ID -e ROOT_SECRET_KEY="$R2_SECRET" \
+      versity/versitygw:latest --port :9000 --region auto posix /tmp >/dev/null
+    until curl -s -o /dev/null "$R2_ENDPOINT"; do sleep 0.2; done
+    operator PUT "" --data-binary "<CreateBucketConfiguration><LocationConstraint>auto</LocationConstraint></CreateBucketConfiguration>" >/dev/null
+  fi
   echo '{}' >"$TMP/callers.json"
-  echo "{\"port\":9000,\"bucket\":\"$BUCKET\",\"endpoint\":\"http://$P-s3:9000\"}" >"$TMP/config.json"
-  docker create --name $P-gw --network $P-vms --ip $SUBNET.2 -v "$TMP:/etc/akuda:ro" \
-    -e R2_KEY_ID=$S3_KEY -e R2_SECRET="$S3_SECRET" $P-gw:dev \
-    --listen=0.0.0.0 --config=/etc/akuda/config.json --worker=/none --dev-callers=/etc/akuda/callers.json >/dev/null
-  docker network connect $P-out $P-gw
-  docker start $P-gw >/dev/null
+  echo "{\"port\":9000,\"metrics_port\":${METRICS#*:},\"bucket\":\"$BUCKET\",\"endpoint\":\"$R2_ENDPOINT\"}" >"$TMP/config.json"
+  # The container has its own CA list, and this machine may need another one and
+  # a proxy to reach the internet.
+  docker run -d --name $P-gw --network host -v "$TMP:/etc/akuda:ro" -e R2_KEY_ID -e R2_SECRET \
+    -e HTTPS_PROXY -e NO_PROXY -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
+    $P-gw:dev --listen=$SUBNET.1 --config=/etc/akuda/config.json --worker=/none --dev-callers=/etc/akuda/callers.json >/dev/null
 }
 
-# add_vm NAME DOCKER-ARGS...: a container that the gateway knows as mch_NAME.
+# add_vm NAME DOCKER-ARGS...: a container that the gateway knows as ${M}_NAME.
 add_vm() {
   local name=$1 address; shift
   vms=$((vms + 1)); address=$SUBNET.$((vms + 9))
-  sed -i "s|}\$|$([[ $vms -gt 1 ]] && echo ,)\"$address\":\"mch_$name\"}|" "$TMP/callers.json"
+  sed -i "s|}\$|$([[ $vms -gt 1 ]] && echo ,)\"$address\":\"${M}_$name\"}|" "$TMP/callers.json"
   docker run -d --name $P-$name --network $P-vms --ip $address "$@" >/dev/null
 }
 
 vm() { local name=$1; shift; docker exec $P-$name "$@"; }
 
+# add_pg NAME DOCKER-ARGS...: a VM with the Postgres image. VMKEY replaces KEY.
+KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+IMAGE=akuda-postgres:local
+add_pg() {
+  local name=$1; shift
+  add_vm "$name" --init -e AKUDA_GATEWAY=$GW -e AKUDA_BUCKET=$BUCKET -e WALG_LIBSODIUM_KEY="${VMKEY-$KEY}" -e POSTGRES_PASSWORD=local "$@"
+}
+started() { vm "$1" psql -h 127.0.0.1 -U postgres -c 'select 1'; }
+sql() { vm owner psql -U postgres -XAtc "$1"; }
+archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
+# wal VM ARGS...: runs akuda-wal as Postgres does, and prints its exit code.
+wal() { local name=$1 code=0; shift; docker exec -u postgres $P-$name akuda-wal "$@" >>"$TMP/wal.log" 2>&1 || code=$?; echo $code; }
+
 # put_lineage LINEAGE OWNER
-put_lineage() { operator PUT /akuda/v1/lineages/$1/meta.json "{\"id\":\"$1\",\"owner_machine\":\"mch_$2\"}"; }
+put_lineage() { operator PUT /akuda/v1/lineages/$1/meta.json --data-binary "{\"id\":\"$1\",\"owner_machine\":\"${M}_$2\"}"; }
 
 # put_machine NAME OWN [READ [UNTIL]]
 put_machine() {
   local read=[] until=null
   if [[ $# -gt 2 ]]; then read="[\"$3\"]"; until="\"${4:-$(date -u -d '+6 hours' +%FT%TZ)}\""; fi
-  operator PUT /akuda/v1/machines/mch_$1.json "{\"machine\":\"mch_$1\",\"own\":\"$2\",\"read\":$read,\"read_until\":$until}"
+  operator PUT /akuda/v1/machines/${M}_$1.json --data-binary "{\"machine\":\"${M}_$1\",\"own\":\"$2\",\"read\":$read,\"read_until\":$until}"
 }

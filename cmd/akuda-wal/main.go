@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 const usage = `usage:
   akuda-wal push FILE          archive a WAL file (archive_command)
   akuda-wal fetch NAME FILE    get a WAL file (restore_command)
+  akuda-wal backup             take a base backup of $PGDATA
+  akuda-wal fetch-backup NAME  write a base backup, or LATEST, to $PGDATA
   akuda-wal identity           wait until this machine owns a lineage
   akuda-wal check-new          fail if this machine's archive is in use`
 
@@ -35,6 +38,16 @@ func main() {
 			os.Exit(exitAbort)
 		}
 		os.Exit(fetch(run, time.Sleep, args[1], args[2]))
+
+	case len(args) == 1 && args[0] == "backup":
+		environ, err := environFor(pushLineage)
+		exitOn(err)
+		exitOnCode(walg.PushBackup(context.Background(), environ, os.Getenv("PGDATA")))
+
+	case len(args) == 2 && args[0] == "fetch-backup":
+		environ, err := environFor(fetchLineage)
+		exitOn(err)
+		exitOnCode(walg.FetchBackup(context.Background(), environ, args[1], os.Getenv("PGDATA")))
 
 	case len(args) == 1 && args[0] == "identity":
 		c, err := walg.FromEnv()
@@ -61,6 +74,20 @@ func main() {
 }
 
 func walgFor(pick func(gateway.Identity) (string, error)) (runner, error) {
+	environ, err := environFor(pick)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, args ...string) (int, error) {
+		if args[0] == "wal-push" {
+			return walg.Push(ctx, environ, args[1])
+		}
+		return walg.Fetch(ctx, environ, args[1], args[2])
+	}, nil
+}
+
+// environFor returns WAL-G's environment for the lineage that pick chooses.
+func environFor(pick func(gateway.Identity) (string, error)) ([]string, error) {
 	c, err := walg.FromEnv()
 	if err != nil {
 		return nil, err
@@ -73,16 +100,14 @@ func walgFor(pick func(gateway.Identity) (string, error)) (runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	environ, err := c.Environ(lineage)
-	if err != nil {
-		return nil, err
+	return c.Environ(lineage)
+}
+
+func exitOnCode(code int, err error) {
+	if err == nil && code != 0 {
+		err = fmt.Errorf("wal-g returned %d", code)
 	}
-	return func(ctx context.Context, args ...string) (int, error) {
-		if args[0] == "wal-push" {
-			return walg.Push(ctx, environ, args[1])
-		}
-		return walg.Fetch(ctx, environ, args[1], args[2])
-	}, nil
+	exitOn(err)
 }
 
 func exitOn(err error) {

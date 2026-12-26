@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Runs the gateway in containers against a local stand-in for R2 (Versity).
-#
-# This is a local check, not a final result. Callers are identified by a file in
-# place of virtax, and the bucket is not R2.
+# The gateway against curl. A local check, not a final result: see lib.sh.
 . "$(dirname "$0")/lib.sh"
 
 CURL=curlimages/curl:latest
@@ -19,13 +16,15 @@ put_machine restore $LIN_B $LIN_A
 code() { local name=$1; shift; vm "$name" curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-connrefused --retry-delay 1 "$@"; }
 
 echo "--- who calls"
-check "owner's identity"   "{\"machine\":\"mch_owner\",\"own\":\"$LIN_A\",\"read\":[]}" "$(vm owner curl -s --retry 5 --retry-connrefused --retry-delay 1 $GW/whoami)"
-check "fork's identity"    '{"machine":"mch_fork","own":null,"read":[]}' "$(vm fork curl -s $GW/whoami)"
-check "restore's identity" "{\"machine\":\"mch_restore\",\"own\":\"$LIN_B\",\"read\":[\"$LIN_A\"]}" "$(vm restore curl -s $GW/whoami)"
-check "caller not in the map" 403 "$(docker exec $P-op curl -s -o /dev/null -w '%{http_code}' http://$P-gw:9000/whoami)"
+check "owner's identity"   "{\"machine\":\"${M}_owner\",\"own\":\"$LIN_A\",\"read\":[]}" "$(vm owner curl -s --retry 5 --retry-connrefused --retry-delay 1 $GW/whoami)"
+check "fork's identity"    "{\"machine\":\"${M}_fork\",\"own\":null,\"read\":[]}" "$(vm fork curl -s $GW/whoami)"
+check "restore's identity" "{\"machine\":\"${M}_restore\",\"own\":\"$LIN_B\",\"read\":[\"$LIN_A\"]}" "$(vm restore curl -s $GW/whoami)"
+check "caller not in the map" 403 "$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' $GW/whoami)"
 
 echo "--- a VM has no way round the gateway"
-check "owner straight to the bucket" 000 "$(vm owner curl -s -o /dev/null -w '%{http_code}' -m 3 http://$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-out\").IPAddress}}" $P-s3):9000/ || true)"
+TARGET=$R2_ENDPOINT
+[[ "${AKUDA_TEST_R2:-}" == 1 ]] || TARGET=http://$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' $P-s3):9000
+check "owner straight to the bucket" 000 "$(vm owner curl -s -o /dev/null -w '%{http_code}' -m 3 $TARGET || true)"
 
 echo "--- 16 MiB segment"
 SEG=$GW/$BUCKET/$WALG/wal_005/000000010000000000000003
@@ -64,10 +63,10 @@ check "encoded slash" 403 "$(code owner --path-as-is $GW/$BUCKET/$WALG/..%2fmeta
 
 echo "--- log and metrics"
 docker logs $P-gw >"$TMP/log" 2>&1
-check "bucket secret in the log" 0 "$(grep -c -e "$S3_SECRET" -e "$S3_KEY" "$TMP/log" || true)"
-grep -m1 '"mch_fork".*put_object' "$TMP/log"
+check "bucket secret in the log" 0 "$(grep -c -e "$R2_SECRET" -e "$R2_KEY_ID" "$TMP/log" || true)"
+grep -m1 "\"${M}_fork\".*put_object" "$TMP/log"
 # The metrics are on the gateway's loopback only.
-check "metrics from a VM" 000 "$(vm owner curl -s -o /dev/null -w '%{http_code}' -m 3 ${GW%:*}:9001/ || true)"
-docker run --rm --network container:$P-gw $CURL -s http://127.0.0.1:9001/ | grep refused_writes
+check "metrics from a VM" 000 "$(vm owner curl -s -o /dev/null -w '%{http_code}' -m 3 ${GW%:*}:${METRICS#*:}/ || true)"
+curl -s http://$METRICS/ | grep refused_writes
 
 exit $failed
