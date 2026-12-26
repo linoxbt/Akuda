@@ -49,6 +49,10 @@ type Decision struct {
 	Status int // HTTP status to answer with when Allow is false
 	Role   Role
 	Reason string
+
+	// WriteOnce means that the upload may only create the object. The gateway
+	// must make the bucket enforce this, atomically, in the same request.
+	WriteOnce bool
 }
 
 func refuse(status int, role Role, reason string) Decision {
@@ -113,7 +117,10 @@ func Decide(f Facts, req Request, now time.Time) Decision {
 	case ActionPutObject, ActionCreateMultipart, ActionUploadPart,
 		ActionCompleteMultipart, ActionAbortMultipart:
 		if role == RoleOwner {
-			return Decision{Allow: true, Role: role, Reason: "owns lineage"}
+			// These two make an object appear. The rest only touch parts of an
+			// upload that is not an object yet.
+			once := req.Action == ActionPutObject || req.Action == ActionCompleteMultipart
+			return Decision{Allow: true, Role: role, Reason: "owns lineage", WriteOnce: once}
 		}
 		return refuse(http.StatusForbidden, role, "does not own lineage")
 

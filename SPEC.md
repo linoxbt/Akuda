@@ -309,7 +309,7 @@ The gateway is the only component that holds bucket keys. Every request follows 
 | `GET /whoami` | own identity | own identity | own identity, no role |
 | `GET`, `HEAD` in the lineage | allow | allow | 403 |
 | `LIST` with a prefix inside the lineage | allow | allow | 403 |
-| `PUT`, `POST`, multipart upload | allow | 403 | 403 |
+| `PUT`, `POST`, multipart upload | allow, once per object | 403 | 403 |
 | Abort own multipart upload | allow | 403 | 403 |
 | `DELETE` object | 403 | 403 | 403 |
 | Copy object, or any path outside `lineages/<id>/walg/` | 403 | 403 | 403 |
@@ -320,11 +320,12 @@ Rules for the implementation:
 - Call `WhoIs` on every request. Cache ownership by machine ID, never by IP address, because addresses get reused.
 - Cache positive ownership only. It never changes, so it cannot go stale.
 - Drop all incoming `Authorization` and `x-amz-security-token` headers before re-signing.
+- Write once: send `If-None-Match: *` with every `PutObject` and `CompleteMultipartUpload`, whatever the caller sent. R2 [evaluates it atomically](https://developers.cloudflare.com/r2/api/s3/api/) on both. An upload to an object that exists gets 412.
 - Stream bodies. Never hold a whole upload in memory.
 - Log machine ID, lineage, action, decision and bytes as JSON. Never log keys.
 - Expose Prometheus metrics: requests by decision, bytes, R2 latency, and refused writes by machine. Bind them to the worker’s loopback address only.
 
-Deletes are refused to every VM, so a compromised database cannot erase its own backups. Only the CLI prunes, using the operator’s credentials.
+Deletes and overwrites are refused to every VM, so a compromised database cannot erase its own backups. Only the CLI prunes, using the operator’s credentials.
 
 ### Guest service
 

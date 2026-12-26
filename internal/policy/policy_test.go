@@ -112,6 +112,26 @@ func TestGatewayTable(t *testing.T) {
 	}
 }
 
+// TestWriteOnce: an owner that could overwrite could erase its own backups.
+func TestWriteOnce(t *testing.T) {
+	for _, r := range []struct {
+		method, query string
+		want          bool
+	}{
+		{"PUT", "", true},
+		{"POST", "uploadId=u1", true},
+		{"PUT", "partNumber=1&uploadId=u1", false},
+		{"POST", "uploads=", false},
+		{"DELETE", "uploadId=u1", false},
+		{"GET", "", false},
+	} {
+		req, d := run(t, owner(), r.method, walgA+wal, r.query, nil)
+		if !d.Allow || d.WriteOnce != r.want {
+			t.Errorf("%s: allow = %v, write once = %v, want %v", req.Action, d.Allow, d.WriteOnce, r.want)
+		}
+	}
+}
+
 func TestWhoAmI(t *testing.T) {
 	for _, c := range []struct {
 		name  string
