@@ -9,6 +9,8 @@ a known secret would become `[removed]`.
 R2 bucket, where the test needs one. All of it ran on one Google Cloud
 `n2-standard-4` on 2026-12-27.
 
+**Phase 4 is not complete: F10 has only been rehearsed.**
+
 ## Phase 0: the ground
 
 | Test | What it proves | Result | Kind | Output |
@@ -88,11 +90,48 @@ only from outside the server, and no firewall port was opened. The tests connect
 to the machine's private address. In F1, the kill of `akuda-wal` itself did not
 break an upload: WAL-G finished it.
 
+**Superseded in Phase 4:** in F6 and F7 above, "the gateway was away ...: no"
+means that it did not answer, and it was asked only once, at the end. The runs in
+Phase 4 ask throughout.
+
+**Correction:** these runs reported nothing left on the server, which was true,
+but nobody had looked in the bucket. 111 objects of these tests were still there:
+restored lineages of the create test, and one F7 run that was cut off. They were
+traced to the tests and deleted.
+
+## Phase 4: forks
+
+The programs, the gateway and the boot disk are the build of commit `9201eb9`.
+`create` and F5 were recorded one commit later, `ba37c55`, which changes only the
+tests' cleanup and the spec.
+
+| Test | What it proves | Result | Kind | Output |
+| --- | --- | --- | --- | --- |
+| F2 Fork under load | The gateway refuses the fork's writes with 403, also with the parent's identity file and key. Nothing in the parent's archive is gone or differs, and it restores with 0 rows lost. The fork's WAL folder stays at 48 files with none waiting | Pass | Real | [f2](phase-4/f2.txt) |
+| F3 Fork without the guest service | Archiving stays on in the fork, and its own archiver gets 403. The parent's archive is as safe as in F2. WAL piles up in the fork until it is started again | Pass | Real | [f3](phase-4/f3.txt) |
+| F10 Old server comes back | **Not run. It needs a second server** | Open | | |
+| F10 rehearsal | On one server: the old machine comes back and writes to its old lineage only | OK | **Rehearsal** | [f10-rehearsal](phase-4/f10-rehearsal.txt) |
+| Drill, backup | `akuda drill` restores, checks and removes itself, may read and not write, and leaves the database alone. It records passed and failed drills. `akuda backup` and backups by schedule work. After `kill -9` a second run cleans up | Pass | Real | [drill](phase-4/drill.txt) |
+| F6 Gateway away for 5 minutes | Asked 654 times in 310 s at each of its two addresses, it never answered. The database confirmed 13,823 rows meanwhile, and 15,845 of 15,845 were restored | Pass | Real | [f6](phase-4/f6.txt) |
+| F7 Gateway stops during a restore | Asked 137 times in 65 s, it never answered, and nothing was promoted. After an outage of 31 s the restore goes on and loses nothing | Pass | Real | [f7](phase-4/f7.txt) |
+| create, kit, status, again | The guest service takes the first backup now, also when `akuda create` is killed | Pass | Real | [create-again](phase-4/create-again.txt) |
+| Phase 1 again | | Pass | Real | [phase1-again](phase-4/phase1-again.txt) |
+| Phase 2 again | `--latest`: 7.25 s lost, 0 holes. `--at`: 0 rows lost, 0 holes | Pass | Real | [phase2-again](phase-4/phase2-again.txt) |
+| F1, F4, F5, F9 again | | Pass | Real | [f1](phase-4/f1-again.txt) [f4](phase-4/f4-again.txt) [f5](phase-4/f5-again.txt) [f9](phase-4/f9-again.txt) |
+| Boot disk | Made from the commit, with the guest service in it | Pass | Real | [boot-disk](phase-4/boot-disk.txt) |
+| Unit tests | All packages, with vet and the race detector | Pass | Unit test | [unit-tests](phase-4/unit-tests.txt) |
+
+**A fork makes its parent wait.** virtax holds the machine while it copies its
+memory. In F2 and F3, which ran at the same time and wrote heavily, a client of
+the parent waited up to 5.9 s and 15.1 s for one commit. On a quiet server it was
+0.3 to 0.4 s; that measurement was a trial and is not recorded here. Phase 5
+measures it properly.
+
 ## Runs that failed, and what fixed them
 
 Times are UTC on 2026-12-27. No run lost committed data that was in the bucket or
-let a machine do what it may not. Two faults were in Akuda itself, both found in
-Phase 3. The others were in the tests and in one build script.
+let a machine do what it may not. Three faults were in Akuda itself, two found in
+Phase 3 and one in Phase 4. The others were in the tests and in one build script.
 
 | Run | What went wrong | Fix |
 | --- | --- | --- |
@@ -107,21 +146,26 @@ Phase 3. The others were in the tests and in one build script.
 | Create, 15:06, [log](phase-3/earlier/postgres-as-process-1.txt) | **A fault in Akuda, since Phase 1.** Postgres was process 1 of the machine. When `akuda create` was killed, the orphaned WAL-G ended too, Postgres took that for a crash and restarted, and archiving waited up to 60 s | The entrypoint's shell stays process 1 |
 | Create, before 15:11, [output](phase-3/earlier/create-failed-exit-code-check.txt) | The test wanted an exit code, but virtax keeps none for a machine stopped on request | Check the state, and the clean shutdown in the log |
 | F7, before 15:16, [output](phase-3/earlier/f7-failed-long-restart.txt) | **A fault in Akuda.** virtax took 30.8 s to restart the gateway, and the restore gave up after 30 s. It failed safely: nothing was promoted, and the record did not change | Five retries over 63 s instead of 30 s. The recorded run survives the same outage |
+| F2, 16:16, [output](phase-4/earlier/f2-failed-inherited-upload.txt) | **A fault in Akuda.** The fork woke in the middle of an upload of its parent. That upload hung on a connection the fork never had, so Postgres did not look at the new `archive_command`, and 47 segments waited. The gateway let nothing through. Also, the test's client had only 1 s to connect to a busy disk | The guest service ends inherited uploads. The client gets 4 s |
+| Create, 16:22, [output](phase-4/earlier/create-failed-port-counted.txt) | The test counted the port that `create` adds at the end as a surprise | Expect exactly the port |
+| Phase 2 again, 16:35, [output](phase-4/earlier/phase2-failed-beside-f5.txt) | A check counts the log followers of the whole server, and F5 ran beside it with its own | Record it alone |
+| Create and F5, 16:32 and 16:35, [create](phase-4/earlier/create-left-a-record.txt), [f5](phase-4/earlier/f5-left-copies.txt) | They passed, but said "Left in the bucket: 0" while 81 objects were left: archives that F5 had copied, and the record of a machine that was gone. The first create run above left one more | The cleanup finds both. After the last run the whole bucket had 0 objects |
 
-No Phase 2 run failed.
+Trial runs of Phase 4 before 16:16 are not kept. They found that the guest service
+sees virtax's init as process 1, and four mistakes in the new tests.
 
 ## Earlier runs
 
 The `earlier/` folders keep what was recorded before this folder existed, and the
 failed runs. Those from before 14:20 do not name their exit code, commit or
 versions, so they are not proof, and every test was run again.
-[T4 against a stand-in for R2](phase-0/earlier/t4-rehearsal.txt) is the only
-**rehearsal** here. The T2 and T3 runs of the morning used the throwaway service
+[T4 against a stand-in for R2](phase-0/earlier/t4-rehearsal.txt) and F10 on one
+server are the only **rehearsals** here. The T2 and T3 runs of the morning used the throwaway service
 in `spike/service`; now they go through the real gateway.
 
 In Phases 0 to 2 the recorded commits differ only in test scripts. The programs,
 the gateway on the server and the boot disk were all built from commit `1f397f7`.
-Phase 3 uses commit `848824b` for everything.
+Phase 3 uses commit `848824b` for everything, and Phase 4 is described above.
 
 ## Check for secrets
 
