@@ -15,7 +15,14 @@ M=mch_t$RUN
 TMP=$(mktemp -d)
 chmod 755 "$TMP"
 SUBNET=172.31.$((RANDOM % 200 + 20))
-METRICS=127.0.0.1:$((RANDOM % 10000 + 20000))
+# free_port FROM: a port of the 5000 from there that nothing listens on. Below
+# 32768, where Linux takes ports for outgoing connections.
+free_port() {
+  local port
+  while port=$((RANDOM % 5000 + $1)); (: <>/dev/tcp/127.0.0.1/$port) 2>/dev/null; do :; done
+  echo $port
+}
+METRICS=127.0.0.1:$(free_port 20000)
 GW=http://$SUBNET.1:9000
 lineage() { echo "lin_01$(head -c 400 /dev/urandom | tr -dc 0-9A-HJKMNP-TV-Z | head -c 24)"; }
 LIN_A=$(lineage)
@@ -29,7 +36,7 @@ if [[ "${AKUDA_TEST_R2:-}" == 1 ]]; then
   R2_ENDPOINT=${R2_ENDPOINT%/}
   WHERE="real R2"
 else
-  R2_ENDPOINT=http://127.0.0.1:$((RANDOM % 10000 + 30000))
+  R2_ENDPOINT=http://127.0.0.1:$(free_port 25000)
   R2_BUCKET=akuda-local
   R2_KEY_ID=local$RANDOM
   R2_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)
@@ -39,6 +46,7 @@ export R2_KEY_ID R2_SECRET # for docker -e NAME, which keeps the values off comm
 BUCKET=$R2_BUCKET
 
 cleanup() {
+  [[ -z "${writer:-}" ]] || kill $writer 2>/dev/null || true
   docker ps -aq --filter "name=^$P-" | xargs -r docker rm -fv >/dev/null 2>&1 || true
   docker network rm $P-vms >/dev/null 2>&1 || true
   docker rmi $P-gw:dev >/dev/null 2>&1 || true
@@ -90,8 +98,13 @@ stack_up() {
   done
   docker build -q -t $P-gw:dev --build-arg BINARY=akuda-gateway-dev -f images/gateway/Dockerfile . >/dev/null
   if [[ "${AKUDA_TEST_R2:-}" != 1 ]]; then
-    docker run -d --name $P-s3 -p "${R2_ENDPOINT#http://}:9000" -e ROOT_ACCESS_KEY=$R2_KEY_ID -e ROOT_SECRET_KEY="$R2_SECRET" \
-      versity/versitygw:latest --port :9000 --region auto posix /tmp >/dev/null
+    # Another run can have taken the port since.
+    until docker run -d --name $P-s3 -p "${R2_ENDPOINT#http://}:9000" -e ROOT_ACCESS_KEY=$R2_KEY_ID -e ROOT_SECRET_KEY="$R2_SECRET" \
+      versity/versitygw:latest --port :9000 --region auto posix /tmp >/dev/null 2>"$TMP/s3.err"; do
+      grep -q 'already in use\|already allocated' "$TMP/s3.err" || { cat "$TMP/s3.err"; return 1; }
+      docker rm -fv $P-s3 >/dev/null
+      R2_ENDPOINT=http://127.0.0.1:$(free_port 25000)
+    done
     until curl -s -o /dev/null "$R2_ENDPOINT"; do sleep 0.2; done
     operator PUT "" --data-binary "<CreateBucketConfiguration><LocationConstraint>auto</LocationConstraint></CreateBucketConfiguration>" >/dev/null
   fi
