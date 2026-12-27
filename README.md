@@ -127,14 +127,16 @@ bin/akuda fork shop --name shop-test --from $IP/32
 bin/akuda drill shop --kit shop.recovery.json
 ```
 
+`--from` says who may connect to the database's port. Without it, every address may.
+
 **Copy `shop.recovery.json` off the server.** It holds the encryption key, and without
 it the backups cannot be read.
 
 **6. When the server is gone**, do steps 1 to 4 on another one, copy the kit there, and:
 
 ```bash
-bin/akuda restore shop --latest --kit shop.recovery.json
-bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --kit shop.recovery.json   # or a chosen time
+bin/akuda restore shop --latest --from $IP/32 --kit shop.recovery.json
+bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --kit shop.recovery.json   # or a chosen time
 ```
 
 ## How fork safety works

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the failure tests and prints each one's output when it ends. F6 and F7
 # stop the gateway for all databases, so they run alone.
-# F8 and F10 need a second server and are not here.
+# F8 and F10 need other servers and are not here.
 set -uo pipefail
 cd "$(dirname "$0")"
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
