@@ -22,7 +22,7 @@ gc() { gcloud compute "$@" --quiet; }
 there() { gc "$1" list --filter="name=$2" --format='value(name)' | wc -l; } # instances|disks NAME: how many
 record() { operator GET "/akuda/v1/databases/$1.json"; } # DATABASE-ID
 owner() { operator GET "/akuda/v1/lineages/$1/meta.json" | jq -r .owner_machine; }
-. "$F8_STATE/ids" 2>/dev/null || true # DB, OLDLIN, FORKDB, OLDM once `lose` has run
+. "$F8_STATE/ids" 2>/dev/null || true # OLD, DB, OLDLIN, OLDM and MACHINES once `lose` has run
 
 # connect MACHINE SSH-ARGS...: a tunnel to its Postgres, as DATABASE_URL.
 connect() {
@@ -38,7 +38,7 @@ connect() {
 lose() {
   local old=$1 ip at lost
   [[ ! -e "$LOG" ]] || { echo "$F8_STATE is in use"; exit 1; }
-  check "databases in the bucket before the test" 0 "$(keys akuda/v1/databases/ | wc -l)"
+  check "objects in the bucket before the test" 0 "$(keys akuda/ | wc -l)"
   ip=$(ssh -n "$old" "ip route get 1.1.1.1 | grep -oP 'src \K\S+'")
   echo "      $old: $(ssh -n "$old" '. /etc/os-release; echo "$PRETTY_NAME, kernel $(uname -r), up since $(uptime -s) UTC"'), $ip"
   echo "--- README step 5 on the server that will be lost"
@@ -46,8 +46,9 @@ lose() {
     python3 test/failure/readme.py "$PROGRESS" "type:. ~/akuda-env.sh; cd ~/akuda; IP=$ip" step:5 -- "$old" || { echo "F8 FAILED"; exit 1; }
   head -1 "$PROGRESS.passwords" >"$F8_STATE/password"
   DB=$(jq -r .id "$KIT"); OLDLIN=$(record "$DB" | jq -r .current_lineage); OLDM=$(owner "$OLDLIN")
-  FORKDB=$(keys akuda/v1/databases/ | sed 's|.*/||; s/\.json//' | grep -vx "$DB" || true)
-  printf "OLD=%s DB=%s OLDLIN=%s OLDM=%s FORKDB=%s\n" "$old" "$DB" "$OLDLIN" "$OLDM" "$FORKDB" >"$F8_STATE/ids"
+  # Also the machines of the fork and the drill, which nobody can ask for later.
+  MACHINES=$(keys akuda/v1/machines/ | sed 's|.*/||; s/\.json//' | xargs)
+  printf "OLD=%s DB=%s OLDLIN=%s OLDM=%s MACHINES="%s"\n" "$old" "$DB" "$OLDLIN" "$OLDM" "$MACHINES" >"$F8_STATE/ids"
   echo "      database $DB, lineage $OLDLIN, machine $OLDM"
   echo "--- a writer here, through ssh, and the server is deleted under it"
   connect "$OLDM" "$old"; touch "$LOG"
@@ -124,7 +125,7 @@ recover() {
     for x in \$(mine disk disks); do within 15 vx disk remove \$x; done; for x in \$(mine network networks); do within 5 vx network remove \$x; done
     for x in \$(mine 'secret store' stores); do within 5 vx secret store remove \$x; done; rm -f ~/akuda/shop.recovery.json; onserver | wc -l" >"$TMP/left" || true
   check "left of the database on $new" 0 "$(tail -1 "$TMP/left")"
-  DBS=("$DB" $FORKDB) LINS=("$OLDLIN") OWNERS=("$OLDM" $(cat "$F8_STATE/new-machines")); export -f operator
+  DBS=("$DB") LINS=("$OLDLIN") OWNERS=($MACHINES $(cat "$F8_STATE/new-machines")); export -f operator
   belongings "${OWNERS[@]}" >"$TMP/objects"
   xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null || echo "left: {}"' <"$TMP/objects"
   echo "      removed $(wc -l <"$TMP/objects") objects"; check "left in the bucket" 0 "$(keys akuda/ | wc -l)"
