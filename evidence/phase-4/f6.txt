@@ -1,0 +1,69 @@
+test:         F6: the gateway is away for 5 minutes under load, and is asked all the time whether it is away
+command:      test/failure/f6.sh
+directory:    the root of the repo
+commit:       9201eb9bbb576529ffe3da842094eacc7777c95b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 9201eb9bbb57, sha256 8c5df710c11f5ee9..., as it runs on the server
+akuda:        commit 9201eb9bbb57, sha256 bb74252d76791b69...
+akuda-wal:    commit 9201eb9bbb57, sha256 d8e24907024d871e...
+akuda-guest:  commit 9201eb9bbb57, sha256 1729b5730554fdcd...
+writer:       commit 9201eb9bbb57, sha256 4b56a2797d502258...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:42:54.800Z
+=== output, stdout and stderr
+--- database f6-2121-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f6-2121-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAW64EFYG6FAX0E1SV5SYM34, machine mch_1365cd1f59c19fe84772, lineage lin_01MAW64EQETP896S9R3XDZYZTM, 14.2 s
+ok    programs in the machine are those of this build: yes
+      WAL on disk: 48 MB, waiting: 0; status: PROTECTED, 5 s at risk
+--- the gateway is away for 300 s
+      60 s: 3015 rows confirmed, WAL on disk: 144 MB, waiting: 6; status: LAGGING, 71 s at risk
+      120 s: 5706 rows confirmed, WAL on disk: 240 MB, waiting: 12; status: LAGGING, 131 s at risk
+      180 s: 8444 rows confirmed, WAL on disk: 336 MB, waiting: 18; status: LAGGING, 191 s at risk
+      240 s: 11142 rows confirmed, WAL on disk: 432 MB, waiting: 24; status: LAGGING, 251 s at risk
+      300 s: 13842 rows confirmed, WAL on disk: 528 MB, waiting: 30; status: LAGGING, 310 s at risk
+ok    rows confirmed meanwhile, at least 10 a second: yes
+      13823 rows
+ok    times that the writer was held up: 0
+ok    failed attempts were counted: t
+ok    state: LAGGING
+--- it is back
+      asked 654 times over 310.3 s at each of its 2 addresses, at most 1.5 s apart
+ok    answers from the gateway while it was stopped: 0
+ok    it was asked often enough to notice (3 times or more, never over 3 s apart): yes
+      the gateway answers again 9698 ms after its program was put back
+ok    the archive caught up: yes
+      after 31 s, WAL on disk: 576 MB, waiting: 3; status: PROTECTED, 30 s at risk
+ok    state: PROTECTED
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest: 0
+      $ akuda restore f6-2121-shop --kit kit.json --name f6-2121-latest --from 10.132.0.2/32 --latest
+      lin_01MAW64EQETP896S9R3XDZYZTM can be restored to 2026-12-27T16:43:09Z to 2026-12-27T16:49:00Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000028
+      machine mch_369227a42269b5841e7a will own lin_01MAW6FKW9Q399DNZFYFGJEMC1
+      recovery has ended after 33 s, verifying
+      verified, taking the first base backup into lin_01MAW6FKW9Q399DNZFYFGJEMC1
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-27T16:48:58.855Z, 15845 rows
+      newest restored    2026-12-27T16:48:58.855Z, 15845 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+F6 PASS
+removed: 62 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-27T16:49:43.805Z
+exit code:    0

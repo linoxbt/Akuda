@@ -1,0 +1,139 @@
+note:         an earlier run, copied from the session's record. Not proof: its
+              exit code, commit and versions were not written down.
+what:         Phase 1, first run. It passed, but three of its checks were weak
+started by:   a command sent at 2026-12-27T14:01:34.106Z
+=== output
+--- a database machine: vx 0.1.23, 7.0.0-1022-gcp, bucket on cloudflarestorage.com
+          ID: mch_5adf8bcf4bf20ad0dd93
+      Memory: 1 GiB of at most 1 GiB
+     Devices: boot  block  dsk_885fd6fbd639348399cd
+              data  block  dsk_c17a2a147c7f6f6ff76b  /var/lib/postgresql/data
+              eth0  net  net_433071118829e6924ae3  10.64.0.2  out: nothing
+              PGDATA=/var/lib/postgresql/data/pgdata
+akuda-wal: waiting: machine mch_5adf8bcf4bf20ad0dd93 owns no lineage yet
+      its log: 
+ok    waits while it has no role: no
+akuda-wal: waiting: machine mch_5adf8bcf4bf20ad0dd93 owns no lineage yet
+akuda-wal: machine mch_5adf8bcf4bf20ad0dd93 owns lineage lin_01R18VGBB4QN6WPPTPYHBG70WV
+2026-12-27 14:02:13.847 GMT [45] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:13.847 GMT [45] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:14.424 GMT [48] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:14.425 GMT [48] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-27 14:02:15.637 GMT [52] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:15.637 GMT [52] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.129 GMT [1] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.130 GMT [1] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.141 UTC [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-27 14:02:16.141 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-27 14:02:16.141 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-27 14:02:16.142 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-27 14:02:16.146 UTC [72] LOG:  database system was shut down at 2026-12-27 14:02:16 UTC
+2026-12-27 14:02:16.153 UTC [1] LOG:  database system is ready to accept connections
+      its log: 
+ok    Postgres: 17.12, archive_mode on, archive_timeout 10s
+ok    internet from the machine: closed
+--- base backup
+ok    akuda-wal backup: 0
+      took 6392 ms: Wrote backup with name base_000000010000000000000005 to storage default
+--- WAL, through Postgres's own archive_command
+ok    archived up to 000000010000000000000010: t
+      one small write, no switch by hand: in the bucket after 4987 ms
+      pg_stat_archiver: 16 archived, 0 failed, last 000000010000000000000011
+ok    failed pushes: 0
+--- in the bucket, as the operator sees it
+             206  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/meta.json
+              79  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/backup_reservations/basebackups_005/base_000000010000000000000005.json
+          167614  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005/files_metadata.json
+             375  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005/metadata.json
+             326  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005/tar_partitions/backup_label.tar.zst
+        22457073  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005/tar_partitions/part_001.tar.zst
+             332  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005/tar_partitions/pg_control.tar.zst
+             503  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/basebackups_005/base_000000010000000000000005_backup_stop_sentinel.json
+        15099294  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000003.zst
+         5869426  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000004.zst
+             248  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000005.00000028.backup.zst
+            2020  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000005.zst
+         6266121  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000006.zst
+         6265027  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000007.zst
+         6265381  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000008.zst
+         6265548  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000009.zst
+         6265080  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000A.zst
+         6264855  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000B.zst
+         6265603  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000C.zst
+         6265456  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000D.zst
+         6265894  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000E.zst
+         6265099  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/00000001000000000000000F.zst
+         6264946  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000010.zst
+            2038  akuda/v1/lineages/lin_01R18VGBB4QN6WPPTPYHBG70WV/walg/wal_005/000000010000000000000011.zst
+ok    finished base backups: 1
+ok    at least 10 WAL segments: yes
+ok    gaps between them: 0
+--- encrypted, and no keys where they must not be
+ok    first bytes of an object are a zstd header: no
+akuda-wal: waiting: machine mch_5adf8bcf4bf20ad0dd93 owns no lineage yet
+akuda-wal: machine mch_5adf8bcf4bf20ad0dd93 owns lineage lin_01R18VGBB4QN6WPPTPYHBG70WV
+2026-12-27 14:02:13.847 GMT [45] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:13.847 GMT [45] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:14.424 GMT [48] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:14.425 GMT [48] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-27 14:02:15.637 GMT [52] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:15.637 GMT [52] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.129 GMT [1] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.130 GMT [1] LOG:  skipping missing configuration file "/run/akuda/postgresql.conf"
+2026-12-27 14:02:16.141 UTC [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-27 14:02:16.141 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-27 14:02:16.141 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-27 14:02:16.142 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-27 14:02:16.146 UTC [72] LOG:  database system was shut down at 2026-12-27 14:02:16 UTC
+2026-12-27 14:02:16.153 UTC [1] LOG:  database system is ready to accept connections
+INFO: 2026/12/27 14:02:21.185196 Files will be uploaded to storage: default
+2026-12-27 14:02:21.345 UTC [70] LOG:  checkpoint starting: immediate force wait
+2026-12-27 14:02:21.437 UTC [70] LOG:  checkpoint complete: wrote 2951 buffers (18.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.048 s, sync=0.028 s, total=0.093 s; sync files=48, longest=0.019 s, average=0.001 s; distance=32767 kB, estimate=32767 kB; lsn=0/5000080, redo lsn=0/5000028
+INFO: 2026/12/27 14:02:24.065702 FILE PATH: 000000010000000000000003.zst
+INFO: 2026/12/27 14:02:24.138195 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:24.979885 FILE PATH: 000000010000000000000004.zst
+INFO: 2026/12/27 14:02:25.010568 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:25.637537 FILE PATH: 000000010000000000000005.zst
+INFO: 2026/12/27 14:02:25.666779 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:26.247226 FILE PATH: 000000010000000000000005.00000028.backup.zst
+INFO: 2026/12/27 14:02:27.871412 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:28.915353 FILE PATH: 000000010000000000000006.zst
+INFO: 2026/12/27 14:02:28.973842 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:30.382662 FILE PATH: 000000010000000000000007.zst
+INFO: 2026/12/27 14:02:30.445887 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:31.777435 FILE PATH: 000000010000000000000008.zst
+INFO: 2026/12/27 14:02:31.859000 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:33.600581 FILE PATH: 000000010000000000000009.zst
+INFO: 2026/12/27 14:02:33.632690 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:34.377794 FILE PATH: 00000001000000000000000A.zst
+INFO: 2026/12/27 14:02:34.410903 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:35.089682 FILE PATH: 00000001000000000000000B.zst
+INFO: 2026/12/27 14:02:35.119275 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:35.878332 FILE PATH: 00000001000000000000000C.zst
+INFO: 2026/12/27 14:02:35.908266 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:36.665283 FILE PATH: 00000001000000000000000D.zst
+INFO: 2026/12/27 14:02:36.695564 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:37.406361 FILE PATH: 00000001000000000000000E.zst
+INFO: 2026/12/27 14:02:37.463270 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:38.350632 FILE PATH: 00000001000000000000000F.zst
+INFO: 2026/12/27 14:02:38.383122 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:39.123578 FILE PATH: 000000010000000000000010.zst
+INFO: 2026/12/27 14:02:43.091115 Files will be uploaded to storage: default
+INFO: 2026/12/27 14:02:43.804435 FILE PATH: 000000010000000000000011.zst
+ok    bucket keys in the machine's processes, files or log: 0
+ok    bucket keys in the gateway's log: 0
+--- another machine in the same network, which owns nothing
+ok    akuda-wal push with the owner's identity file: 1
+      {"machine":"mch_dff4c9954064fa00da55","action":"get_object","role":"none","decision":"refuse","reason":"may not read lineage","status":403}
+ok    its writes the gateway let through: 0
+ok    its segment in the bucket: 0
+PHASE 1 PASS
+removed the 26 objects of this run from the bucket
+
+real	1m15.034s
+user	0m1.079s
+sys	0m1.146s

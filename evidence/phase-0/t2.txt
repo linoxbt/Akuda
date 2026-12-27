@@ -1,0 +1,62 @@
+test:         T2 Fork identity: a fork has its own machine ID, also for a process from its parent's memory
+command:      spike/t2.sh
+directory:    the root of the repo
+commit:       1f397f7199ca51397f58cecc86d4a5c9b24202ef
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f397f7199ca, sha256 4720bc63d4c300b8..., as it runs on the server
+akuda:        commit 1f397f7199ca, sha256 3de3dbd633270a1e...
+akuda-wal:    commit 1f397f7199ca, sha256 6b69342f9899f601...
+writer:       commit 1f397f7199ca, sha256 965e463e51a4df06...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T14:21:40.565Z
+=== output, stdout and stderr
+│ Waiting for the disk dsk_510966e1eea0af27940d…
+The disk dsk_510966e1eea0af27940d is ready.
+│ Creating machine mch_d715d8ef59521a2eefb7
+parent mch_d715d8ef59521a2eefb7
+
+--- parent asks
+{"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+
+--- fork: capture, copy the disk, start on a separate network
+│ Waiting for the point pnt_00b67e250070f6ad1b99…
+The point pnt_00b67e250070f6ad1b99 is ready.
+│ Waiting for the disk dsk_a24c38124a797c22ecc5…
+The disk dsk_a24c38124a797c22ecc5 is ready.
+│ Creating machine mch_a2c85f84b410f60aebcf
+fork mch_a2c85f84b410f60aebcf, 841 ms from capture to running
+
+--- fork asks
+{"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+
+--- parent asks
+{"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+
+--- the loop that the parent started, last 3 lines in the parent
+loop nonce=0a73896b2fb3 {"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+loop nonce=0a73896b2fb3 {"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+loop nonce=0a73896b2fb3 {"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+
+--- the same loop, last 3 lines in the fork
+loop nonce=0a73896b2fb3 {"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+loop nonce=0a73896b2fb3 {"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+loop nonce=0a73896b2fb3 {"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+
+--- machines as the control API lists them
+          ID: mch_d715d8ef59521a2eefb7
+        Name: t2-parent
+              eth0  net  net_5e090b7b7e7b7c810ce4  10.64.0.4  out: nothing
+          ID: mch_a2c85f84b410f60aebcf
+        Name: t2-fork
+              eth0  net  net_31fc42b1e7a481df8e05  10.64.0.6  out: nothing
+
+--- verdict
+parent mch_d715d8ef59521a2eefb7 | fork, new process mch_a2c85f84b410f60aebcf | fork, process from the parent's memory mch_a2c85f84b410f60aebcf
+T2 PASS
+=== end of output
+ended:        2026-12-27T14:21:51.280Z
+exit code:    0

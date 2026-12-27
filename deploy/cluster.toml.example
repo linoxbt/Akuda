@@ -1,0 +1,24 @@
+# Add this to cluster.toml and run `virtax-install up cluster.toml`. Stop all
+# machines first. Create the secret store before that, see SPEC.md.
+#
+# Until the image is public: put bin/akuda-gateway at /opt/akuda/akuda-gateway on
+# the server and let a stock image start it. A host service sees the server's
+# files, because virtax does not change its root.
+[[cluster.host_services]]
+name = "akuda-gateway"
+at = "10.64.255.200"
+image = "docker.io/library/busybox:1.37"
+command = ["/bin/sh", "-c", "exec /opt/akuda/akuda-gateway \"$@\"", "akuda-gateway"]
+# image = "ghcr.io/YOU/akuda-gateway:0.1.0"
+# command = ["/bin/akuda-gateway"]
+config = { port = 9000, bucket = "BUCKET", endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com" }
+variables = { R2_KEY_ID = { store = "sto_...", name = "r2-key-id" }, R2_SECRET = { store = "sto_...", name = "r2-secret" } }
+
+# The guest service runs in each database machine that names it. It takes the
+# scheduled backups and switches archiving off in a fork. The program is on the
+# machine's own boot disk, and a stock image only starts it.
+[[cluster.guest_services]]
+name = "akuda-guest"
+image = "docker.io/library/busybox:1.37"
+command = ["/bin/sh", "-c", "exec /usr/local/bin/akuda-guest \"$@\"", "akuda-guest"]
+hooks = ["before-capture", "after-start-from-point"]

@@ -1,0 +1,27 @@
+The disk dsk_70a440b45ccbaa464c31 is ready.
+The disk dsk_eca0acf98ad45b554f2f is ready.
+│ Creating machine mch_5392a4808dd0f27b4553
+machine mch_5392a4808dd0f27b4553, data disk dsk_eca0acf98ad45b554f2f
+--- mounts
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  468M  9.4G   5% /
+/dev/vdb         20G   39M   20G   1% /var/lib/postgresql/data
+/sys/block/vda serial=boot
+/sys/block/vdb serial=data
+PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+/var/lib/postgresql/data/pgdata
+SELECT 200000
+before: 200000|f01de2070991d9ad4cf81796cf566d62, started 2026-12-27 11:58:00.736623+00
+--- stop, start
+│ Stopping machine mch_5392a4808dd0f27b4553
+The machine mch_5392a4808dd0f27b4553 is stopped.
+│ Starting machine mch_5392a4808dd0f27b4553
+The machine mch_5392a4808dd0f27b4553 is running.
+after:  200000|f01de2070991d9ad4cf81796cf566d62, started 2026-12-27 11:58:04.917317+00
+--- Postgres log around the stop
+2026-12-27 11:58:04.911 UTC [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-27 11:58:04.912 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-27 11:58:04.913 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-27 11:58:04.914 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-27 11:58:04.929 UTC [24] LOG:  database system was shut down at 2026-12-27 11:58:02 UTC
+2026-12-27 11:58:04.952 UTC [1] LOG:  database system is ready to accept connections

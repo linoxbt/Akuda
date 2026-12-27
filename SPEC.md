@@ -1,0 +1,628 @@
+# Akuda build spec
+
+Dec 25, 2026 · @Lino
+
+## What we are building
+
+Akuda is self-hosted managed Postgres on virtax. Destroy the whole server, and one command brings the database back on a new one at the second you choose.
+
+Each Postgres VM ships encrypted base backups and WAL (its change log) to storage outside the server. The hard part is virtax’s own forking: a fork wakes up believing it is the original, so it could write into the original’s backup history. Akuda makes that impossible.
+
+**Targets to prove by submission**
+
+| Measure | Target |
+| --- | --- |
+| Confirmed writes lost when the server is destroyed | Under 15 seconds of writes |
+| Restore of a 1 GB database onto a ready server | Under 5 minutes |
+| Writes accepted from a fork into its parent’s archive | 0 |
+| Failure tests passing on a clean server | 10 of 10 |
+
+These are goals, not results. The README publishes whatever is measured.
+
+**In scope:** create, continuous backup, restore to a time, safe forks, restore drills, failure tests, a CLI.
+
+**Out of scope:** automatic failover between nodes, a web dashboard, other databases, connection pooling. Zero-loss mode and the disk engine are stretch goals.
+
+## Facts checked and tests to run first
+
+The design rests on documented behaviour and on the six day-one tests below, which passed on a virtax 0.1.23 server on Dec 27, 2026.
+
+**Confirmed in primary sources**
+
+| Fact | Why it matters | Source |
+| --- | --- | --- |
+| A host service can ask its worker which machine has an address (`virtax.cluster.Hosted/WhoIs`). The answer includes the machine `id`. | The gateway identifies callers without passwords | [Services](https://docs.virtax.dev/setup/services.md), `hosted.proto` in npm package `virtax` 0.1.21 |
+| Machines reach a host service even when their egress is `none` | Database VMs need no internet access | [Services](https://docs.virtax.dev/setup/services.md) |
+| Guest services get `before-capture` and `after-start-from-point` hooks, 5 seconds each | Checkpoint before a fork, clean up after it | [Services](https://docs.virtax.dev/setup/services.md) |
+| A fork needs every point disk copied and attached under the same name | Data lives on its own disk, so both disks are copied | [Fork](https://docs.virtax.dev/build/fork.md) |
+| A fork’s memory still holds the source’s secrets | Bucket keys must never enter a database VM | [Secrets](https://docs.virtax.dev/build/secrets.md) |
+| If a recovery target is set and WAL runs out first, Postgres shuts down with a fatal error | A missed target fails loudly | [Postgres 17](https://www.postgresql.org/docs/17/runtime-config-wal.html) |
+| R2 supports `If-Match` and `If-None-Match` on PutObject, evaluated atomically | Ownership records can be written exactly once | [R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/) |
+| WAL-G accepts a custom endpoint, path-style URLs and libsodium encryption | It can point at the gateway unchanged | [Storages](https://wal-g.readthedocs.io/STORAGES/), [WAL-G](https://wal-g.readthedocs.io/) |
+
+**Day-one tests**
+
+- [x] **T1. Server.** `/dev/kvm` exists, the kernel is 6.17 or newer, and `vx node list` shows every node alive.
+- [x] **T2. Fork identity.** Fork a machine. `WhoIs` returns a different `id` for the copy.
+- [x] **T3. Reach.** A machine with egress `none` can call a host service, and that host service can reach R2.
+- [x] **T4. WAL-G through a proxy.** WAL-G uploads and downloads a 200 MB backup through a small re-signing proxy, including multipart.
+- [x] **T5. Data disk.** Postgres starts with its data directory on a second virtax disk and survives stop and start.
+- [x] **T6. Raw disk (disk engine only).** A helper VM reads and writes a disk attached without a mount path, and a VM boots from a disk rebuilt that way.
+
+If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in the virtax Discord. If T4 fails, replace the proxy with a small custom upload API and drop WAL-G for WAL only. If T6 fails, drop the disk engine.
+
+**What they found.** One Google Cloud `n2-standard-4`, Ubuntu 26.04, kernel 7.0.0-1022-gcp, virtax 0.1.23, real R2. Scripts are in `spike/`, output in `evidence/phase-0/`.
+
+| Test | Result |
+| --- | --- |
+| T1 | Passed. The worker and the ingress node are `alive`. `vx node list` shows no health for a control node |
+| T2 | Passed. The copy has another `id`, and a process that was already running in the parent gets the copy's `id` too |
+| T3 | Passed. With egress `none` the internet times out, and the host service reaches R2 |
+| T4 | Passed. 224 MB up in 6.4 s, in 11 parts, and down in 8.3 s, through Akuda's own gateway |
+| T5 | Passed. Clean shutdown, and the same rows after the start |
+| T6 | Passed. A 10 GiB disk copied in 4 MiB blocks was identical and booted. The copy took 118 s, 87 MB/s |
+
+- `WhoIs` finds a machine by address, so an address must belong to one machine. virtax refuses an address that another net in the cluster has, on a separate network too. A request that a fork sent from its parent's address never reached the host service.
+- `WhoIs` answers gRPC `NotFound` when no machine has the address. Every other error is a failed lookup, which the gateway refuses.
+- An `oci` machine has no `/dev/disk/by-id`. A disk's name is in `/sys/block/vd*/serial`.
+- A fork's log begins with its parent's lines, because the log is kept in memory.
+- `vx machine logs` writes what the machine wrote to stderr to its own stderr.
+- `vx machine logs` refuses a machine that has stopped. `--follow`, started while it runs, prints every line up to the last one, so Akuda follows the log of a machine from its creation.
+- `vx machine exec` exits with 125 for its own failures, and a command can exit with 125 too. With `--json` the last object is `{"exited":{"code":N}}`, and only if the command ran to its end.
+- The server reaches a machine at its private address. No public port is needed for that.
+- virtax restarts a host service that ends, and waits 1, 2, 4, 8, 16 and then 30 seconds between tries if it keeps ending.
+- virtax keeps no exit code of a machine that was stopped on request (`ended` is null).
+- A public port answers only packets that arrive at the server's outside card. The server itself and the machines in the cluster cannot reach it, so a connection through it is only proven from another computer.
+- Process 1 of a machine gets every orphan. Postgres must not be process 1: it takes a killed orphan, such as WAL-G after its caller was killed, for a crashed backend and restarts with all connections. So the entrypoint's shell stays process 1, passes signals on and exits with Postgres's code.
+- A host service sees the server's files, because virtax does not change its root. So a stock image can start a binary that lies on the server.
+
+## Architecture
+
+Database VMs never touch the bucket. All traffic goes through one gateway on the server, which checks the caller’s machine ID with virtax before every request.
+
+*Diagram: Only the owner VM can write to an archive outside the server (Akuda architecture · archive, refused fork, restore)*
+
+Server A (will be destroyed)\
+Server B (fresh virtax)\
+Postgres VM: shop · Postgres 17 and WAL-G · Guest service: backups · No internet access\
+Fork of shop · Believes it is the original · Has a different machine ID\
+S3 gateway · Holds the bucket keys · Asks virtax who calls · One owner per archive\
+Cloudflare R2 · Base backups and WAL · One folder per lineage · VMs cannot delete\
+S3 gateway · Grants read only\
+Restored VM · Replays WAL to your time\
+WAL\
+refused\
+encrypted\
+restore
+
+| Part | Runs as | Job |
+| --- | --- | --- |
+| `akuda` | CLI on the server or your laptop | Creates, forks, restores and drills databases |
+| `akuda-gateway` | virtax host service | Checks ownership, signs requests, streams to R2 |
+| `akuda-guest` | virtax guest service in each database VM | Answers capture and fork hooks, runs base backups, reports health |
+| `akuda-wal` | Command inside the VM | Moves WAL for Postgres and returns safe exit codes |
+| Postgres image | OCI machine | Postgres 17, WAL-G and the start-up logic |
+
+The CLI writes ownership records straight to the bucket with the operator’s credentials. The gateway therefore needs no admin API, and VMs have nothing to attack there.
+
+## Repo, server and configuration
+
+One Go module builds four static binaries. Go fits because the gateway is mostly an HTTP proxy, WAL-G is also Go, and static binaries run inside virtax services without extra libraries.
+
+```text
+akuda/
+  cmd/akuda/           CLI
+  cmd/akuda-gateway/   host service: S3 proxy and ownership checks
+  cmd/akuda-guest/     guest service: hooks, backups, health
+  cmd/akuda-wal/       wrapper Postgres calls to push and fetch WAL
+  internal/vx/            every virtax call, behind one interface
+  internal/store/         bucket records and conditional writes
+  internal/policy/        pure allow/deny rules, no I/O
+  internal/restore/       restore state machine
+  internal/create/        create, step by step, with a journal
+  internal/status/        protection state and seconds at risk
+  internal/fork/          fork
+  internal/guest/         messages between the CLI and the guest service
+  internal/identity/      who the gateway says a machine is
+  internal/pending/       notes of unfinished forks and drills
+  images/postgres/        Postgres 17, WAL-G, entrypoint
+  images/gateway/  images/guest/
+  deploy/cluster.toml.example
+  test/failure/           F1 to F10
+  test/virtax/            the phases' own tests
+  tools/writer/           demo writer and verifier
+  evidence/               recorded output of every test
+  README.md  SPEC.md  RESULTS.md  LICENSE
+```
+
+`internal/vx` starts by calling `vx --json`. That is quick to build and has documented exit codes. Moving it to gRPC later changes one package.
+
+### Server
+
+Google Cloud `n2-standard-4` with nested virtualization, Ubuntu 26.04, 150 GB disk. Create a second one on demo day as the recovery server. Open these ports to your own IP only:
+
+```bash
+gcloud compute firewall-rules create akuda-dev \
+  --allow=tcp:7400,tcp:30000-32767 --source-ranges=YOUR_IP/32
+```
+
+Install virtax, following the [one-server guide](https://docs.virtax.dev/setup/install/one-server.md):
+
+```bash
+mkdir -p ~/virtax-one && cd ~/virtax-one
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install.sh | sh
+./virtax-install init                       # answer 1 for a single node
+# edit cluster.toml, then:
+./virtax-install up cluster.toml --dry-run
+./virtax-install up cluster.toml
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
+```
+
+Google Cloud servers sit behind address translation. Use the private address for `at`, both range `blocks` and the ingress `addresses`. Use the public address only in `ssh`. `virtax-install` can also run on the server itself, over SSH to the private address. Set `outside` to the card shown by `ip route get 1.1.1.1`. Pin the virtax release you install and do not upgrade mid-build.
+
+The pool keeps up to a quarter of itself free, so give it more than the disks need. The test server has a 100 GiB pool. Keep `.virtax-state/` safe and private: every later `up` needs it.
+
+### Services in cluster.toml
+
+Install virtax first, create the secret store, then add these tables and run `up` again. Do this before creating databases, because updating a single worker means stopping its machines.
+
+```bash
+vx secret store create --name akuda \
+  --secret r2-key-id=./r2-key-id --secret r2-secret=./r2-secret --json
+```
+
+```toml
+[[cluster.host_services]]
+name = "akuda-gateway"
+at = "10.64.255.200"
+image = "ghcr.io/YOU/akuda-gateway:0.1.0"
+command = ["/bin/akuda-gateway"]
+config = { port = 9000, bucket = "akuda", endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com" }
+variables = { R2_KEY_ID = { store = "sto_...", name = "r2-key-id" }, R2_SECRET = { store = "sto_...", name = "r2-secret" } }
+
+[[cluster.guest_services]]
+name = "akuda-guest"
+image = "ghcr.io/YOU/akuda-guest:0.1.0"
+command = ["/bin/akuda-guest"]
+hooks = ["before-capture", "after-start-from-point"]
+```
+
+Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server and the guest service from a file on the machine's own boot disk (both see the files of where they run, because virtax does not change their root), and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. `akuda` finds that disk by its ID in `AKUDA_PG_DISK`. A clean server needs the public images.
+
+### Postgres settings
+
+```ini
+wal_level = replica
+archive_mode = on
+archive_command = '/usr/local/bin/akuda-wal push "%p"'
+archive_timeout = 10s
+track_commit_timestamp = on
+```
+
+Postgres suggests an `archive_timeout` of about a minute, because every forced segment is full length. Akuda uses 10 seconds to cut data loss and relies on WAL-G compression to limit the cost. Make it configurable and publish the storage used.
+
+### WAL-G settings inside the VM
+
+```bash
+AWS_ENDPOINT=http://10.64.255.200:9000
+AWS_S3_FORCE_PATH_STYLE=true
+AWS_REGION=auto
+AWS_ACCESS_KEY_ID=unused            # the gateway ignores and replaces these
+AWS_SECRET_ACCESS_KEY=unused
+AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED
+AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED
+WALG_COMPRESSION_METHOD=zstd
+WALG_LIBSODIUM_KEY_TRANSFORM=hex
+WALG_PREVENT_WAL_OVERWRITE=true
+TOTAL_BG_UPLOADED_LIMIT=1            # each WAL push confirms its own file, see below
+# WALG_LIBSODIUM_KEY comes from the database's own virtax secret
+# WALG_S3_PREFIX is set by akuda-wal from the machine's lineage
+```
+
+`akuda-wal` refuses to run without a valid key, because WAL-G would upload plaintext and report success. It also turns WAL-G's background uploads off. WAL-G notes those in a file in the data directory and later trusts it without asking the bucket, but a fork or a restored copy has that file and a different archive.
+
+## Bucket layout and records
+
+Every writable database gets its own archive folder, called a **lineage**. A lineage has exactly one owner machine for life. Creating, restoring or adopting a database always makes a new lineage.
+
+This is simpler than a lease that expires. Nothing needs renewing, and an old server that comes back from the dead can only write to its own old folder.
+
+```text
+akuda/v1/
+  databases/<db_id>.json             current state, updated with If-Match
+  lineages/<lineage_id>/meta.json    owner, written once with If-None-Match: *
+  lineages/<lineage_id>/walg/...     WAL-G base backups and WAL
+  machines/<machine_id>.json         what this machine may read and own
+  drills/<db_id>/<timestamp>.json    restore drill results
+```
+
+**databases/&#60;db\_id>.json**
+
+```json
+{
+  "id": "db_01J...", "name": "shop", "pg_major": 17,
+  "cpus": 1, "memory": "1G", "data_disk": "20G",
+  "current_lineage": "lin_01J...",
+  "history": [{ "lineage": "lin_01J...", "from": "2026-12-27T10:00:00Z" }]
+}
+```
+
+**lineages/&#60;lineage\_id>/meta.json**
+
+```json
+{
+  "id": "lin_01J...", "db": "db_01J...",
+  "owner_machine": "<machine id>",
+  "reason": "create | restore | adopt",
+  "parent": null, "restored_to": null,
+  "created_at": "2026-12-27T10:00:00Z"
+}
+```
+
+**machines/&#60;machine\_id>.json**
+
+```json
+{ "machine": "<machine id>", "own": "lin_01J...", "read": [], "read_until": null }
+```
+
+The gateway allows a write only when `machines/<id>.own` names the lineage **and** that lineage’s `owner_machine` is the caller. Both records must agree.
+
+**Recovery kit.** `akuda create` writes `shop.recovery.json` with the database ID and its encryption key. The user keeps it off the server. Without it the backups cannot be read, so the CLI says so and makes the user confirm they saved it. Bucket credentials are supplied separately.
+
+## Core protocols
+
+### Create
+
+1. Generate the database ID, lineage ID and encryption key. Store the key in a virtax secret and in the recovery kit.
+2. Make a boot disk from the Postgres image and an empty data disk.
+3. Create the machine with egress `none`, the guest service attached, and the data disk mounted at `/var/lib/postgresql/data`. Use a subfolder as `PGDATA`.
+4. The entrypoint polls the gateway’s `/whoami` and waits. It has no role yet.
+5. Write `meta.json`, then `machines/<id>.json`, then the database record.
+6. The entrypoint sees its lineage, initialises Postgres and starts it.
+7. The guest service takes the first base backup. Status stays `UNPROTECTED` until that finishes.
+8. Allocate a public port and print the connection string.
+
+`create` and `restore` ask the guest service for that backup with `BackupNow`, wait for it, and only then open the port. If `akuda` is killed meanwhile, the backup goes on.
+
+Each step is noted in `~/.local/state/akuda/create-NAME.json`, which only the user can read and which is removed at the end. A rerun after a crash goes on from there and keeps the key and the kit. The kit is never overwritten. `--kit-saved` answers the question whether it was saved, for scripts. `--from` limits the port to one address range. `AKUDA_PUBLIC_ADDRESS` is the address in the connection string, because behind address translation the server does not know it.
+
+Everything made for a machine carries the label `akuda-lineage`, and a port the label `akuda-db`. Cleaning up goes by label. Connections have no TLS yet.
+
+### Archive
+
+1. Postgres calls `akuda-wal push` for each finished segment.
+2. The wrapper reads its lineage from `/run/akuda/identity.json` and runs `wal-g wal-push`.
+3. The gateway looks up the caller with `WhoIs`, checks ownership, re-signs the request and streams it to R2.
+4. Exit 0 only after R2 confirms. Any other result is nonzero, so Postgres keeps the segment and retries.
+
+If the gateway or R2 is down, the database keeps running and WAL builds up on the data disk. `akuda status` warns below 20% free space.
+
+### Fork
+
+1. Capture a point. The `before-capture` hook runs `CHECKPOINT`, limited to 4 seconds. If it times out the fork is still valid but starts slower.
+2. Wait for the point, then copy its boot and data disks.
+3. Start a new machine from the point on a separate network, with both disks attached under their original names.
+4. The copy wakes holding the parent’s lineage in memory and may try to archive. **The gateway refuses it**, because the caller’s machine ID is not the owner.
+5. The `after-start-from-point` hook asks `/whoami`, finds another machine ID than Postgres started with and no lineage, and sets `archive_command = '/bin/true'` so WAL does not fill the fork’s disk. It also ends each upload that the fork inherited from its parent: such an upload hangs on a connection that the fork never had, and Postgres looks at the new setting only once it ends.
+6. Set a new database password and print the fork’s connection string.
+
+7. Give the fork variables of its own in place of the parent's secret store. The point is removed.
+
+`akuda` writes a machine record without rights for the fork, or it would wait for one when it starts again. After such a restart the entrypoint finds that the machine owns nothing, and Postgres starts with archiving off, with or without the guest service. If the hook did not switch it off, `akuda fork` says so after 20 seconds, and the fork's WAL piles up until it is started again.
+
+The true owner must never stop archiving. So the guest service only acts if the machine ID has changed. A record that cannot be found is not enough.
+
+The parent stands still while virtax copies its memory: 0.3 to 0.4 seconds on a quiet server, 2.8 seconds under heavy writes, and 5 to 16 seconds when it writes heavily and other tests use the same disk. There is no command to remove a fork yet. `vx machine remove FORK --disks all` does it, and its port, network and record stay.
+
+Step 4 is the safety guarantee. Step 5 is housekeeping. The system must stay safe when step 5 never runs, and test F3 proves it.
+
+### Restore
+
+1. Read the recovery kit and database record. Work out the valid window: from the end of the oldest base backup to the newest archived segment.
+2. Refuse a target outside the window and print the window. A segment’s upload time only says that its data is not newer. So if a segment is missing and the target is shortly before that, only recovery can tell on which side it lies: Akuda then warns, tries, and names the missing segment if recovery ends there.
+3. Check that WAL is continuous from the chosen backup to the target. A gap stops the restore here.
+4. Create a machine with no public port. Grant it read access to the old lineage for 6 hours and ownership of a new one.
+5. Fetch the newest base backup that finished before the target. If the database was restored before, use the lineage that was current at the target, from `history`.
+6. Write `recovery.signal` and these settings, then start Postgres:
+
+```ini
+restore_command = '/usr/local/bin/akuda-wal fetch "%f" "%p"'
+recovery_target_time = '2026-12-30 14:32:07+01:00'
+recovery_target_action = 'promote'
+```
+
+7. Verify: recovery has ended, `pg_amcheck` passes, and the last commit time is not after the target.
+8. Take a base backup into the new lineage.
+9. Switch `current_lineage` with `If-Match`, route the port and print the measured times.
+
+A restore has no journal yet. If it is killed, its machine stays, with its label, but no port leads to it and the database record is unchanged.
+
+The settings go on Postgres's command line and not in a file, because files end up in the next base backup, and a restore from that would stop at the old target again. `recovery_target_timeline` is `current`, the timeline that step 3 checked.
+
+Without `--at`, omit the target and recover everything available. Then also check that recovery got as far as the newest segment in the listing, because Postgres takes a segment that vanished in between for the end of the archive.
+
+With `--at`, Postgres needs to see a commit after the target. If the database was idle from the target to the end of the archive, the restore fails loudly and says that `--latest` gives the same data.
+
+**The exit-code trap.** Postgres reads an ordinary nonzero exit from `restore_command` as “no more WAL”. A network failure would then end recovery early and silently lose data. `akuda-wal fetch` must separate the two cases:
+
+| WAL-G result | Wrapper exit | Effect |
+| --- | --- | --- |
+| Success | 0 | Continue |
+| 74, file not in archive | 1 | Normal end of recovery |
+| Anything else, after 5 retries in 63 seconds | 255 | Recovery aborts, nothing is promoted |
+
+The retries last longer than the 30 seconds that virtax can wait before it restarts a gateway, so a restore survives that.
+
+Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. F7 on virtax showed the same in a full restore.
+
+### Drill
+
+A drill is a restore that owns nothing. It gets read access only, runs on an isolated network, sets `archive_command` to `/bin/true`, runs the same checks, records the timings and deletes itself. It uses the same code path as a real restore, so a passing drill means something. It takes no backup, opens no port and does not touch the database record.
+
+It needs the recovery kit, `--kit`, because the encryption key is nowhere else that the CLI can read. That also proves that the kit works. The result, passed or failed, goes to `drills/` in the bucket.
+
+## Components and CLI
+
+### Gateway
+
+The gateway is the only component that holds bucket keys. Every request follows the same path: source address, `WhoIs`, machine record, policy decision, re-sign, stream. It fails closed: if any lookup fails, the request is refused.
+
+| Request | Owner | Read grant | Anyone else |
+| --- | --- | --- | --- |
+| `GET /whoami` | own identity | own identity | own identity, no role |
+| `GET`, `HEAD` in the lineage | allow | allow | 403 |
+| `LIST` with a prefix inside the lineage | allow | allow | 403 |
+| `PUT`, `POST`, multipart upload | allow, once per object | 403 | 403 |
+| Abort own multipart upload | allow | 403 | 403 |
+| `DELETE` object | 403 | 403 | 403 |
+| Copy object, or any path outside `lineages/<id>/walg/` | 403 | 403 | 403 |
+
+Rules for the implementation:
+
+- Clean and decode the path once, then reject `..`, double slashes and encoded slashes before the policy check.
+- Call `WhoIs` on every request. Cache ownership by machine ID, never by IP address, because addresses get reused.
+- Cache positive ownership only. It never changes, so it cannot go stale.
+- Drop all incoming `Authorization` and `x-amz-security-token` headers before re-signing.
+- Write once: send `If-None-Match: *` with every `PutObject` and `CompleteMultipartUpload`, whatever the caller sent. R2 [evaluates it atomically](https://developers.cloudflare.com/r2/api/s3/api/) on both. An upload to an object that exists gets 412.
+- Stream bodies. Never hold a whole upload in memory.
+- Log machine ID, lineage, action, decision and bytes as JSON. Never log keys.
+- Expose Prometheus metrics: requests by decision, bytes, R2 latency, and refused writes by machine. Bind them to the worker’s loopback address only.
+
+Deletes and overwrites are refused to every VM, so a compromised database cannot erase its own backups. Only the CLI prunes, using the operator’s credentials.
+
+### Guest service
+
+It implements `virtax.init.Guest` (`Configure`, `Hook`) and adds its own `akuda.v1.Guest`. virtax passes the bytes of `vx machine call` through, so the messages of `akuda.v1.Guest` are JSON, and no protos need to be copied:
+
+| Method | Returns or does |
+| --- | --- |
+| `Status` | role, lineage, last archived segment and time, last base backup, disk free |
+| `BackupNow` | runs `wal-g backup-push` |
+| `Checkpoint` | runs `CHECKPOINT` with a deadline |
+
+It starts a base backup every 6 hours by default and connects to Postgres over the local socket. Only one backup runs at a time. `backup_every` in the service's config changes the interval: `vx machine services MACHINE akuda-guest --config 'akuda-guest={...}'`.
+
+What virtax 0.1.23 does with it:
+
+- The service runs as root and sees the machine from outside: process 1 is virtax's init and not the machine's command. It finds the encryption key in the environment of the machine's command, because everyone who can see the machine can see a service's config.
+- `vx` accepts a config that the service refuses, with exit code 0.
+- If a service is taken off and given back at once, its old process goes on running.
+- `vx machine call` has exit code 7 both for a service that is not there and for one that does not answer yet.
+
+### CLI
+
+| Command | Purpose |
+| --- | --- |
+| `akuda create shop --disk 20G` | New database and recovery kit |
+| `akuda status shop` | Protection state, recovery window, seconds of data at risk |
+| `akuda backup shop` | Base backup now |
+| `akuda fork shop --name shop-test` | Safe writable copy |
+| `akuda restore shop --at "2026-12-30T14:32:07+01:00" --kit shop.recovery.json` | Rebuild at a time |
+| `akuda restore shop --latest --kit shop.recovery.json` | Rebuild as recent as possible |
+| `akuda drill shop --kit shop.recovery.json` | Test restore, then clean up |
+| `akuda prune shop --keep 7` | Delete old backups, dry run unless `--yes` |
+| `akuda doctor` | Check virtax, services, bucket and clock |
+
+Every command supports `--json`. Exit codes follow `vx`: 0 success, 2 bad input, 3 not found, 4 not allowed now, 7 unavailable. Akuda adds 1 for any other failure and 10 for “restored but failed verification”.
+
+`status` also warns, without changing the state, if less than 20% of the data disk is free, if the last backup failed, or if the guest service does not answer.
+
+`status` prints one of three states: `PROTECTED`, `UNPROTECTED` (no complete base backup in this lineage) or `LAGGING` (oldest unarchived write is over 60 seconds old).
+
+Create, fork and drill record what they make locally. A rerun after a crash resumes (create) or cleans up (fork, drill). `vx` exit code 7 means a change may have happened, so check by name before retrying.
+
+## Stretch: disk engine and zero-loss mode
+
+Start these only when restore works every time and F1 to F10 pass. Cut them first if time runs short.
+
+### Disk engine
+
+It backs up any other VM, such as the web app that uses the database. It restores to the last backup, not to any second.
+
+1. Capture a point and copy its disks.
+2. Attach the copies to a helper VM as `--block NAME=DISK` with no mount path. Find each one by its name in `/sys/block/vd*/serial`: an `oci` machine has no `/dev/disk/by-id`.
+3. Read in 4 MiB chunks. Hash each with keyed BLAKE3, compress with zstd, encrypt, and upload only chunks the bucket lacks.
+4. Write a manifest last, listing each disk’s size and chunk order. A backup without a manifest does not exist.
+5. To restore, create disks of the same size, write every chunk including zeros, flush, and boot a machine from the rebuilt disk.
+
+The new disks arrive formatted as ext4, so zero chunks must be written, not skipped. Memory is not included, and the VM boots as if after a power cut. Each backup reads the whole disk, even when little changed.
+
+An app restored this way can be older than its database. That is safe only when the app keeps its important data in Postgres.
+
+### Zero-loss mode
+
+Run `pg_receivewal --synchronous` on a machine outside the server and name it in `synchronous_standby_names`. Postgres then confirms a write only after the outside copy has it. Writes get slower, and they stop if that receiver is down. Publish both numbers.
+
+## Failure tests and benchmarks
+
+Each test is a script that builds its own database, breaks one thing, checks the result and cleans up. `make failure` runs all ten and writes `RESULTS.md`.
+
+| Test | Break | Must happen |
+| --- | --- | --- |
+| F1 | Kill the uploader mid-segment | Postgres retries, and the archive has no gap |
+| F2 | Fork a database under load | Fork’s archive attempt gets 403, parent’s archive is unchanged, fork’s WAL folder stops growing |
+| F3 | Fork with the guest service disabled | Still 403. The gateway alone keeps the archive safe |
+| F4 | Delete one WAL object | Restore stops at the continuity check and names the missing segment |
+| F5 | Corrupt one WAL object | Restore aborts. No port is routed |
+| F6 | Stop the gateway for 5 minutes under load | Database keeps accepting writes, then the archive catches up |
+| F7 | Stop the gateway during `restore --latest` | Recovery aborts. It never promotes early |
+| F8 | Delete the server | Full restore on a clean server |
+| F9 | Ask for a time outside the window | Refused, with the valid window printed |
+| F10 | Bring the old server back after a restore | It writes only to its old lineage. The new one is untouched |
+
+**What the rehearsals showed** (`make local-failure`, without virtax, unless it says otherwise):
+
+- **F10** (`test/failure/f10-rehearsal.sh`, on virtax but on one server): an old machine that comes back writes to its old lineage only. The real test brings a whole server back.
+- **F1:** a kill has to come after bytes of the segment have arrived, or it only hits WAL-G’s check for an existing object. The gateway’s log shows which it was.
+- **F5:** an object swapped for another segment’s object decrypts without an error, and Postgres takes it for the end of the WAL and starts. The restore still fails, because Akuda checks that recovery reached the newest archived segment. So the port may be routed only after that check.
+
+**Unit tests:** every row of the gateway policy table, path tricks (`..`, `%2f`, double slashes), wrapper exit codes, and window calculation.
+
+**How data loss is measured.** `tools/writer` runs outside the server. It inserts numbered rows one at a time and logs each number and time only after Postgres confirms the commit. After a restore, the verifier compares the log with the table:
+
+- **Rows lost:** confirmed in the log, missing from the table.
+- **Seconds lost:** newest confirmed row minus newest restored row.
+- **Holes:** missing rows below the newest restored row. This must be zero.
+- **After the target:** with `--at`, rows inserted after the target. This must be zero, and so must the rows lost before it.
+
+Each row carries the database's own time, so the writer's clock does not matter. A row whose commit was not confirmed is tried again under the same number. If the writer reconnects to a database that no longer has the rows it confirmed, it stops, because writing on would hide the loss.
+
+**Benchmarks to publish**, each run five times with the median and worst case:
+
+- Restore time for 1 GB and 5 GB
+- Seconds of writes lost
+- `pgbench` throughput with archiving on and off
+- Fork time, from command to first query
+- Storage used per hour at `archive_timeout` 10 seconds and 60 seconds
+
+State the machine type, virtax version and Postgres version beside every number.
+
+## Day-by-day plan
+
+The project is alive if a database restores onto an empty server by the end of Dec 28, 2026. Everything after that makes it stronger.
+
+**Dec 26, 2026 Prove the ground**
+
+- [ ] Read vxpg’s README for S3 backup or point-in-time restore
+- [x] Server up, virtax installed, T1 to T6 run and results written down
+
+**Dec 27, 2026 Data leaves the server**
+
+- [x] Postgres image and entrypoint (run from a boot disk, image not published yet)
+- [x] Gateway with `WhoIs`, re-signing and the policy table
+- [x] Base backup and WAL visible in R2
+
+**Dec 28, 2026 Data comes back (go/no-go)**
+
+- [x] `akuda-wal fetch` with correct exit codes
+- [x] `restore --latest` and `restore --at` with nothing of the database left on the server (a clean second server is F8)
+- [x] Writer and verifier
+
+**Gate:** if restore does not work tonight, cut drills and all stretch work, and spend the next day on restore only.
+
+**Dec 29, 2026 Ownership**
+
+- [x] Lineages, conditional writes, recovery kit
+- [x] `create` and `status` finished (a connection through the public port from another computer is not proven yet)
+- [x] F1, F4, F5, F6, F7, F9
+
+**Dec 30, 2026 Forks**
+
+- [x] Hooks, `fork`, `drill`
+- [x] F2, F3
+- [ ] F10 (needs a second server; only a rehearsal on one server has run)
+
+**Gate:** disk engine starts only if T6 passed and every test so far is green.
+
+**Dec 31, 2026 Numbers**
+
+- [ ] F8 on a clean server, benchmarks, `RESULTS.md`
+- [ ] Disk engine, only if the gate opened
+- [ ] Feature freeze tonight
+
+**Jan 1, 2027 Explain it**
+
+- [ ] README, architecture picture
+
+**Jan 2, 2027 Check it**
+
+- [ ] Follow your own README on a new server
+
+## README
+
+**README, in this order**
+
+1. What it does, in two sentences, with the measured numbers
+2. What was built during the hackathon, and what is third-party (virtax, Postgres, WAL-G)
+3. How it uses virtax: machines, disks, points, networks, host service, guest service
+4. Quick start that works on a clean server
+5. How fork safety works
+6. Results, with the command that reproduces each
+7. Limits
+
+**Limits to state**
+
+- Writes not yet archived are lost when the server dies. Give the measured number.
+- A restored database is unprotected until its first new base backup finishes.
+- A fork can read everything its parent held at that moment, including the encryption key.
+- One server means downtime during a restore. This is recovery, not high availability.
+- Programs inside a fork share the original’s in-memory random state.
+
+## Build prompt
+
+Save this doc in the repo as `SPEC.md`, then paste this into your coding agent.
+
+```text
+You are building Akuda: managed Postgres on virtax that survives losing the
+whole server. SPEC.md in this repo is the source of truth. Read all of it first.
+
+RULES
+1. Work one phase at a time. Stop after each phase, show me the proof, and wait.
+2. Never claim something works unless you ran it. Paste the command and output.
+3. Do not invent virtax commands, flags or proto fields. Check
+   https://docs.virtax.dev/reference/vx.md and the protos in the npm package
+   "virtax". If the docs do not say, tell me and write a small test.
+4. Go, static binaries (CGO_ENABLED=0). Few dependencies.
+5. All virtax calls go through internal/vx. All allow/deny decisions live in
+   internal/policy as pure functions with table tests.
+6. The gateway fails closed. A lookup error is a refusal.
+7. Bucket keys never enter a database VM, a log line or the repo.
+8. No mocks in failure tests. They run on real virtax with a real bucket.
+9. If the spec is wrong or something is impossible, say so and propose the
+   smallest change. Do not work around it silently.
+10. Ask before deleting any server, disk, machine or bucket object that your
+    own test did not create.
+
+PHASE 0  Ground tests T1 to T6 from SPEC.md. Throwaway code in spike/.
+         Proof: a table of pass or fail with output for each.
+
+PHASE 1  Data leaves. images/postgres, akuda-wal push, akuda-gateway.
+         Proof: a base backup and at least 10 WAL segments in the bucket,
+         pushed from a VM with egress "none". Policy table tests pass.
+
+PHASE 2  Data returns. akuda-wal fetch, restore --latest, restore --at,
+         tools/writer and its verifier.
+         Proof: restore on an empty cluster. Verifier shows zero holes and
+         prints seconds lost.
+
+PHASE 3  Ownership. Lineages, conditional writes, recovery kit, create, status.
+         Proof: F1, F4, F5, F6, F7, F9 pass.
+
+PHASE 4  Forks. Guest service hooks, fork, drill.
+         Proof: F2, F3, F10 pass. F3 must pass with the guest service off.
+
+PHASE 5  Numbers. F8, benchmarks, RESULTS.md, README, doctor, prune.
+         Proof: a new server goes from README to a restored database.
+
+PHASE 6  Only if I say so: the disk engine.
+
+TWO TRAPS
+- restore_command: a network error must not look like "end of WAL". Exit 1 only
+  for WAL-G exit 74. Use 255 for every other failure after retries, and prove
+  with F7 that Postgres aborts instead of promoting.
+- A fork wakes with the parent's lineage in memory. Safety comes from the
+  gateway checking machine identity, not from the fork behaving well.
+
+Start with Phase 0. First tell me what you need from me: server access,
+VIRTAX_API, VIRTAX_API_KEY, and an R2 bucket with a key limited to that bucket.
+```

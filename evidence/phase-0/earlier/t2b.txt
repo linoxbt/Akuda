@@ -1,0 +1,17 @@
+parent mch_2509f0298d8998c51df5 at 10.64.0.2, fork mch_e7eb3b5850e018129466 at 10.64.0.3
+--- control: the fork asks with nc from its own address
+{"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+--- the fork takes the parent's address inside itself and asks from it
+    inet 10.64.0.3/32 scope global eth0
+    inet 10.64.0.2/32 scope global eth0
+punt!
+Terminated
+--- what the service saw from the spoof attempts
+{"time":"2026-12-27T11:57:55.530884643Z","level":"INFO","msg":"who","tag":"control2","answer":{"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}}
+--- does the parent still get its own id?
+{"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+--- every distinct answer the fork's inherited loop ever got, with counts
+      4 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+    312 {"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+--- the parent's log holds the same first lines, so those 4 were copied with the memory
+      4 loop nonce=48bc19b706f2 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}

@@ -1,0 +1,25 @@
+note:         an earlier run, copied from the session's record. Not proof: its
+              exit code, commit and versions were not written down.
+what:         T2b, first run. The control failed, so it proved nothing
+started by:   a command sent at 2026-12-27T11:53:29.022Z
+=== output
+parent mch_2509f0298d8998c51df5 at 10.64.0.2, fork mch_e7eb3b5850e018129466 at 10.64.0.3
+--- control: the fork asks with nc from its own address
+{"address":"10.64.0.3","error":"Canceled: rpc error: code = Canceled desc = context canceled","id":"","name":""}
+nc exit 0
+--- the fork takes the parent's address inside itself and asks from it
+    inet 10.64.0.3/32 scope global eth0
+    inet 10.64.0.2/32 scope global eth0
+punt!
+Terminated
+nc exit 0
+--- what the service saw from the spoof attempts
+{"time":"2026-12-27T11:53:30.922131167Z","level":"INFO","msg":"who","tag":"spoof","answer":{"address":"10.64.0.3","error":"Canceled: rpc error: code = Canceled desc = context canceled","id":"","name":""}}
+--- ask virtax for a machine on another network with the parent's address
+{"address":"10.64.0.2","failure":"conflict","reason":"another net in the cluster has the address"}
+exit 4
+--- does the parent still get its own id?
+{"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+--- every distinct answer the fork's inherited loop ever got, with counts
+      4 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+     46 {"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}

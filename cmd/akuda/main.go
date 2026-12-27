@@ -1,0 +1,176 @@
+// Command akuda creates and restores databases, and says how well they are
+// protected.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net/netip"
+	"os"
+	"os/signal"
+	"regexp"
+	"strings"
+	"syscall"
+
+	"github.com/linoxbt/akuda/internal/create"
+	"github.com/linoxbt/akuda/internal/fork"
+	"github.com/linoxbt/akuda/internal/pending"
+	"github.com/linoxbt/akuda/internal/restore"
+	"github.com/linoxbt/akuda/internal/store"
+	"github.com/linoxbt/akuda/internal/vx"
+)
+
+const usage = `usage:
+  akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] [--from CIDR]... [--kit FILE] [--kit-saved] [--json]
+  akuda status NAME [--json]
+  akuda backup NAME [--json]
+  akuda fork NAME --name FORK [--from CIDR]... [--json]
+  akuda drill NAME --kit FILE [--at TIME] [--json]
+  akuda restore NAME --latest  --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
+  akuda restore NAME --at TIME --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
+
+TIME is like 2026-12-30T14:32:07+01:00. --from limits who may call the public
+port, and without it everyone may who gets through the server's firewall. It
+applies when the port is allocated.
+
+The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
+cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
+address in connection strings, if callers use another one than virtax knows.`
+
+// Exit codes. Those up to 7 follow vx.
+const (
+	exitFailed      = 1
+	exitBadInput    = 2
+	exitNotFound    = 3
+	exitNotNow      = 4
+	exitUnavailable = 7
+	exitUnverified  = 10
+)
+
+// machines is replaced in dev builds.
+var machines = vx.NewMachines
+
+var databaseName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
+
+func main() {
+	if len(os.Args) < 3 || strings.HasPrefix(os.Args[2], "-") {
+		fail(exitBadInput, errors.New(usage))
+	}
+	name, args := os.Args[2], os.Args[3:]
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	switch os.Args[1] {
+	case "create":
+		runCreate(ctx, name, args)
+	case "status":
+		runStatus(ctx, name, args)
+	case "backup":
+		runBackup(ctx, name, args)
+	case "fork":
+		runFork(ctx, name, args)
+	case "drill":
+		runDrill(ctx, name, args)
+	case "restore":
+		runRestore(ctx, name, args)
+	default:
+		fail(exitBadInput, errors.New(usage))
+	}
+}
+
+// parse reads the flags of a command, which takes no other arguments.
+func parse(flags *flag.FlagSet, args []string) {
+	if flags.Parse(args) != nil || flags.NArg() > 0 {
+		fail(exitBadInput, errors.New(usage))
+	}
+}
+
+// blocks is a flag that can be given several times.
+type blocks []string
+
+func (b *blocks) String() string { return strings.Join(*b, " ") }
+func (b *blocks) Set(value string) error {
+	block, err := netip.ParsePrefix(value)
+	if err != nil {
+		return errors.New("want a block of addresses, such as 203.0.113.7/32")
+	}
+	*b = append(*b, block.String())
+	return nil
+}
+
+func log(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) }
+
+func openBucket() *store.Bucket {
+	bucket, err := store.NewBucket(strings.TrimSuffix(os.Getenv("R2_ENDPOINT"), "/"), os.Getenv("R2_BUCKET"), os.Getenv("R2_KEY_ID"), os.Getenv("R2_SECRET"))
+	if err != nil {
+		fail(exitBadInput, err)
+	}
+	return bucket
+}
+
+func openMachines() vx.Machines {
+	m, err := machines()
+	if err != nil {
+		fail(exitFailed, err)
+	}
+	return m
+}
+
+func gatewayURL() string {
+	url := os.Getenv("AKUDA_GATEWAY")
+	if url == "" {
+		fail(exitBadInput, errors.New("AKUDA_GATEWAY is not set"))
+	}
+	return url
+}
+
+// address is where callers reach a public port, or "" if there is none.
+func address(p vx.Port) string {
+	if p.ID == "" {
+		return ""
+	}
+	host := os.Getenv("AKUDA_PUBLIC_ADDRESS")
+	if host == "" {
+		host = p.Address
+	}
+	return fmt.Sprintf("%s:%d", host, p.Port)
+}
+
+// callers says who gets through a public port.
+func callers(p vx.Port) string {
+	if len(p.From) == 0 {
+		return "everyone that the server's firewall lets in"
+	}
+	return strings.Join(p.From, ", ")
+}
+
+func printJSON(value any) { json.NewEncoder(os.Stdout).Encode(value) }
+
+func exitCode(err error) int {
+	var outside *restore.OutsideWindowError
+	var gap *restore.GapError
+	switch {
+	case errors.Is(err, restore.ErrVerify):
+		return exitUnverified
+	case errors.As(err, &outside):
+		return exitBadInput
+	case errors.As(err, &gap), errors.Is(err, restore.ErrNoBackup), errors.Is(err, store.ErrConflict),
+		errors.Is(err, create.ErrExists), errors.Is(err, create.ErrBusy), errors.Is(err, pending.ErrBusy),
+		errors.Is(err, fork.ErrNotRunning):
+		return exitNotNow
+	case errors.Is(err, store.ErrNotFound):
+		return exitNotFound
+	case errors.Is(err, store.ErrUnavailable):
+		return exitUnavailable
+	}
+	return exitFailed
+}
+
+func fail(code int, err error) {
+	fmt.Fprintln(os.Stderr, "error:", err)
+	os.Exit(code)
+}

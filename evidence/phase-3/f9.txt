@@ -1,0 +1,56 @@
+test:         F9: a time outside the window is refused, with the window printed
+command:      test/failure/f9.sh
+directory:    the root of the repo
+commit:       848824b495bc86f4fafea7a0d497570a606aa781
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 848824b495bc, sha256 b4f01d1d3b36aec5..., as it runs on the server
+akuda:        commit 848824b495bc, sha256 d3e105ef10906a6e...
+akuda-wal:    commit 848824b495bc, sha256 b6f0aae82518bf13...
+writer:       commit 848824b495bc, sha256 b789f22378ddf4a0...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T15:22:45.811Z
+=== output, stdout and stderr
+--- database f9-10680-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f9-10680-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAW1HP74EKCKDF6R8HSESF7N, machine mch_10dc389371651f8e0c87, lineage lin_01MAW1HPFR2W4H54DYG7EATYJS, 14.4 s
+ok    programs in the machine are those of this build: yes
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- times outside the window
+Terminated                 sleep 0.3
+ok    far in the future: 2
+      $ akuda restore f9-10680-shop --kit kit.json --name f9-10680-future --from 10.132.0.2/32 --at 2099-01-01T00:00:00Z
+      error: 2099-01-01T00:00:00Z is outside the window of lin_01MAW1HPFR2W4H54DYG7EATYJS, which is 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+ok    the window is printed: yes
+ok    one second after the window: 2
+      $ akuda restore f9-10680-shop --kit kit.json --name f9-10680-after --from 10.132.0.2/32 --at 2026-12-27T15:23:07Z
+      error: 2026-12-27T15:23:07Z is outside the window of lin_01MAW1HPFR2W4H54DYG7EATYJS, which is 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+ok    the window is printed: 1
+ok    one second before the window: 2
+      $ akuda restore f9-10680-shop --kit kit.json --name f9-10680-before --from 10.132.0.2/32 --at 2026-12-27T15:22:59Z
+      error: 2026-12-27T15:22:59Z is outside the window of lin_01MAW1HPFR2W4H54DYG7EATYJS, which is 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+ok    the window is printed: 1
+ok    before the database existed: 2
+      $ akuda restore f9-10680-shop --kit kit.json --name f9-10680-never --from 10.132.0.2/32 --at 2020-01-01T00:00:00Z
+      error: 2020-01-01T00:00:00Z is outside the window of lin_01MAW1HPFR2W4H54DYG7EATYJS, which is 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+ok    the window is printed: 1
+ok    what the refusals made or removed on the server: 0
+ok    the record names: lin_01MAW1HPFR2W4H54DYG7EATYJS
+ok    the port leads to: mch_10dc389371651f8e0c87
+--- its first and last second
+ok    first second, --dry-run: 0
+      lin_01MAW1HPFR2W4H54DYG7EATYJS can be restored to 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+ok    last second, --dry-run: 0
+      lin_01MAW1HPFR2W4H54DYG7EATYJS can be restored to 2026-12-27T15:23:00Z to 2026-12-27T15:23:06Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+F9 PASS
+removed: 15 objects, and on the server left: 0
+=== end of output
+ended:        2026-12-27T15:23:14.323Z
+exit code:    0

@@ -1,0 +1,140 @@
+=== RUN   TestGatewayTable/GET_/whoami/owner
+=== RUN   TestGatewayTable/GET_/whoami/read_grant
+=== RUN   TestGatewayTable/GET_/whoami/anyone_else
+=== RUN   TestGatewayTable/GET_in_the_lineage/owner
+=== RUN   TestGatewayTable/GET_in_the_lineage/read_grant
+=== RUN   TestGatewayTable/GET_in_the_lineage/anyone_else
+=== RUN   TestGatewayTable/GET_with_x-id/owner
+=== RUN   TestGatewayTable/GET_with_x-id/read_grant
+=== RUN   TestGatewayTable/GET_with_x-id/anyone_else
+=== RUN   TestGatewayTable/HEAD_in_the_lineage/owner
+=== RUN   TestGatewayTable/HEAD_in_the_lineage/read_grant
+=== RUN   TestGatewayTable/HEAD_in_the_lineage/anyone_else
+=== RUN   TestGatewayTable/LIST_in_the_lineage/owner
+=== RUN   TestGatewayTable/LIST_in_the_lineage/read_grant
+=== RUN   TestGatewayTable/LIST_in_the_lineage/anyone_else
+=== RUN   TestGatewayTable/LIST_of_a_subfolder/owner
+=== RUN   TestGatewayTable/LIST_of_a_subfolder/read_grant
+=== RUN   TestGatewayTable/LIST_of_a_subfolder/anyone_else
+=== RUN   TestGatewayTable/PUT/owner
+=== RUN   TestGatewayTable/PUT/read_grant
+=== RUN   TestGatewayTable/PUT/anyone_else
+=== RUN   TestGatewayTable/POST_create_multipart/owner
+=== RUN   TestGatewayTable/POST_create_multipart/read_grant
+=== RUN   TestGatewayTable/POST_create_multipart/anyone_else
+=== RUN   TestGatewayTable/PUT_upload_part/owner
+=== RUN   TestGatewayTable/PUT_upload_part/read_grant
+=== RUN   TestGatewayTable/PUT_upload_part/anyone_else
+=== RUN   TestGatewayTable/POST_complete_multipart/owner
+=== RUN   TestGatewayTable/POST_complete_multipart/read_grant
+=== RUN   TestGatewayTable/POST_complete_multipart/anyone_else
+=== RUN   TestGatewayTable/Abort_own_multipart/owner
+=== RUN   TestGatewayTable/Abort_own_multipart/read_grant
+=== RUN   TestGatewayTable/Abort_own_multipart/anyone_else
+=== RUN   TestGatewayTable/DELETE_object/owner
+=== RUN   TestGatewayTable/DELETE_object/read_grant
+=== RUN   TestGatewayTable/DELETE_object/anyone_else
+=== RUN   TestGatewayTable/DELETE_object_version/owner
+=== RUN   TestGatewayTable/DELETE_object_version/read_grant
+=== RUN   TestGatewayTable/DELETE_object_version/anyone_else
+=== RUN   TestGatewayTable/DELETE_with_empty_uploadId/owner
+=== RUN   TestGatewayTable/DELETE_with_empty_uploadId/read_grant
+=== RUN   TestGatewayTable/DELETE_with_empty_uploadId/anyone_else
+=== RUN   TestGatewayTable/POST_bulk_delete/owner
+=== RUN   TestGatewayTable/POST_bulk_delete/read_grant
+=== RUN   TestGatewayTable/POST_bulk_delete/anyone_else
+=== RUN   TestGatewayTable/Copy_object/owner
+=== RUN   TestGatewayTable/Copy_object/read_grant
+=== RUN   TestGatewayTable/Copy_object/anyone_else
+=== RUN   TestGatewayTable/Copy_as_a_part/owner
+=== RUN   TestGatewayTable/Copy_as_a_part/read_grant
+=== RUN   TestGatewayTable/Copy_as_a_part/anyone_else
+=== RUN   TestGatewayTable/Path_outside_walg:_meta.json/owner
+=== RUN   TestGatewayTable/Path_outside_walg:_meta.json/read_grant
+=== RUN   TestGatewayTable/Path_outside_walg:_meta.json/anyone_else
+=== RUN   TestGatewayTable/Path_outside_walg:_PUT_meta.json/owner
+=== RUN   TestGatewayTable/Path_outside_walg:_PUT_meta.json/read_grant
+=== RUN   TestGatewayTable/Path_outside_walg:_PUT_meta.json/anyone_else
+=== RUN   TestGatewayTable/Path_outside_lineages:_machine_record/owner
+=== RUN   TestGatewayTable/Path_outside_lineages:_machine_record/read_grant
+=== RUN   TestGatewayTable/Path_outside_lineages:_machine_record/anyone_else
+=== RUN   TestGatewayTable/Path_outside_lineages:_database_record/owner
+=== RUN   TestGatewayTable/Path_outside_lineages:_database_record/read_grant
+=== RUN   TestGatewayTable/Path_outside_lineages:_database_record/anyone_else
+--- PASS: TestGatewayTable (0.00s)
+    --- PASS: TestGatewayTable/GET_/whoami/owner (0.00s)
+    --- PASS: TestGatewayTable/GET_/whoami/read_grant (0.00s)
+    --- PASS: TestGatewayTable/GET_/whoami/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/GET_in_the_lineage/owner (0.00s)
+    --- PASS: TestGatewayTable/GET_in_the_lineage/read_grant (0.00s)
+    --- PASS: TestGatewayTable/GET_in_the_lineage/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/GET_with_x-id/owner (0.00s)
+    --- PASS: TestGatewayTable/GET_with_x-id/read_grant (0.00s)
+    --- PASS: TestGatewayTable/GET_with_x-id/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/HEAD_in_the_lineage/owner (0.00s)
+    --- PASS: TestGatewayTable/HEAD_in_the_lineage/read_grant (0.00s)
+    --- PASS: TestGatewayTable/HEAD_in_the_lineage/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/LIST_in_the_lineage/owner (0.00s)
+    --- PASS: TestGatewayTable/LIST_in_the_lineage/read_grant (0.00s)
+    --- PASS: TestGatewayTable/LIST_in_the_lineage/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/LIST_of_a_subfolder/owner (0.00s)
+    --- PASS: TestGatewayTable/LIST_of_a_subfolder/read_grant (0.00s)
+    --- PASS: TestGatewayTable/LIST_of_a_subfolder/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/PUT/owner (0.00s)
+    --- PASS: TestGatewayTable/PUT/read_grant (0.00s)
+    --- PASS: TestGatewayTable/PUT/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/POST_create_multipart/owner (0.00s)
+    --- PASS: TestGatewayTable/POST_create_multipart/read_grant (0.00s)
+    --- PASS: TestGatewayTable/POST_create_multipart/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/PUT_upload_part/owner (0.00s)
+    --- PASS: TestGatewayTable/PUT_upload_part/read_grant (0.00s)
+    --- PASS: TestGatewayTable/PUT_upload_part/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/POST_complete_multipart/owner (0.00s)
+    --- PASS: TestGatewayTable/POST_complete_multipart/read_grant (0.00s)
+    --- PASS: TestGatewayTable/POST_complete_multipart/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Abort_own_multipart/owner (0.00s)
+    --- PASS: TestGatewayTable/Abort_own_multipart/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Abort_own_multipart/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object/owner (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object/read_grant (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object_version/owner (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object_version/read_grant (0.00s)
+    --- PASS: TestGatewayTable/DELETE_object_version/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/DELETE_with_empty_uploadId/owner (0.00s)
+    --- PASS: TestGatewayTable/DELETE_with_empty_uploadId/read_grant (0.00s)
+    --- PASS: TestGatewayTable/DELETE_with_empty_uploadId/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/POST_bulk_delete/owner (0.00s)
+    --- PASS: TestGatewayTable/POST_bulk_delete/read_grant (0.00s)
+    --- PASS: TestGatewayTable/POST_bulk_delete/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Copy_object/owner (0.00s)
+    --- PASS: TestGatewayTable/Copy_object/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Copy_object/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Copy_as_a_part/owner (0.00s)
+    --- PASS: TestGatewayTable/Copy_as_a_part/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Copy_as_a_part/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_meta.json/owner (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_meta.json/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_meta.json/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_PUT_meta.json/owner (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_PUT_meta.json/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_walg:_PUT_meta.json/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_machine_record/owner (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_machine_record/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_machine_record/anyone_else (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_database_record/owner (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_database_record/read_grant (0.00s)
+    --- PASS: TestGatewayTable/Path_outside_lineages:_database_record/anyone_else (0.00s)
+--- PASS: TestWriteOnce (0.00s)
+--- PASS: TestWhoAmI (0.00s)
+--- PASS: TestBothRecordsMustAgree (0.00s)
+--- PASS: TestOwnerIsConfinedToItsLineage (0.00s)
+--- PASS: TestReadGrantTime (0.00s)
+--- PASS: TestLookupFailure (0.00s)
+--- PASS: TestPathTricks (0.00s)
+--- PASS: TestListPrefixTricks (0.00s)
+--- PASS: TestUnlistedOperations (0.00s)
+--- PASS: TestZeroValuesRefuse (0.00s)
+--- PASS: FuzzOwnerStaysInside (0.00s)
+PASS
+ok  	github.com/linoxbt/akuda/internal/policy	0.011s

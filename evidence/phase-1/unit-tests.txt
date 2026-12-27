@@ -1,0 +1,31 @@
+test:         All unit tests, with vet and the race detector
+command:      GOFLAGS=-count=1 make test
+directory:    the root of the repo
+commit:       0876a51d6f91f4817e3980895892fafb9dc829c7
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f397f7199ca, sha256 4720bc63d4c300b8..., as it runs on the server
+akuda:        commit 1f397f7199ca, sha256 3de3dbd633270a1e...
+akuda-wal:    commit 1f397f7199ca, sha256 6b69342f9899f601...
+writer:       commit 1f397f7199ca, sha256 965e463e51a4df06...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T14:26:36.693Z
+=== output, stdout and stderr
+go vet ./... && go vet -tags dev ./...
+go test -race ./...
+?   	github.com/linoxbt/akuda/cmd/akuda	[no test files]
+?   	github.com/linoxbt/akuda/cmd/akuda-gateway	[no test files]
+ok  	github.com/linoxbt/akuda/cmd/akuda-wal	1.084s
+ok  	github.com/linoxbt/akuda/internal/gateway	1.804s
+ok  	github.com/linoxbt/akuda/internal/policy	1.049s
+ok  	github.com/linoxbt/akuda/internal/restore	1.029s
+?   	github.com/linoxbt/akuda/internal/store	[no test files]
+ok  	github.com/linoxbt/akuda/internal/vx	1.090s
+ok  	github.com/linoxbt/akuda/internal/walg	1.021s
+ok  	github.com/linoxbt/akuda/tools/writer	1.017s
+=== end of output
+ended:        2026-12-27T14:26:42.807Z
+exit code:    0

@@ -1,0 +1,56 @@
+note:         an earlier run, copied from the session's record. Not proof: its
+              exit code, commit and versions were not written down.
+what:         T4 against a stand-in for R2 on this server, not real R2
+started by:   a command sent at 2026-12-27T11:59:39.818Z
+=== output
+=== key entry with a wrong secret
+
+
+Saved. Restarting the gateway so that it reads them...
+Through the gateway: bucket answered 403 SignatureDoesNotMatch in 1 ms
+R2 did not accept this. Check the values and run the script again.
+exit 1
+=== key entry with the right one
+
+
+Saved. Restarting the gateway so that it reads them...
+Through the gateway: bucket answered 200  in 1 ms
+R2 works.
+exit 0
+-rw------- 1 g0xlinofx g0xlinofx 122 Dec 27 11:59 /home/g0xlinofx/.config/akuda/r2.env
+=== T4 rehearsal
+--- two machines, egress none
+owner mch_f081957e24485771b1bf, restore mch_3e05738274ed63994faa
+--- T3, second half: a machine reaches R2 through the host service
+bucket answered 200  in 4 ms
+ok    bucket answered: 200
+      table big: 240 MB of random data
+--- WAL-G backup-push
+ok    wal-g backup-push exit: 0
+      took 4254 ms
+INFO: 2026/12/27 12:00:17.851417 Wrote backup with name base_000000010000000000000010 to storage default
+INFO: 2026/12/27 12:00:17.851424 WAL journal counting mode is disabled: option is disabled
+      multipart: 1 started, 11 parts, 1 completed
+ok    multipart used, all completed: yes
+              74  backup_reservations/basebackups_005/base_000000010000000000000010.json
+          167288  basebackups_005/base_000000010000000000000010/files_metadata.json
+             374  basebackups_005/base_000000010000000000000010/metadata.json
+             329  basebackups_005/base_000000010000000000000010/tar_partitions/backup_label.tar.zst
+       223760657  basebackups_005/base_000000010000000000000010/tar_partitions/part_001.tar.zst
+             338  basebackups_005/base_000000010000000000000010/tar_partitions/pg_control.tar.zst
+             503  basebackups_005/base_000000010000000000000010_backup_stop_sentinel.json
+ok    over 200 MB in the bucket: yes
+--- WAL-G backup-fetch on the other machine, which may only read
+ok    wal-g backup-fetch exit: 0
+      took 6566 ms
+ok    first 200 MB of the table, sha256: 32c23d68f21b4e400f9719b5b324439eb8523cfbd85a7b06f2f9ab07141e24f8
+--- the reader tries to write into the owner's archive
+ok    refused: yes
+{"machine":"mch_3e05738274ed63994faa","action":"put_object","role":"reader","decision":"refuse","reason":"does not own lineage","status":403}
+ok    object in the bucket: 0
+T3 PASS, T4 PASS
+removed the 11 objects of this run from the bucket
+
+real	0m28.928s
+user	0m0.414s
+sys	0m0.658s

@@ -1,0 +1,124 @@
+# Akuda scorecard
+
+Can a Postgres database on virtax lose its server and come back from the bucket
+alone? This page shows what has been tested, how it went and what is still open.
+
+| | Score |
+| --- | --- |
+| Failure tests | **8 of 10 passed.** F8 and F10 need a second server |
+| Holes in restored data | **0**, in every restore that was verified |
+| Writes lost when a server is destroyed under load | **7.25 s**, `--latest` |
+| Rows lost when restoring to a chosen time | **0**, `--at` |
+| Time to restore a small test database | **26.3 s** `--latest`, **22.4 s** `--at` |
+| Writes by a fork that reached its parent's archive | **0** |
+| Secrets in the files or the history | **0** |
+
+All passes are from real virtax machines, the real gateway and a real R2 bucket, on
+one Google Cloud `n2-standard-4`, on 2026-12-27. Unit tests and rehearsals are
+marked. The loss and the times are from [this run](phase-4/phase2-again.txt).
+
+## Progress
+
+| Phase | Goal | Status |
+| --- | --- | --- |
+| 0 | The ground: virtax does what the design needs | ✅ Complete |
+| 1 | Data leaves the server | ✅ Complete |
+| 2 | Data comes back | ✅ Complete |
+| 3 | Ownership: create, recovery kit, status | ✅ Complete |
+| 4 | Forks and drills | 🟡 F10 is open |
+| 5 | Clean second server, benchmarks | ⬜ Not started |
+
+## Failure tests
+
+| Test | What we break | Result | What happened | Proof |
+| --- | --- | --- | --- | --- |
+| F1 | The uploader is killed half way | ✅ Pass | The segments are sent again. 861 of 861 rows restored | [output](phase-4/f1-again.txt) |
+| F2 | A database is forked under load | ✅ Pass | The fork's writes get 403. The parent restores with 0 rows lost | [output](phase-4/f2.txt) |
+| F3 | The same, with the guest service off | ✅ Pass | The parent is just as safe. WAL piles up in the fork until it restarts | [output](phase-4/f3.txt) |
+| F4 | A WAL segment is deleted from the bucket | ✅ Pass | The restore stops and names the segment. Times before the gap still work | [output](phase-4/f4-again.txt) |
+| F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-4/f5-again.txt) |
+| F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 13,823 rows meanwhile. 15,845 of 15,845 restored | [output](phase-4/f6.txt) |
+| F7 | The gateway stops during a restore | ✅ Pass | Nothing is promoted. After a 31 s outage the restore goes on, 0 rows lost | [output](phase-4/f7.txt) |
+| F8 | Restore on a clean second server | ⬜ Open | Not run, planned for Phase 5 | |
+| F9 | A time outside the window is asked for | ✅ Pass | Refused with the window, and nothing is made | [output](phase-4/f9-again.txt) |
+| F10 | The old server comes back after a restore | ⬜ Open | Not run. A [rehearsal on one server](phase-4/f10-rehearsal.txt) went well and does not count | |
+
+## Features
+
+| Feature | What is shown | Result | Proof |
+| --- | --- | --- | --- |
+| Backup without keys | A machine with no internet access archives to R2 and never holds the bucket keys | ✅ Pass | [output](phase-4/phase1-again.txt) |
+| `akuda restore` | `--latest` and `--at` both work. A wrong key or a wrong time fails and changes nothing | ✅ Pass | [output](phase-4/phase2-again.txt) |
+| `akuda create`, kit, `status` | Goes on after two `kill -9`, never overwrites a kit, tells PROTECTED, LAGGING and UNPROTECTED apart | ✅ Pass | [output](phase-4/create-again.txt) |
+| `akuda drill`, `backup` | A drill restores, checks and removes itself, and can only read. Scheduled backups work | ✅ Pass | [output](phase-4/drill.txt) |
+| Unit tests | All packages, with vet and the race detector | ✅ Pass (unit test) | [output](phase-4/unit-tests.txt) |
+
+## Platform checks
+
+| Test | What is shown | Result | Proof |
+| --- | --- | --- | --- |
+| T1 | The server runs virtax, and its nodes are alive | ✅ Pass | [output](phase-0/t1.txt) |
+| T2 | A fork gets its own machine ID | ✅ Pass | [output](phase-0/t2.txt) |
+| T2b | A fork cannot pass as its parent by using its address | ✅ Pass | [output](phase-0/t2b.txt) |
+| T3 | A machine without internet access reaches R2 only through the gateway | ✅ Pass | [output](phase-0/t3.txt) |
+| T4 | A 224 MB backup goes up and comes down identical | ✅ Pass | [output](phase-0/t4.txt) |
+| T5 | Postgres keeps its rows over a stop and start | ✅ Pass | [output](phase-0/t5.txt) |
+| T6 | A 10 GiB disk copied block by block is identical and boots | ✅ Pass | [output](phase-0/t6.txt) |
+
+## Not proven yet
+
+- **A second server.** F8 and F10 are open. In every restore so far, the gateway
+  and the boot disk were still on the server.
+- **The public port.** It is set up and limited to one address, but nobody has
+  connected from another computer. Connections have no TLS.
+- **Large databases.** The restore times above are for a few thousand rows.
+- **The cost of a fork.** virtax holds the parent while it copies its memory. With
+  F2 and F3 writing heavily at the same time, one commit waited up to 5.9 s and
+  15.1 s. Phase 5 measures this properly.
+
+Losing a few seconds with `--latest` is expected: WAL is sent at least every 10
+seconds, and what was not sent is gone with the server.
+
+## Runs that failed
+
+Every failed run that was recorded is kept. None lost committed data that was in
+the bucket or let a machine do what it may not. Times are UTC.
+
+**Three were faults in Akuda, and all three are fixed:**
+
+| Run | What went wrong | Fix |
+| --- | --- | --- |
+| Create, 15:06, [log](phase-3/earlier/postgres-as-process-1.txt) | Postgres was process 1. When `akuda create` was killed it restarted, and archiving waited up to 60 s | A shell stays process 1 |
+| F7, before 15:16, [output](phase-3/earlier/f7-failed-long-restart.txt) | The gateway was back after 30.8 s, but the restore gave up after 30 s. Nothing was promoted | Retries over 63 s |
+| F2, 16:16, [output](phase-4/earlier/f2-failed-inherited-upload.txt) | A fork inherited an upload that hung, and 47 segments waited in it. The gateway let nothing through. The test's client also had too little time to connect | The guest service ends such uploads. The client gets 4 s |
+
+**The others were in the tests and in one build script:**
+
+| Run | What went wrong | Fix |
+| --- | --- | --- |
+| T2b, 11:53, [output](phase-0/earlier/t2b-failed-control.txt) | The control hung up too early, so "no answer" proved nothing | Wait for the answer |
+| T5, 11:53, [output](phase-0/earlier/t5-failed.txt) | virtax machines have no `/dev/disk/by-id` | Read `/sys/block/vd*/serial` |
+| T5, 11:57, [output](phase-0/earlier/t5.txt) | **Reported as a pass, but it never printed `T5 PASS`.** The rows were right; the script stopped before its verdict | Found by recording exit codes |
+| T5, 14:23, [output](phase-0/earlier/t5-failed-before-verdict.txt) | The same fault, now seen as exit code 1 | Read the log from stderr too |
+| T3, 14:22, [output](phase-0/earlier/t3-failed-control.txt) | The control needed HTTPS, which busybox cannot do | Test a TCP connection |
+| Boot disk, 14:00, no output kept | The build script read a wrong download address | Read the address correctly |
+| Phase 1, 14:02, [output](phase-1/earlier/phase1-weak-checks.txt) | It passed, but three checks were weak | Stronger checks for keys and for foreign writes |
+| Create, before 15:01, [output](phase-3/earlier/create-failed-password-check.txt) | The password was checked from inside the machine, where Postgres trusts everyone | Connect over the network |
+| Create, before 15:11, [output](phase-3/earlier/create-failed-exit-code-check.txt) | virtax keeps no exit code for a machine stopped on request | Check the state and the log |
+| F6 and F7 in Phase 3, [F6](phase-3/f6.txt), [F7](phase-3/f7.txt) | They passed, but "the gateway was away ...: no" reads like a failure, and it was asked only once | Ask during the whole outage, with clear wording |
+| Create, 16:22, [output](phase-4/earlier/create-failed-port-counted.txt) | The test did not expect the port that `create` adds | Expect exactly that port |
+| Phase 2, 16:35, [output](phase-4/earlier/phase2-failed-beside-f5.txt) | It counted the processes of F5, which ran beside it | Record it alone |
+| Create and F5, 16:32 and 16:35, [create](phase-4/earlier/create-left-a-record.txt), [F5](phase-4/earlier/f5-left-copies.txt) | They passed, but said that nothing was left in the bucket while 81 objects were. The Create run of 16:22 had left one more | The cleanup finds them, and they are deleted |
+| Phase 3, all runs | They checked the server for leftovers but not the bucket, where 111 of their objects were | Check both. The objects are deleted |
+
+## All outputs
+
+- **Phase 0:** [T1](phase-0/t1.txt), [T2](phase-0/t2.txt), [T2b](phase-0/t2b.txt), [T3](phase-0/t3.txt), [T4](phase-0/t4.txt), [T5](phase-0/t5.txt), [T6](phase-0/t6.txt)
+- **Phase 1:** [Phase 1](phase-1/phase1.txt), [boot disk](phase-1/boot-disk.txt), [gateway rules](phase-1/gateway-policy.txt), [unit tests](phase-1/unit-tests.txt)
+- **Phase 2:** [Phase 2](phase-2/phase2.txt), which lost 7.56 s with `--latest` and 0 rows with `--at`, with 0 holes in both
+- **Phase 3:** [create](phase-3/create.txt), [F1](phase-3/f1.txt), [F4](phase-3/f4.txt), [F5](phase-3/f5.txt), [F6](phase-3/f6.txt), [F7](phase-3/f7.txt), [F9](phase-3/f9.txt), [Phase 1 again](phase-3/phase1-again.txt), [Phase 2 again](phase-3/phase2-again.txt), [boot disk](phase-3/boot-disk.txt), [unit tests](phase-3/unit-tests.txt)
+- **Phase 4:** the outputs linked above, and the [boot disk](phase-4/boot-disk.txt)
+
+[commits.md](commits.md) connects the commit IDs in the outputs to those on
+`develop`; the code is the same. [METHOD.md](METHOD.md) explains how each file is
+recorded and checked for secrets.

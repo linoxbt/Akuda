@@ -1,0 +1,32 @@
+test:         The Postgres boot disk of Phase 3 is made from the commit
+command:      deploy/postgres-disk.sh
+directory:    the root of the repo
+commit:       848824b495bc86f4fafea7a0d497570a606aa781
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 848824b495bc, sha256 b4f01d1d3b36aec5..., as it runs on the server
+akuda:        commit 848824b495bc, sha256 d3e105ef10906a6e...
+akuda-wal:    commit 848824b495bc, sha256 b6f0aae82518bf13...
+writer:       commit 848824b495bc, sha256 b789f22378ddf4a0...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T15:18:06.792Z
+=== output, stdout and stderr
+/tmp/tmp.LmZ3sNtjRv/w.tgz: OK
+│ Waiting for the disk dsk_331866a0c21720a068c4…
+The disk dsk_331866a0c21720a068c4 is ready.
+│ Creating machine mch_2fd09102e53a6b434984
+Wrote 54.3 MiB to /usr/local/bin/wal-g.
+Wrote 12 MiB to /usr/local/bin/akuda-wal.
+Wrote 2.1 KiB to /usr/local/bin/akuda-entrypoint.
+Wrote 966 B to /usr/local/bin/akuda-verify.
+Wrote 353 B to /etc/akuda/postgresql.conf.
+wal-g version v3.0.10	c4f30d4	2026.11.17_20:44:42	PostgreSQL
+│ Stopping machine mch_2fd09102e53a6b434984
+The machine mch_2fd09102e53a6b434984 is stopped.
+dsk_331866a0c21720a068c4
+=== end of output
+ended:        2026-12-27T15:18:21.957Z
+exit code:    0

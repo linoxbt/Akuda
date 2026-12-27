@@ -1,0 +1,31 @@
+--- two machines, egress none
+owner mch_a1d597c0de48f4a292ae, restore mch_298b89ba90b470d5e3b7
+--- T3, second half: a machine reaches R2 through the host service
+bucket answered 200  in 119 ms
+ok    bucket answered: 200
+      table big: 240 MB of random data
+--- WAL-G backup-push
+ok    wal-g backup-push exit: 0
+      took 6333 ms
+INFO: 2026/12/27 13:56:54.792834 Wrote backup with name base_000000010000000000000010 to storage default
+INFO: 2026/12/27 13:56:54.792843 WAL journal counting mode is disabled: option is disabled
+      multipart: 1 started, 11 parts, 1 completed
+ok    multipart used, all completed: yes
+              74  backup_reservations/basebackups_005/base_000000010000000000000010.json
+          167318  basebackups_005/base_000000010000000000000010/files_metadata.json
+             373  basebackups_005/base_000000010000000000000010/metadata.json
+             330  basebackups_005/base_000000010000000000000010/tar_partitions/backup_label.tar.zst
+       223760719  basebackups_005/base_000000010000000000000010/tar_partitions/part_001.tar.zst
+             338  basebackups_005/base_000000010000000000000010/tar_partitions/pg_control.tar.zst
+             502  basebackups_005/base_000000010000000000000010_backup_stop_sentinel.json
+ok    over 200 MB in the bucket: yes
+--- WAL-G backup-fetch on the other machine, which may only read
+ok    wal-g backup-fetch exit: 0
+      took 9631 ms
+ok    first 200 MB of the table, sha256: d5dbf52184e745d43563fa74cda41dec9c30318dd9587e222299e3e5604ec048
+--- the reader tries to write into the owner's archive
+ok    refused: yes
+{"machine":"mch_298b89ba90b470d5e3b7","action":"put_object","role":"reader","decision":"refuse","reason":"does not own lineage","status":403}
+ok    object in the bucket: 0
+T3 PASS, T4 PASS
+removed the 11 objects of this run from the bucket

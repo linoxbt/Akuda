@@ -1,0 +1,39 @@
+test:         All packages, with vet and the race detector
+command:      GOFLAGS=-count=1 make test
+directory:    the root of the repo
+commit:       9201eb9bbb576529ffe3da842094eacc7777c95b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 9201eb9bbb57, sha256 8c5df710c11f5ee9..., as it runs on the server
+akuda:        commit 9201eb9bbb57, sha256 bb74252d76791b69...
+akuda-wal:    commit 9201eb9bbb57, sha256 d8e24907024d871e...
+akuda-guest:  commit 9201eb9bbb57, sha256 1729b5730554fdcd...
+writer:       commit 9201eb9bbb57, sha256 4b56a2797d502258...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:25:32.425Z
+=== output, stdout and stderr
+go vet ./... && go vet -tags dev ./...
+go test -race ./...
+?   	github.com/linoxbt/akuda/cmd/akuda	[no test files]
+?   	github.com/linoxbt/akuda/cmd/akuda-gateway	[no test files]
+ok  	github.com/linoxbt/akuda/cmd/akuda-guest	1.046s
+ok  	github.com/linoxbt/akuda/cmd/akuda-wal	1.042s
+ok  	github.com/linoxbt/akuda/internal/create	1.039s
+ok  	github.com/linoxbt/akuda/internal/fork	1.054s
+ok  	github.com/linoxbt/akuda/internal/gateway	1.812s
+?   	github.com/linoxbt/akuda/internal/guest	[no test files]
+?   	github.com/linoxbt/akuda/internal/identity	[no test files]
+ok  	github.com/linoxbt/akuda/internal/pending	1.029s
+ok  	github.com/linoxbt/akuda/internal/policy	1.043s
+ok  	github.com/linoxbt/akuda/internal/restore	1.036s
+ok  	github.com/linoxbt/akuda/internal/status	1.032s
+ok  	github.com/linoxbt/akuda/internal/store	1.019s
+ok  	github.com/linoxbt/akuda/internal/vx	1.094s
+ok  	github.com/linoxbt/akuda/internal/walg	1.015s
+ok  	github.com/linoxbt/akuda/tools/writer	1.017s
+=== end of output
+ended:        2026-12-27T16:25:41.157Z
+exit code:    0

@@ -1,0 +1,64 @@
+GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
+
+.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
+
+build:
+	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
+
+# The dev build can use Docker and a file of callers in place of virtax. Never
+# ship it.
+build-dev:
+	$(GO_BUILD) -tags dev -o bin/akuda-gateway-dev ./cmd/akuda-gateway
+	$(GO_BUILD) -tags dev -o bin/akuda-dev ./cmd/akuda
+
+images: build
+	docker build -q -t akuda-gateway:local -f images/gateway/Dockerfile .
+	docker build -q -t akuda-postgres:local -f images/postgres/Dockerfile .
+
+test:
+	go vet ./... && go vet -tags dev ./...
+	go test -race ./...
+
+# Containers on this machine, with a stand-in for R2. Not final results.
+local: images build-dev
+	test/local/gateway.sh
+	test/local/wal.sh
+	test/local/backup.sh
+	test/local/restore.sh
+	test/local/measure.sh
+
+# The same against the real bucket in R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+# R2_SECRET. Callers are still identified by a file and not by virtax.
+local-r2: images build-dev
+	AKUDA_TEST_R2=1 test/local/gateway.sh
+	AKUDA_TEST_R2=1 test/local/wal.sh
+	AKUDA_TEST_R2=1 test/local/backup.sh
+	AKUDA_TEST_R2=1 test/local/restore.sh
+	AKUDA_TEST_R2=1 test/local/measure.sh
+
+# F1, F4, F5, F6, F7 and F9 on this machine, at the same time, in about 7
+# minutes. Rehearsals: the results that count come from virtax. Set
+# AKUDA_TEST_R2=1 to use the real bucket.
+local-failure: images build-dev
+	test/local/failures.sh
+
+# Phase 1 on a virtax server with the real bucket, see the script for what it needs.
+virtax-phase1: build
+	test/virtax/phase1.sh
+
+# Phase 2 there, in about 2 minutes: a database is destroyed and restored.
+virtax-phase2: build
+	test/virtax/phase2.sh
+
+# create, the recovery kit and status there, in about 3 minutes.
+virtax-create: build
+	test/virtax/create.sh
+
+# akuda drill, akuda backup and backups by schedule there, in about 4 minutes.
+virtax-drill: build
+	test/virtax/drill.sh
+
+# The failure tests on a virtax server with the real bucket. Those that stop the
+# gateway for everyone run alone, at the end.
+failure: build
+	test/failure/all.sh

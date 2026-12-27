@@ -1,0 +1,43 @@
+│ Waiting for the disk dsk_a6b9eb355f013e83bdb9…
+The disk dsk_a6b9eb355f013e83bdb9 is ready.
+│ Creating machine mch_2509f0298d8998c51df5
+parent mch_2509f0298d8998c51df5
+
+--- parent asks
+{"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+
+--- fork: capture, copy the disk, start on a separate network
+│ Waiting for the point pnt_dbc52dda7ed0311d292d…
+The point pnt_dbc52dda7ed0311d292d is ready.
+│ Waiting for the disk dsk_5b95192c420a1aef06b8…
+The disk dsk_5b95192c420a1aef06b8 is ready.
+│ Creating machine mch_e7eb3b5850e018129466
+fork mch_e7eb3b5850e018129466, 1177 ms from capture to running
+
+--- fork asks
+{"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+
+--- parent asks
+{"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+
+--- the loop that the parent started, last 3 lines in the parent
+loop nonce=48bc19b706f2 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+loop nonce=48bc19b706f2 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+loop nonce=48bc19b706f2 {"address":"10.64.0.2","id":"mch_2509f0298d8998c51df5","name":"t2-parent"}
+
+--- the same loop, last 3 lines in the fork
+loop nonce=48bc19b706f2 {"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+loop nonce=48bc19b706f2 {"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+loop nonce=48bc19b706f2 {"address":"10.64.0.3","id":"mch_e7eb3b5850e018129466","name":"t2-fork"}
+
+--- machines as the control API lists them
+          ID: mch_2509f0298d8998c51df5
+        Name: t2-parent
+              eth0  net  net_90046080cf4174c1e0fd  10.64.0.2  out: nothing
+          ID: mch_e7eb3b5850e018129466
+        Name: t2-fork
+              eth0  net  net_2875589d012cc9f18de2  10.64.0.3  out: nothing
+
+--- verdict
+parent mch_2509f0298d8998c51df5 | fork, new process mch_e7eb3b5850e018129466 | fork, process from the parent's memory mch_e7eb3b5850e018129466
+T2 PASS

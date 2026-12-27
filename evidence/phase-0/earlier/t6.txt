@@ -1,0 +1,39 @@
+--- a source machine writes a marker, then stops
+│ Creating machine mch_459064e21feabb36b3ff
+│ Stopping machine mch_459064e21feabb36b3ff
+The machine mch_459064e21feabb36b3ff is stopped.
+source disk dsk_16bf6f7aeb69d0ffcac9, size 10737418240
+The disk dsk_ca25592e6d47f385c5e6 is ready.
+--- helper with both disks and no mount path
+ls: /dev/disk/by-id/: No such file or directory
+brw-------    1 root     root      253,   0 Dec 27 11:53 /dev/vda
+brw-------    1 root     root      253,  16 Dec 27 11:53 /dev/vdb
+brw-------    1 root     root      253,  32 Dec 27 11:53 /dev/vdc
+major minor  #blocks  name
+
+ 253        0   10485760 vda
+ 253       16   10485760 vdb
+ 253       32   10485760 vdc
+ 259        0      77824 pmem0
+/dev/vda on / type ext4 (rw,relatime)
+--- copy every 4 MiB block, zeros too
+2560+0 records in
+2560+0 records out
+10737418240 bytes (10.0GB) copied, 115.590613 seconds, 88.6MB/s
+
+real	1m55.616s
+user	0m0.005s
+sys	0m0.001s
+--- compare byte for byte
+identical
+
+real	1m46.323s
+user	0m0.004s
+sys	0m0.003s
+│ Stopping machine mch_f52b526c2cc8f80460b7
+The machine mch_f52b526c2cc8f80460b7 is stopped.
+--- boot from the rebuilt disk
+│ Creating machine mch_b48ed84370bda9e39729
+machine mch_b48ed84370bda9e39729
+marker written 2e93752d809ebd04, read 2e93752d809ebd04
+T6 PASS
