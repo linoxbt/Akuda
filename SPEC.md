@@ -70,6 +70,10 @@ If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in 
 - `vx machine logs` refuses a machine that has stopped. `--follow`, started while it runs, prints every line up to the last one, so Akuda follows the log of a machine from its creation.
 - `vx machine exec` exits with 125 for its own failures, and a command can exit with 125 too. With `--json` the last object is `{"exited":{"code":N}}`, and only if the command ran to its end.
 - The server reaches a machine at its private address. No public port is needed for that.
+- virtax restarts a host service that ends, and waits 1, 2, 4, 8, 16 and then 30 seconds between tries if it keeps ending.
+- virtax keeps no exit code of a machine that was stopped on request (`ended` is null).
+- A public port answers only packets that arrive at the server's outside card. The server itself and the machines in the cluster cannot reach it, so a connection through it is only proven from another computer.
+- Process 1 of a machine gets every orphan. Postgres must not be process 1: it takes a killed orphan, such as WAL-G after its caller was killed, for a crashed backend and restarts with all connections. So the entrypoint's shell stays process 1, passes signals on and exits with Postgres's code.
 - A host service sees the server's files, because virtax does not change its root. So a stock image can start a binary that lies on the server.
 
 ## Architecture
@@ -115,12 +119,16 @@ akuda/
   internal/store/         bucket records and conditional writes
   internal/policy/        pure allow/deny rules, no I/O
   internal/restore/       restore state machine
+  internal/create/        create, step by step, with a journal
+  internal/status/        protection state and seconds at risk
   proto/                  virtax protos, copied with their licence
   images/postgres/        Postgres 17, WAL-G, entrypoint
   images/gateway/  images/guest/
   deploy/cluster.toml.example
   test/failure/           F1 to F10
+  test/virtax/            the phases' own tests
   tools/writer/           demo writer and verifier
+  evidence/               recorded output of every test
   README.md  SPEC.md  RESULTS.md  LICENSE
 ```
 
@@ -271,6 +279,12 @@ The gateway allows a write only when `machines/<id>.own` names the lineage **and
 7. The guest service takes the first base backup. Status stays `UNPROTECTED` until that finishes.
 8. Allocate a public port and print the connection string.
 
+Until the guest service exists (Phase 4), `create` takes the first base backup itself in step 7, and only then opens the port.
+
+Each step is noted in `~/.local/state/akuda/create-NAME.json`, which only the user can read and which is removed at the end. A rerun after a crash goes on from there and keeps the key and the kit. The kit is never overwritten. `--kit-saved` answers the question whether it was saved, for scripts. `--from` limits the port to one address range. `AKUDA_PUBLIC_ADDRESS` is the address in the connection string, because behind address translation the server does not know it.
+
+Everything made for a machine carries the label `akuda-lineage`, and a port the label `akuda-db`. Cleaning up goes by label. Connections have no TLS yet.
+
 ### Archive
 
 1. Postgres calls `akuda-wal push` for each finished segment.
@@ -310,6 +324,8 @@ recovery_target_action = 'promote'
 8. Take a base backup into the new lineage.
 9. Switch `current_lineage` with `If-Match`, route the port and print the measured times.
 
+A restore has no journal yet. If it is killed, its machine stays, with its label, but no port leads to it and the database record is unchanged.
+
 The settings go on Postgres's command line and not in a file, because files end up in the next base backup, and a restore from that would stop at the old target again. `recovery_target_timeline` is `current`, the timeline that step 3 checked.
 
 Without `--at`, omit the target and recover everything available. Then also check that recovery got as far as the newest segment in the listing, because Postgres takes a segment that vanished in between for the end of the archive.
@@ -322,7 +338,9 @@ With `--at`, Postgres needs to see a commit after the target. If the database wa
 | --- | --- | --- |
 | Success | 0 | Continue |
 | 74, file not in archive | 1 | Normal end of recovery |
-| Anything else, after 5 retries | 255 | Recovery aborts, nothing is promoted |
+| Anything else, after 5 retries in 63 seconds | 255 | Recovery aborts, nothing is promoted |
+
+The retries last longer than the 30 seconds that virtax can wait before it restarts a gateway, so a restore survives that.
 
 Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. A local rehearsal of F7 showed the same in a full restore; the run on virtax still has to confirm it.
 

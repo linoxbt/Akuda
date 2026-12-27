@@ -37,4 +37,17 @@ if [[ -e "$PGDATA/recovery.signal" ]]; then
     -c "recovery_target_time=${AKUDA_RESTORE_TARGET:-}"
 fi
 
-exec docker-entrypoint.sh "$@"
+# This shell stays process 1 and Postgres is its child. Process 1 inherits every
+# process that loses its parent. If that is Postgres, and such a process is
+# killed, for example wal-g of an interrupted backup, Postgres takes it for a
+# crash of its own and restarts with all connections. The shell only reaps it.
+set +e
+set -m # without this the child would ignore SIGINT, the signal to stop
+docker-entrypoint.sh "$@" &
+postgres=$!
+set +m
+for signal in INT TERM QUIT HUP; do trap "kill -$signal $postgres" $signal; done
+while true; do
+  wait $postgres; code=$?
+  kill -0 $postgres 2>/dev/null || exit $code # else a signal ended the wait
+done

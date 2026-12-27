@@ -42,7 +42,9 @@ func push(run runner, path string) int {
 	return exitRetry
 }
 
-var retryDelays = []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
+// Five retries over 63 seconds. virtax waits up to 30 seconds before it starts
+// a gateway again that keeps ending, and a restore must outlast that.
+var retryDelays = []time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second, 15 * time.Second, 40 * time.Second}
 
 func fetch(run runner, sleep func(time.Duration), name, path string) int {
 	for attempt := 0; ; attempt++ {

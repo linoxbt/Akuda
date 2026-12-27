@@ -29,8 +29,11 @@ check "made on the server" 0 "$(onserver | wc -l)"
 check "status" 3 "$(c=0; status >/dev/null 2>"$TMP/none.err" || c=$?; echo $c)"; show "$TMP/none.err"
 cp "$KIT" "$TMP/first.json"
 
-echo "--- kill -9 to akuda create after it made two disks"
-crash crash1 disks
+echo "--- the right answer, and kill -9 to akuda create after it made two disks"
+(printf '%s\n' "$NAME"; sleep 20) | script -qec "bin/akuda create $args" /dev/null >"$TMP/crash1.err" 2>&1 & typed=$!
+until disks; do kill -0 $typed; sleep 0.05; done
+pkill -9 -f "^bin/akuda create $NAME " && echo "      confirmed on the terminal, and killed"
+wait $typed 2>/dev/null || true
 check "disks left on the server" yes "$(yes_no disks)"
 echo "--- again, and kill -9 while it takes the first base backup"
 crash crash2 backing_up; sed "s|$TMP/||" "$TMP/crash2.err" | show
@@ -47,11 +50,22 @@ check "what is left of the journal, which held the password" 0 "$(find "$XDG_STA
 
 echo "--- the result"
 KEY=$(jq -r .key "$KIT")
+restarts() { vx machine logs "$M" 2>&1 | grep -c 'all server processes terminated' || true; }
+check "times that Postgres restarted because akuda was killed" 0 "$(restarts)"
+# A process whose parent has ended goes to process 1. Postgres must not be that.
+orphan=$(vx machine exec "$M" -- bash -c 'pid=$(bash -c "sleep 60 >/dev/null 2>&1 & echo \$!"); sleep 0.3; cut -d" " -f4 /proc/$pid/stat; kill -9 $pid')
+sleep 1.5
+check "an orphan's new parent, and restarts after kill -9 to the orphan" "1, 0" "$orphan, $(restarts)"
 check "the lineage's owner, and the machine's own lineage" "$M $LIN" "$(operator GET "/akuda/v1/lineages/$LIN/meta.json" | jq -r .owner_machine) $(operator GET "/akuda/v1/machines/$M.json" | jq -r .own)"
 
-login() { vx machine exec "$M" -- bash -c "PGPASSWORD=$1 psql -h \$(hostname -i | cut -d' ' -f1) -U postgres -XAtc 'select 1'" 2>&1 | tail -1; }
-check "the password works over the network" 1 "$(login "$PASSWORD")"
-check "a wrong password" yes "$(login wrong | grep -q 'password authentication failed' && echo yes || echo no)"
+# From the server, over the network: Postgres trusts connections from inside the machine.
+login() { DATABASE_URL=$(PASSWORD=$1 url "$M") timeout 5 bin/writer write --log "$TMP/login.log" --for 1s >"$TMP/login" 2>&1; tail -1 "$TMP/login" | cut -c1-200; }
+login "$PASSWORD" >/dev/null || true
+check "rows written over the network with the password" yes "$([[ $(wc -l <"$TMP/login.log") -gt 0 ]] && echo yes || echo no)"
+before=$(wc -l <"$TMP/login.log")
+login wrong | show || true
+check "rows written with a wrong password" 0 "$(($(wc -l <"$TMP/login.log") - before))"
+check "refused because of the password" yes "$(yes_no grep -q 'password authentication failed' "$TMP/login")"
 check "the port leads to, and lets in" "$M $ONLY_ME" "$(port_to) $(port_of "$DB" | jq -r '.from | join(" ")')"
 check "key or password in what virtax shows, in the bucket's records or in akuda's messages" 0 \
   "$({ vx machine get "$M" --json; vx machine logs "$M" 2>&1; for o in "databases/$DB" "machines/$M" "lineages/$LIN/meta"; do operator GET "/akuda/v1/$o.json"; done; cat "$TMP"/*.err; } | grep -cF -e "$KEY" -e "$PASSWORD" || true)"
@@ -86,6 +100,18 @@ operator GET "/$sentinel" >"$TMP/sentinel"; operator DELETE "/$sentinel"
 check "state without the backup's last file" UNPROTECTED "$(status | jq -r .state)"; line
 operator PUT "/$sentinel" --data-binary @"$TMP/sentinel" >/dev/null
 check "state with it" PROTECTED "$(status | jq -r .state)"
+
+echo "--- a stop from virtax still shuts Postgres down cleanly, and it starts again"
+vx machine logs "$M" --follow >"$TMP/stop.log" 2>&1 & follower=$!
+sleep 1; vx machine stop "$M" --wait >/dev/null 2>&1; sleep 1; kill $follower 2>/dev/null || true
+check "clean shutdown" 1 "$(tail -5 "$TMP/stop.log" | grep -c 'database system is shut down' || true)"
+# virtax keeps no exit code of a machine that was stopped on request.
+check "the machine is" stopped "$(vx machine get "$M" --json | jq -r .phase)"
+check "status meanwhile" LAGGING "$(status | jq -r .state)"
+vx machine start "$M" --wait >/dev/null 2>&1
+up() { [[ "$(sql "select count(*) from t")" == 0 ]]; }
+check "it is back with its table" yes "$(yes_no within 60 up)"
+check "state" PROTECTED "$(status | jq -r .state)"
 
 echo "--- restore moves the port, and status follows"
 port=$(port_of "$DB" | jq -r '"\(.id) \(.port)"')
