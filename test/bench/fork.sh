@@ -13,10 +13,15 @@ drained "$M"
 longest() { cat "$TMP"/probe-log* | awk -v b="$1" -v e="$2" '{t = $5 + $6 / 1e6} t > b && t <= e {n++; if ($3 > m) m = $3} END {printf "%.0f %d", m / 1000, n}'; }
 
 load=
-for kind in light heavy; do
-  echo "--- $kind: a client commits 100 rows a second$([[ $kind == light ]] || echo ', and 4 others run pgbench as fast as they can')"
+for kind in light heavy bulk; do
+  echo "--- $kind: a client commits 100 rows a second$(case $kind in heavy) echo ', and 4 others run pgbench as fast as they can' ;; bulk) echo ', and another writes 20 MB of random data a second' ;; esac)"
   took=() first=() wait_=() base=()
   if [[ $kind == heavy ]]; then target "$M" "$PASSWORD"; pgb_exec -n -c 4 -T 3600 >"$TMP/load" 2>&1 & load=$!; sleep 10; fi
+  if [[ $kind == bulk ]]; then
+    kill $load; wait $load 2>/dev/null || true; drained "$M"
+    echo "insert into bulk select gen_random_bytes(1024) from generate_series(1, 1000);" >"$TMP/bulk.sql"
+    target "$M" "$PASSWORD"; pgb_exec -n -c 1 -R 20 -T 3600 -f "$TMP/bulk.sql" >"$TMP/load" 2>&1 & load=$!; sleep 10
+  fi
   for i in $(seq "$RUNS"); do
     rm -f "$TMP"/probe-log*; target "$M" "$PASSWORD"
     pgb_exec -n -c 1 -R 100 -T 600 -f "$TMP/probe.sql" -l --log-prefix="$TMP/probe-log" >"$TMP/probe" 2>&1 & probe=$!
@@ -30,7 +35,7 @@ for kind in light heavy; do
     query=$(since "$began"); ended=$(now)
     sleep 4; kill $probe; wait $probe 2>/dev/null || true # the log is written in blocks
     read -r b bn < <(longest "$from" "$began"; echo); read -r w wn < <(longest "$began" "$ended"; echo)
-    echo "      run $i: akuda fork $done_ s, first query answered after $query s. Longest commit of the parent: $b ms in the 15 s before ($bn commits), $w ms during the fork ($wn commits)"
+    echo "      run $i: akuda fork $done_ s, first query answered after $query s. Longest commit of the parent: $b ms in the 15 s before ($bn commits), $w ms during the fork ($wn commits). $(waiting "$M") segments wait for the archive"
     check "archiving is off in the fork" true "$(jq .archiving_off "$TMP/fork.out")"
     took+=("$done_") first+=("$query") wait_+=("$w") base+=("$b")
     remove_machines "$F"
