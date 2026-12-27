@@ -125,5 +125,5 @@ the bucket or let a machine do what it may not. Times are UTC.
 - **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
-`develop`; the code is the same. [METHOD.md](METHOD.md) explains how each file is
+`main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is
 recorded and checked for secrets.

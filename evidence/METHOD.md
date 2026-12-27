@@ -7,15 +7,15 @@ refuses to run if the tree differs from the commit.
 
 ## Which build was tested
 
-Up to `ba37c55`, the commit IDs in the outputs are the old ones. [commits.md](commits.md) gives the
-ID of each on `develop`.
+The commit IDs here and in the outputs are from before the history was rewritten.
+[commits.md](commits.md) gives the ID of each on `main`.
 
 | Phase | Programs, gateway and boot disk | Note |
 | --- | --- | --- |
 | 0 to 2 | `1f397f7` | Later recorded commits differ only in test scripts |
 | 3 | `848824b` | |
 | 4 | `9201eb9` | `create` and F5 were recorded at `ba37c55`, which changes only the tests' cleanup and the spec |
-| 4, F10 | `316ed45` | An ID of `develop`. Both servers ran this build |
+| 4, F10 | `316ed45` | Both servers ran this build |
 
 ## Older runs
 
@@ -53,4 +53,4 @@ counts.
    Do not change any commit while tests are being recorded.
 3. Add the tests and every failed run to the [scorecard](README.md).
 4. Run `evidence/check.py`. If a secret is in the history, stop.
-5. Push `develop`.
+5. Push `main`.
