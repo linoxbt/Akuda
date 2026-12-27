@@ -16,14 +16,3 @@ var ErrNoSuchCaller = errors.New("no machine on this worker has this address")
 type Callers interface {
 	WhoIs(ctx context.Context, address netip.Addr) (machineID string, err error)
 }
-
-// NewWorkerCallers asks the virtax worker, on the socket it names to each host
-// service with --worker=.
-//
-// TODO(server): call virtax.cluster.Hosted/WhoIs, which takes an address and
-// answers a Placed whose id is the machine. Not written yet, because these are
-// unproven: how NoSuchCaller arrives over gRPC, that a fork gets another id
-// (T2), and that two machines on separate networks never share an address.
-func NewWorkerCallers(socket string) (Callers, error) {
-	return nil, errors.New("asking the virtax worker who calls is not implemented yet")
-}

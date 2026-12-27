@@ -25,7 +25,7 @@ These are goals, not results. The README publishes whatever is measured.
 
 ## Facts checked and tests to run first
 
-The design rests on documented behaviour, but nothing here has been run on a virtax server yet. The six tests below come before any product code.
+The design rests on documented behaviour and on the six day-one tests below, which passed on a virtax 0.1.23 server on Dec 27, 2026.
 
 **Confirmed in primary sources**
 
@@ -42,14 +42,32 @@ The design rests on documented behaviour, but nothing here has been run on a vir
 
 **Day-one tests**
 
-- [ ] **T1. Server.** `/dev/kvm` exists, the kernel is 6.17 or newer, and `vx node list` shows every node alive.
-- [ ] **T2. Fork identity.** Fork a machine. `WhoIs` returns a different `id` for the copy.
-- [ ] **T3. Reach.** A machine with egress `none` can call a host service, and that host service can reach R2.
-- [ ] **T4. WAL-G through a proxy.** WAL-G uploads and downloads a 200 MB backup through a small re-signing proxy, including multipart.
-- [ ] **T5. Data disk.** Postgres starts with its data directory on a second virtax disk and survives stop and start.
-- [ ] **T6. Raw disk (disk engine only).** A helper VM reads and writes a disk attached without a mount path, and a VM boots from a disk rebuilt that way.
+- [x] **T1. Server.** `/dev/kvm` exists, the kernel is 6.17 or newer, and `vx node list` shows every node alive.
+- [x] **T2. Fork identity.** Fork a machine. `WhoIs` returns a different `id` for the copy.
+- [x] **T3. Reach.** A machine with egress `none` can call a host service, and that host service can reach R2.
+- [x] **T4. WAL-G through a proxy.** WAL-G uploads and downloads a 200 MB backup through a small re-signing proxy, including multipart.
+- [x] **T5. Data disk.** Postgres starts with its data directory on a second virtax disk and survives stop and start.
+- [x] **T6. Raw disk (disk engine only).** A helper VM reads and writes a disk attached without a mount path, and a VM boots from a disk rebuilt that way.
 
 If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in the virtax Discord. If T4 fails, replace the proxy with a small custom upload API and drop WAL-G for WAL only. If T6 fails, drop the disk engine.
+
+**What they found.** One Google Cloud `n2-standard-4`, Ubuntu 26.04, kernel 7.0.0-1022-gcp, virtax 0.1.23, real R2. Scripts and output are in `spike/`.
+
+| Test | Result |
+| --- | --- |
+| T1 | Passed. The worker and the ingress node are `alive`. `vx node list` shows no health for a control node |
+| T2 | Passed. The copy has another `id`, and a process that was already running in the parent gets the copy's `id` too |
+| T3 | Passed. With egress `none` the internet times out, and the host service reaches R2 |
+| T4 | Passed. 224 MB up in 6.3 s, in 11 parts, and down in 9.6 s, through Akuda's own gateway |
+| T5 | Passed. Clean shutdown, and the same rows after the start |
+| T6 | Passed. A 10 GiB disk copied in 4 MiB blocks was identical and booted. The copy took 116 s, 89 MB/s |
+
+- `WhoIs` finds a machine by address, so an address must belong to one machine. virtax refuses an address that another net in the cluster has, on a separate network too. A request that a fork sent from its parent's address never reached the host service.
+- `WhoIs` answers gRPC `NotFound` when no machine has the address. Every other error is a failed lookup, which the gateway refuses.
+- An `oci` machine has no `/dev/disk/by-id`. A disk's name is in `/sys/block/vd*/serial`.
+- A fork's log begins with its parent's lines, because the log is kept in memory.
+- `vx machine logs` writes what the machine wrote to stderr to its own stderr.
+- A host service sees the server's files, because virtax does not change its root. So a stock image can start a binary that lies on the server.
 
 ## Architecture
 
@@ -126,7 +144,9 @@ curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install
 curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
 ```
 
-Google Cloud servers sit behind address translation. Use the private address for `at`, both range `blocks` and the ingress `addresses`. Use the public address only in `ssh`. Set `outside` to the card shown by `ip route get 1.1.1.1`. Pin the virtax release you install and do not upgrade mid-build.
+Google Cloud servers sit behind address translation. Use the private address for `at`, both range `blocks` and the ingress `addresses`. Use the public address only in `ssh`. `virtax-install` can also run on the server itself, over SSH to the private address. Set `outside` to the card shown by `ip route get 1.1.1.1`. Pin the virtax release you install and do not upgrade mid-build.
+
+The pool keeps up to a quarter of itself free, so give it more than the disks need. The test server has a 100 GiB pool. Keep `.virtax-state/` safe and private: every later `up` needs it.
 
 ### Services in cluster.toml
 
@@ -152,6 +172,8 @@ image = "ghcr.io/YOU/akuda-guest:0.1.0"
 command = ["/bin/akuda-guest"]
 hooks = ["before-capture", "after-start-from-point"]
 ```
+
+Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server, and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. A clean server needs the public images.
 
 ### Postgres settings
 
@@ -375,7 +397,7 @@ Start these only when restore works every time and F1 to F10 pass. Cut them firs
 It backs up any other VM, such as the web app that uses the database. It restores to the last backup, not to any second.
 
 1. Capture a point and copy its disks.
-2. Attach the copies to a helper VM as `--block NAME=DISK` with no mount path. They should appear as `/dev/disk/by-id/virtio-NAME`.
+2. Attach the copies to a helper VM as `--block NAME=DISK` with no mount path. Find each one by its name in `/sys/block/vd*/serial`: an `oci` machine has no `/dev/disk/by-id`.
 3. Read in 4 MiB chunks. Hash each with keyed BLAKE3, compress with zstd, encrypt, and upload only chunks the bucket lacks.
 4. Write a manifest last, listing each disk’s size and chunk order. A backup without a manifest does not exist.
 5. To restore, create disks of the same size, write every chunk including zeros, flush, and boot a machine from the rebuilt disk.
@@ -438,13 +460,13 @@ The project is alive if a database restores onto an empty server by the end of D
 **Dec 26, 2026 Prove the ground**
 
 - [ ] Read vxpg’s README for S3 backup or point-in-time restore
-- [ ] Server up, virtax installed, T1 to T6 run and results written down
+- [x] Server up, virtax installed, T1 to T6 run and results written down
 
 **Dec 27, 2026 Data leaves the server**
 
-- [ ] Postgres image and entrypoint
-- [ ] Gateway with `WhoIs`, re-signing and the policy table
-- [ ] Base backup and WAL visible in R2
+- [x] Postgres image and entrypoint (run from a boot disk, image not published yet)
+- [x] Gateway with `WhoIs`, re-signing and the policy table
+- [x] Base backup and WAL visible in R2
 
 **Dec 28, 2026 Data comes back (go/no-go)**
 

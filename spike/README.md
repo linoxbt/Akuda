@@ -7,13 +7,14 @@ Throwaway code. Server: Google Cloud n2-standard-4, Ubuntu 26.04, kernel
 | --- | --- | --- |
 | T1 Server | pass | `t1.txt` |
 | T2 Fork identity | pass | `t2.txt`, `t2b.txt`, `t2-nosuchcaller.txt` |
-| T3 Reach | first half passes; R2 not run yet | `t3a.txt` |
-| T4 WAL-G through the gateway | rehearsed on a local S3 stand-in only | `t4-rehearsal.txt` |
+| T3 Reach | pass | `t3a.txt`, `t4.txt` |
+| T4 WAL-G through the gateway | pass, on real R2 | `t4.txt` |
 | T5 Data disk | pass | `t5.txt` |
 | T6 Raw disk | pass | `t6.txt` |
 
 The service is started by a stock busybox image and runs a binary from
-`/opt/akuda-spike` on the server, so nothing had to be published.
+`/opt/akuda-spike` on the server, so nothing had to be published. The real gateway has replaced
+it since, so T2 and T4 need it back in `cluster.toml` to run again.
 
 Learned on the way:
 

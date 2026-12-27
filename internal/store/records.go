@@ -29,8 +29,7 @@ type Lineage struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
-// virtax's docs show IDs such as mch_4e2d81f6a09c4b37d512.
-// TODO(server): confirm the form against a real WhoIs answer.
+// virtax's IDs look like mch_2509f0298d8998c51df5.
 var machineID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 func machineKey(id string) (string, error) {

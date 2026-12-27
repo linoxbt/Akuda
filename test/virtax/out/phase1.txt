@@ -1,0 +1,63 @@
+--- a database machine: vx 0.1.23, 7.0.0-1022-gcp, bucket on cloudflarestorage.com
+          ID: mch_7c3f52ed78a9bfc318d6
+      Memory: 1 GiB of at most 1 GiB
+     Devices: boot  block  dsk_e1d8b6258cfc8aadf877
+              data  block  dsk_7b6425282e5f6f7e764d  /var/lib/postgresql/data
+              eth0  net  net_5cae2861360208974b8d  10.64.0.2  out: nothing
+              PGDATA=/var/lib/postgresql/data/pgdata
+      its log: akuda-wal: waiting: machine mch_7c3f52ed78a9bfc318d6 owns no lineage yet
+ok    waits while it has no role: no
+      its log: akuda-wal: machine mch_7c3f52ed78a9bfc318d6 owns lineage lin_013AVFTWN9MHKRNJ3F2M0KWMMA
+ok    Postgres: 17.12, archive_mode on, archive_timeout 10s
+ok    internet from the machine: closed
+--- base backup
+ok    akuda-wal backup: 0
+      took 6366 ms: Wrote backup with name base_000000010000000000000005 to storage default
+--- WAL, through Postgres's own archive_command
+ok    archived up to 000000010000000000000010: t
+      one small write, no switch by hand: in the bucket after 3347 ms
+      pg_stat_archiver: 16 archived, 0 failed, last 000000010000000000000011
+ok    failed pushes: 0
+--- in the bucket, as the operator sees it
+             206  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/meta.json
+              78  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/backup_reservations/basebackups_005/base_000000010000000000000005.json
+          167660  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005/files_metadata.json
+             375  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005/metadata.json
+             328  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005/tar_partitions/backup_label.tar.zst
+        22456157  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005/tar_partitions/part_001.tar.zst
+             332  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005/tar_partitions/pg_control.tar.zst
+             503  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/basebackups_005/base_000000010000000000000005_backup_stop_sentinel.json
+        15099360  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000003.zst
+         5869618  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000004.zst
+             250  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000005.00000028.backup.zst
+            2018  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000005.zst
+         6266552  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000006.zst
+         6265316  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000007.zst
+         6265722  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000008.zst
+         6265794  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000009.zst
+         6265367  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000A.zst
+         6264941  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000B.zst
+         6265705  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000C.zst
+         6265452  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000D.zst
+         6265547  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000E.zst
+         6264782  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/00000001000000000000000F.zst
+         6264909  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000010.zst
+            2036  akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA/walg/wal_005/000000010000000000000011.zst
+ok    finished base backups: 1
+ok    at least 10 WAL segments: yes
+ok    gaps between them: 0
+--- encrypted, and no keys where they must not be
+ok    first bytes of an object are a zstd header: no
+ok    bucket keys in the gateway's process, where they belong: 2
+ok    the search reads the machine's processes, files and log: yes yes yes
+ok    bucket keys in the machine's processes, files or log: 0
+ok    bucket keys in the gateway's log, 348 lines: 0
+--- another machine in the same network, which owns nothing
+ok    akuda-wal push with the owner's identity file: 1
+ok    a direct PUT: HTTP/1.1 403 Forbidden
+      {"machine":"mch_64816655ea95e7be3e29","action":"get_object","role":"none","decision":"refuse","reason":"may not read lineage","status":403}
+      {"machine":"mch_64816655ea95e7be3e29","action":"put_object","role":"none","decision":"refuse","reason":"does not own lineage","status":403}
+ok    its writes the gateway let through: 0
+ok    its segment in the bucket: 0
+PHASE 1 PASS
+--- kept: database db_01JKXM2G23S455117D3CNE9R7R, machine mch_7c3f52ed78a9bfc318d6 (stopped), objects under akuda/v1/lineages/lin_013AVFTWN9MHKRNJ3F2M0KWMMA

@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local local-r2 local-failure
+.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -41,3 +41,7 @@ local-r2: images build-dev
 # AKUDA_TEST_R2=1 to use the real bucket.
 local-failure: images build-dev
 	test/local/failures.sh
+
+# Phase 1 on a virtax server with the real bucket, see the script for what it needs.
+virtax-phase1: build
+	test/virtax/phase1.sh
