@@ -136,8 +136,8 @@ gateway_log() { sudo tail -c +$((LOG_START + 1)) $GATEWAY_LOG | grep "$1" || tru
 shop_up() {
   local code=0
   echo "--- database $NAME: $(vx version | cut -d, -f1), bucket on ${R2_ENDPOINT##*.r2.}"
-  echo "\$ akuda create $NAME --disk 5G --from $ONLY_ME --kit kit.json --kit-saved --json"
-  bin/akuda create "$NAME" --disk 5G --from $ONLY_ME --kit "$KIT" --kit-saved --json >"$TMP/create.out" 2>"$TMP/create.err" || code=$?
+  echo "\$ akuda create $NAME --disk ${DISK:-5G} --from ${FROM:-$ONLY_ME} --kit kit.json --kit-saved --json"
+  bin/akuda create "$NAME" --disk "${DISK:-5G}" --from "${FROM:-$ONLY_ME}" --kit "$KIT" --kit-saved --json >"$TMP/create.out" 2>"$TMP/create.err" || code=$?
   check "akuda create" 0 $code
   [[ $code == 0 ]] || { show "$TMP/create.err"; exit 1; }
   shop_is "$TMP/create.out"

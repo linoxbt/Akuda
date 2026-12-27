@@ -465,7 +465,7 @@ Run `pg_receivewal --synchronous` on a machine outside the server and name it in
 
 ## Failure tests and benchmarks
 
-Each test is a script that builds its own database, breaks one thing, checks the result and cleans up. `make failure` runs all ten and writes `RESULTS.md`.
+Each test is a script that builds its own database, breaks one thing, checks the result and cleans up. `make failure` runs all of them but F8 and F10, which need other servers. The benchmarks are in `test/bench`, and `RESULTS.md` has what they measured.
 
 | Test | Break | Must happen |
 | --- | --- | --- |
@@ -579,62 +579,3 @@ The project is alive if a database restores onto an empty server by the end of D
 - A fork can read everything its parent held at that moment, including the encryption key.
 - One server means downtime during a restore. This is recovery, not high availability.
 - Programs inside a fork share the original’s in-memory random state.
-
-## Build prompt
-
-Save this doc in the repo as `docs/SPEC.md`, then paste this into your coding agent.
-
-```text
-You are building Akuda: managed Postgres on virtax that survives losing the
-whole server. docs/SPEC.md in this repo is the source of truth. Read all of it first.
-
-RULES
-1. Work one phase at a time. Stop after each phase, show me the proof, and wait.
-2. Never claim something works unless you ran it. Paste the command and output.
-3. Do not invent virtax commands, flags or proto fields. Check
-   https://docs.virtax.dev/reference/vx.md and the protos in the npm package
-   "virtax". If the docs do not say, tell me and write a small test.
-4. Go, static binaries (CGO_ENABLED=0). Few dependencies.
-5. All virtax calls go through internal/vx. All allow/deny decisions live in
-   internal/policy as pure functions with table tests.
-6. The gateway fails closed. A lookup error is a refusal.
-7. Bucket keys never enter a database VM, a log line or the repo.
-8. No mocks in failure tests. They run on real virtax with a real bucket.
-9. If the spec is wrong or something is impossible, say so and propose the
-   smallest change. Do not work around it silently.
-10. Ask before deleting any server, disk, machine or bucket object that your
-    own test did not create.
-
-PHASE 0  Ground tests T1 to T6 from docs/SPEC.md. Throwaway code in spike/.
-         Proof: a table of pass or fail with output for each.
-
-PHASE 1  Data leaves. images/postgres, akuda-wal push, akuda-gateway.
-         Proof: a base backup and at least 10 WAL segments in the bucket,
-         pushed from a VM with egress "none". Policy table tests pass.
-
-PHASE 2  Data returns. akuda-wal fetch, restore --latest, restore --at,
-         tools/writer and its verifier.
-         Proof: restore on an empty cluster. Verifier shows zero holes and
-         prints seconds lost.
-
-PHASE 3  Ownership. Lineages, conditional writes, recovery kit, create, status.
-         Proof: F1, F4, F5, F6, F7, F9 pass.
-
-PHASE 4  Forks. Guest service hooks, fork, drill.
-         Proof: F2, F3, F10 pass. F3 must pass with the guest service off.
-
-PHASE 5  Numbers. F8, benchmarks, RESULTS.md, README, doctor, prune.
-         Proof: a new server goes from README to a restored database.
-
-PHASE 6  Only if I say so: the disk engine.
-
-TWO TRAPS
-- restore_command: a network error must not look like "end of WAL". Exit 1 only
-  for WAL-G exit 74. Use 255 for every other failure after retries, and prove
-  with F7 that Postgres aborts instead of promoting.
-- A fork wakes with the parent's lineage in memory. Safety comes from the
-  gateway checking machine identity, not from the fork behaving well.
-
-Start with Phase 0. First tell me what you need from me: server access,
-VIRTAX_API, VIRTAX_API_KEY, and an R2 bucket with a key limited to that bucket.
-```

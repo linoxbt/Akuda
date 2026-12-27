@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev verify evidence pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
+.PHONY: build build-dev verify evidence pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure bench
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -74,3 +74,13 @@ virtax-drill: build
 # gateway for everyone run alone, at the end.
 failure: build
 	test/failure/all.sh
+
+# The benchmarks on a virtax server with the real bucket, one after another,
+# because each would disturb the others. About 2 hours. test/bench/port.sh needs a
+# second server and is not in here.
+bench: build
+	test/bench/size.sh 1
+	test/bench/size.sh 5
+	test/bench/pgbench.sh
+	test/bench/fork.sh
+	test/bench/storage.sh
