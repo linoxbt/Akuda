@@ -44,3 +44,18 @@ real	1m58.276s
 user	0m0.004s
 sys	0m0.001s
 --- compare byte for byte
+identical
+
+real	1m47.901s
+user	0m0.001s
+sys	0m0.004s
+│ Stopping machine mch_3197929dd289d4f2fc0e
+The machine mch_3197929dd289d4f2fc0e is stopped.
+--- boot from the rebuilt disk
+│ Creating machine mch_d1216410c6c52e59be9f
+machine mch_d1216410c6c52e59be9f
+marker written 9f38b015036254ba, read 9f38b015036254ba
+T6 PASS
+=== end of output
+ended:        2026-12-27T14:25:54.401Z
+exit code:    0

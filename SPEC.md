@@ -58,9 +58,9 @@ If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in 
 | T1 | Passed. The worker and the ingress node are `alive`. `vx node list` shows no health for a control node |
 | T2 | Passed. The copy has another `id`, and a process that was already running in the parent gets the copy's `id` too |
 | T3 | Passed. With egress `none` the internet times out, and the host service reaches R2 |
-| T4 | Passed. 224 MB up in 6.3 s, in 11 parts, and down in 9.6 s, through Akuda's own gateway |
+| T4 | Passed. 224 MB up in 6.4 s, in 11 parts, and down in 8.3 s, through Akuda's own gateway |
 | T5 | Passed. Clean shutdown, and the same rows after the start |
-| T6 | Passed. A 10 GiB disk copied in 4 MiB blocks was identical and booted. The copy took 116 s, 89 MB/s |
+| T6 | Passed. A 10 GiB disk copied in 4 MiB blocks was identical and booted. The copy took 118 s, 87 MB/s |
 
 - `WhoIs` finds a machine by address, so an address must belong to one machine. virtax refuses an address that another net in the cluster has, on a separate network too. A request that a fork sent from its parent's address never reached the host service.
 - `WhoIs` answers gRPC `NotFound` when no machine has the address. Every other error is a failed lookup, which the gateway refuses.
