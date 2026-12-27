@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
+.PHONY: build build-dev verify images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -10,6 +10,10 @@ build:
 build-dev:
 	$(GO_BUILD) -tags dev -o bin/akuda-gateway-dev ./cmd/akuda-gateway
 	$(GO_BUILD) -tags dev -o bin/akuda-dev ./cmd/akuda
+
+# Builds every program, the release and the dev builds, and runs the unit tests.
+# Needs no virtax, bucket or Docker.
+verify: build build-dev test
 
 images: build
 	docker build -q -t akuda-gateway:local -f images/gateway/Dockerfile .

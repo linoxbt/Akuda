@@ -171,6 +171,10 @@ Each result links to its recorded output.
 | A fork's writes that reached its parent's archive | 0 | [F2](evidence/phase-4/f2.txt), [F3](evidence/phase-4/f3.txt) |
 | Restore of 1 GB and 5 GB, `pgbench`, fork time, storage per hour | **Not proven yet** | |
 
+`make verify` builds every program and runs `make test`: vet and the unit tests with
+the race detector. It needs no virtax and no bucket, only Go and a C compiler
+(`sudo apt-get install -y gcc libc6-dev`).
+
 To reproduce a result, run its command in the repo after `. ~/akuda-env.sh`. The tests
 make their own databases and remove them. They use your real bucket and need `sudo`.
 F6 and F7 stop the gateway for every database, so run those alone.
@@ -214,3 +218,7 @@ what it expects there. Failed runs are kept too, with [what fixed them](evidence
 - **Larger databases are not proven yet.** Neither is a disk that runs full.
 - **Not built yet:** removing a fork with one command, deleting old backups, resuming a
   restore that was killed, and public container images.
+
+## Licence
+
+[MIT](LICENSE), copyright (c) 2026 linoxbt.
