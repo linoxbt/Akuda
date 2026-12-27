@@ -52,7 +52,7 @@ func run(t *testing.T, f Facts, method, path, query string, h http.Header) (Requ
 	return req, Decide(f, req, now)
 }
 
-// TestGatewayTable has every row of the gateway table in SPEC.md, against every
+// TestGatewayTable has every row of the gateway table in docs/SPEC.md, against every
 // column. All requests aim at lineage A.
 func TestGatewayTable(t *testing.T) {
 	copyHeader := http.Header{"X-Amz-Copy-Source": {bucket + "/" + pfxA + wal}}

@@ -62,5 +62,6 @@ counts.
 2. Record each test with `evidence/record.sh phase-N/NAME.txt "WHAT" 'COMMAND'`.
    Do not change any commit while tests are being recorded.
 3. Add the tests and every failed run to the [scorecard](README.md).
-4. Run `evidence/check.py`. If a secret is in the history, stop.
+4. Run `scripts/evidence.py --write-readme`, which checks the outputs and puts the counts
+   into the main README. Then run `evidence/check.py`. If a secret is in the history, stop.
 5. Push `main`.

@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev verify images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
+.PHONY: build build-dev verify evidence pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -14,6 +14,14 @@ build-dev:
 # Builds every program, the release and the dev builds, and runs the unit tests.
 # Needs no virtax, bucket or Docker.
 verify: build build-dev test
+
+# Checks the recorded outputs and the numbers in README.md. Needs only Python and git.
+evidence:
+	@python3 scripts/evidence.py
+
+# Draws the pictures in docs/ again, from the recorded outputs.
+pictures:
+	python3 scripts/pictures.py
 
 images: build
 	docker build -q -t akuda-gateway:local -f images/gateway/Dockerfile .

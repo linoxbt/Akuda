@@ -9,7 +9,7 @@ no longer in this repo.
 
 - the author, the committer and the titles, and the attribution lines in the
   messages;
-- `SPEC.md`, which lost private planning notes that say nothing about the code;
+- `SPEC.md`, now `docs/SPEC.md`, which lost private planning notes that say nothing about the code;
 - this file, which named a deleted branch in its older versions;
 - "Initial commit", which is now the one that GitHub made with this repo. It holds
   the same single file, and its date is later than those of the commits after it.

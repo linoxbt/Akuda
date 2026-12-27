@@ -1,5 +1,5 @@
 # Add this to cluster.toml and run `virtax-install up cluster.toml`. Stop all
-# machines first. Create the secret store before that, see SPEC.md.
+# machines first. Create the secret store before that, see docs/SPEC.md.
 #
 # Until the image is public: put bin/akuda-gateway at /opt/akuda/akuda-gateway on
 # the server and let a stock image start it. A host service sees the server's

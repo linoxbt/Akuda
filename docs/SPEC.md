@@ -134,7 +134,9 @@ akuda/
   test/virtax/            the phases' own tests
   tools/writer/           demo writer and verifier
   evidence/               recorded output of every test
-  README.md  SPEC.md  RESULTS.md  LICENSE
+  scripts/                the check behind make evidence, and the pictures
+  docs/                   SPEC.md and the pictures
+  README.md  RESULTS.md  LICENSE
 ```
 
 `internal/vx` starts by calling `vx --json`. That is quick to build and has documented exit codes. Moving it to gRPC later changes one package.
@@ -561,13 +563,14 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **README, in this order**
 
-1. What it does, in two sentences, with the measured numbers
-2. What was built during the hackathon, and what is third-party (virtax, Postgres, WAL-G)
-3. How it uses virtax: machines, disks, points, networks, host service, guest service
-4. Quick start that works on a clean server
-5. How fork safety works
-6. Results, with the command that reproduces each
-7. Limits
+1. What it does, in plain words, with one real event and its measured numbers
+2. What it has done so far, and the proof of the main claim, step by step with links to the recorded lines
+3. How to check it without a server or keys
+4. How it works, how fork safety works, and how it uses virtax and R2
+5. Quick start that works on a clean server
+6. The record, with the command that reproduces each test
+7. Limits, and what is not proven or not built
+8. What was built during the hackathon, and what is third-party (virtax, Postgres, WAL-G)
 
 **Limits to state**
 
@@ -579,11 +582,11 @@ The project is alive if a database restores onto an empty server by the end of D
 
 ## Build prompt
 
-Save this doc in the repo as `SPEC.md`, then paste this into your coding agent.
+Save this doc in the repo as `docs/SPEC.md`, then paste this into your coding agent.
 
 ```text
 You are building Akuda: managed Postgres on virtax that survives losing the
-whole server. SPEC.md in this repo is the source of truth. Read all of it first.
+whole server. docs/SPEC.md in this repo is the source of truth. Read all of it first.
 
 RULES
 1. Work one phase at a time. Stop after each phase, show me the proof, and wait.
@@ -602,7 +605,7 @@ RULES
 10. Ask before deleting any server, disk, machine or bucket object that your
     own test did not create.
 
-PHASE 0  Ground tests T1 to T6 from SPEC.md. Throwaway code in spike/.
+PHASE 0  Ground tests T1 to T6 from docs/SPEC.md. Throwaway code in spike/.
          Proof: a table of pass or fail with output for each.
 
 PHASE 1  Data leaves. images/postgres, akuda-wal push, akuda-gateway.

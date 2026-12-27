@@ -87,7 +87,7 @@ func (f Facts) RoleIn(lineage string, now time.Time) Role {
 	return RoleNone
 }
 
-// Decide applies the gateway table in SPEC.md to a request from Classify.
+// Decide applies the gateway table in docs/SPEC.md to a request from Classify.
 func Decide(f Facts, req Request, now time.Time) Decision {
 	// 503 and not 403: the caller may well be the owner, and should retry.
 	// It must never look like "you own nothing" or "no such object", because a

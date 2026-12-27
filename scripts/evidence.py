@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Checks the recorded tests in evidence/, and counts what they show. Needs only
+Python and git: no keys, no server, no bucket.
+
+usage: scripts/evidence.py                  check, and print the counts
+       scripts/evidence.py --write-readme   also write the counts into README.md
+
+For every recorded output it checks that the run ended with exit code 0, that no
+line says FAIL, and that the commit it names is in this repo. The commits of Phases 0
+to 4 have new IDs since the history was rewritten, so for those it follows
+evidence/commits.md and compares the hash of the files. It also checks that README.md
+shows the present counts and that its links lead somewhere. A rehearsal is checked
+too, but nothing in it is counted.
+"""
+import hashlib, os, re, subprocess, sys
+from pathlib import Path
+
+os.chdir(Path(__file__).resolve().parent.parent)
+bad = []
+
+def git(*args):
+    p = subprocess.run(["git", *args], capture_output=True)
+    return p.stdout if p.returncode == 0 else None
+
+def files_hash(commit):
+    lines = (git("ls-tree", "-r", commit) or b"").split(b"\n")
+    skip = (b"\tSPEC.md", b"\tevidence/commits.md")
+    return hashlib.sha256(b"".join(l + b"\n" for l in lines if l and not l.endswith(skip))).hexdigest()
+
+moved = {old: (new, sha) for old, new, sha in re.findall(r"`(\w{40})` \| `(\w{40})` \| `(\w{64})`", Path("evidence/commits.md").read_text())}
+commits = {}
+def commit_ok(old):
+    if old not in commits:
+        new, sha = moved.get(old, (old, None))
+        commits[old] = git("merge-base", "--is-ancestor", new, "HEAD") is not None and sha in (None, files_hash(new))
+    return commits[old]
+
+outputs = sorted(Path("evidence").glob("phase-*/*.txt"))
+passed, dates = {}, set()
+checked = holes = changed = refused = 0
+for path in outputs:
+    text = path.read_text()
+    head, _, rest = text.partition("=== output, stdout and stderr\n")
+    body, _, tail = rest.rpartition("=== end of output\n")
+    commit = re.search(r"^commit: +(\w{40})$", head, re.M)
+    if not re.search(r"^exit code: +0$", tail, re.M): bad.append(f"{path}: the exit code is not 0")
+    if re.search(r"^FAIL ", body, re.M): bad.append(f"{path}: a line says FAIL")
+    if not commit or not commit_ok(commit[1]): bad.append(f"{path}: its commit is not in this repo, or its files differ")
+    dates.add(re.search(r"^started: +(\S{10})", head, re.M)[1])
+    if "rehearsal" in path.name: continue
+    for test in re.findall(r"^(F\d+) PASS$", body, re.M): passed[test] = path
+    # A complete result of the verifier. One that refuses a database prints less.
+    for result in re.findall(r"rows lost +\d+\n(?:.*\n)*? *result +ok", body):
+        checked += 1
+        holes += int(re.search(r"holes +(\d+)", result)[1]); changed += int(re.search(r"changed rows +(\d+)", result)[1])
+    refused += len(re.findall(r"^ok +a direct PUT.*403 Forbidden$", body, re.M))
+earlier = list(Path("evidence").glob("phase-*/earlier/*.txt"))
+tests = sorted(passed, key=lambda t: int(t[1:]))
+if tests != [f"F{n}" for n in range(1, 11)]: bad.append(f"not all of F1 to F10 have passed: {' '.join(tests)}")
+
+table = f"""From `make evidence`, counted from the recorded outputs in [evidence/](evidence):
+
+| | |
+| --- | --- |
+| Failure tests passed | {len(tests)} of 10 |
+| Recorded outputs, each with its command, commit, versions, time and exit code | {len(outputs)}, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | {checked} times |
+| Holes found, and rows that had changed | {holes} and {changed} |
+| Direct writes tried by a machine that may not write there | {refused}, all refused with 403 |
+| Older and failed runs that are kept, with what fixed them | {len(earlier)} |
+| Last recorded | {max(dates)} |
+"""
+readme = Path("README.md").read_text()
+block = re.compile(r"(<!-- evidence:start -->\n).*?(<!-- evidence:end -->)", re.S)
+fresh = block.sub(lambda m: m[1] + table + m[2], readme)
+if sys.argv[1:] == ["--write-readme"]: Path("README.md").write_text(fresh); readme = fresh
+if not block.search(readme) or fresh != readme: bad.append("README.md does not show these counts. Run scripts/evidence.py --write-readme")
+for page in ("README.md", "evidence/README.md", "evidence/METHOD.md"):
+    for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", Path(page).read_text()):
+        if not (Path(page).parent / link).exists(): bad.append(f"{page}: no such file: {link}")
+
+print(f"recorded outputs:  {len(outputs)}, from {len(commits)} commits")
+print(f"failure tests:     {' '.join(tests)}")
+print(f"restores verified: {checked}, with {holes} holes and {changed} changed rows")
+print(f"forbidden writes:  {refused} tried, all refused")
+for line in bad: print("WRONG  " + line)
+print("EVIDENCE " + ("WRONG" if bad else "OK"))
+sys.exit(1 if bad else 0)

@@ -1,44 +1,88 @@
 # Akuda
 
-Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev): when a
-server dies, one command brings the database back on another one, as of its last
-archived second or a time you choose. In our recorded tests that took **20 to 33
-seconds** for a small database and lost **1.5 to 7.6 seconds** of writes, with
-**no holes** and **no write by a fork** in its parent's backups.
+**Lose the server. Keep the database.**
 
-**10 of 10 failure tests pass** on real virtax servers and Cloudflare R2. In the hardest
-one, the server is deleted with its disk. **4 minutes and 41 seconds** after asking for
-a new one, the database was back and verified, and that includes installing everything.
-The [scorecard](evidence/README.md) has every result with its full output.
+Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It sends every change to your own Cloudflare R2 bucket, encrypted, at least every 10 seconds. When the server dies, **one command** brings the database back on another one: as it was at the last archived second, or at any time you choose. You can also fork a running database, memory and all, and the fork **cannot touch the original's backups**.
 
-> This is a first draft. "Not proven yet" marks everything that no recorded test shows.
+**What that looks like:** on 27 December 2026 we had Google Cloud delete a server, disk and all, while a client was writing to its database. Then we asked for a new, empty server and followed this README on it, word for word. **4 minutes and 41 seconds** later the database was back and checked: 9,889 of 10,067 confirmed rows, the last **1.45 seconds** lost, and **no holes** ([the loss](evidence/phase-5/f8-part-1.txt#L77), [the recovery](evidence/phase-5/f8-part-2.txt#L410)).
 
-## What we built, and what we use
+**Every result:** [scorecard](evidence/README.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
 
-**Built during the hackathon:** everything in this repo.
+## What it has done so far
 
-| Part | Job |
+| | |
 | --- | --- |
-| `akuda` | The command line: create, status, backup, fork, restore, drill |
-| `akuda-gateway` | The only program with the bucket's keys. Decides who may read and write which backups |
-| `akuda-guest` | Runs beside each database: takes backups, and switches archiving off in a fork |
-| `akuda-wal` | Moves Postgres's change log (WAL), and never mistakes an outage for the end of a backup |
-| Tests | Ten failure tests, and a writer and verifier that count what was lost |
+| Failure tests passed, on real virtax servers and a real R2 bucket | **10 of 10** |
+| Writes lost when a database is destroyed under load | **1.5 to 7.6 s**, in 5 recorded runs |
+| Rows lost when restoring to a chosen time | **0**, in 4 of 4 runs |
+| Holes in restored data | **0**, in every restore we checked |
+| Time to restore a small database, with its first new backup | **20 to 33 s** |
+| From no server at all to a verified database | **281 s**, installation included |
+| Writes by a fork that reached its parent's backups | **0** |
 
-**Third-party:** virtax 0.1.23 runs the machines. Postgres 17.12 is the database.
-[WAL-G](https://github.com/wal-g/wal-g) 3.0.10 packs, encrypts and unpacks the
-backups. Cloudflare R2 stores them. The Go code uses the AWS SDK, pgx and gRPC.
+The databases in these tests were small, a few thousand rows. The counts behind this table are in [Record so far](#record-so-far).
 
-## How it uses virtax
+![The recorded output of F8: the server is deleted, and the database is back on a new one with 1.45 s lost and 0 holes](docs/recovery.svg)
 
-| virtax feature | What Akuda does with it |
-| --- | --- |
-| **Machines** | Each database has a machine of its own, with no internet access |
-| **Disks** | A boot disk copied from one Postgres disk, and a separate data disk |
-| **Points** | A fork starts from a point: the memory and disks of the running database |
-| **Networks** | Each database, fork and restore gets a closed network of its own |
-| **Host service** | The gateway. It asks virtax which machine is calling, on every request, so there is no password to steal |
-| **Guest service** | `akuda-guest`, with hooks before a capture and after a fork wakes |
+## Four clicks to check it
+
+1. [The server is deleted](evidence/phase-5/f8-part-1.txt#L77) under a writing client, with its disk. The bucket and the recovery kit are all that is left.
+2. [A new server from the stock image](evidence/phase-5/f8-part-2.txt#L30): nothing installed. The lines after it are this README's own commands and what they printed.
+3. [The verifier's answer](evidence/phase-5/f8-part-2.txt#L326): every restored row compared with the client's own log.
+4. [A fork tries to write to its parent's backups](evidence/phase-4/f2.txt#L47), with the parent's identity and key, and gets `403 Forbidden`.
+
+## Proof: a deleted server, and its database on a new one
+
+Every step is a line in a recorded output that you can open. All times are UTC, on 27 December 2026.
+
+| Step | When | Proof |
+| --- | --- | --- |
+| `shop` is created with steps 1 to 5 of the quick start, and its first backup is in the bucket | 20:53:37 | [create, status, fork, drill](evidence/phase-5/f8-part-1.txt) |
+| A client on another server writes to it all the time, and Google Cloud is told to delete the server and its disk | 20:54:42 | [the order](evidence/phase-5/f8-part-1.txt#L77) |
+| The last write is confirmed. 10,067 rows are confirmed by now, and then nothing answers | 20:55:15 | [the last row](evidence/phase-5/f8-part-1.txt#L85) |
+| A new server is made from the stock Ubuntu image. It answers after 40 s | 20:56 | [what is on it](evidence/phase-5/f8-part-2.txt#L30) |
+| Steps 1 to 4 of the quick start are pasted into its terminal. It is ready after 207 s | 21:00 | [all of the output](evidence/phase-5/f8-part-2.txt#L41) |
+| `akuda restore shop --latest`: 1.45 s lost, 0 holes, and the database is protected again | 21:00:57 | [restore and check](evidence/phase-5/f8-part-2.txt#L326) |
+| `akuda restore shop --at` a second in the middle of the writing: 0 rows lost, and none from after it | 21:01:24 | [verdict](evidence/phase-5/f8-part-2.txt#L386) |
+
+The client keeps its own log of every row that the database confirmed. The verifier compares that log with the restored database, so Akuda is not marking its own work.
+
+We ran this twice. The first time the recovery went just as well, with 2.72 s lost, but our test left one object behind in the bucket, so [we do not count it](evidence/README.md#runs-that-failed).
+
+## Who it is for
+
+Somebody who runs Postgres on a server of their own, because of the price or because the data has to stay with them, and who would have to work out how to restore it on the day the server dies. Their job: get the database back, know how much is missing, and not make it worse in a hurry.
+
+That is why a restore is one command, why it checks the data before it lets anybody in, and why `akuda drill` rehearses the whole thing while nothing is wrong.
+
+## Check it yourself, no server, no keys
+
+From a clone, with Go 1.27, a C compiler, Python 3 and git:
+
+```bash
+git clone https://github.com/linoxbt/Akuda.git && cd Akuda
+make verify      # builds every program and runs the unit tests with the race detector
+make evidence    # checks every recorded output, and that this README shows its numbers
+```
+
+`make evidence` prints:
+
+```
+recorded outputs:  41, from 9 commits
+failure tests:     F1 F2 F3 F4 F5 F6 F7 F8 F9 F10
+restores verified: 19, with 0 holes and 0 changed rows
+forbidden writes:  10 tried, all refused
+EVIDENCE OK
+```
+
+It checks the recordings and cannot repeat them. To do that you need a server and a bucket: see [Run the tests yourself](#run-the-tests-yourself).
+
+## How it works
+
+1. **Create.** `akuda create shop` starts Postgres in a virtax machine of its own, with no internet access. It writes a **recovery kit**, a small file with the encryption key, and asks you to save it elsewhere before it goes on.
+2. **Every change leaves the server.** Postgres hands its change log (WAL) to Akuda at least every 10 seconds. It is encrypted inside the machine and goes to the bucket through the **gateway**, the only program that has the bucket's keys.
+3. **The server dies.** Nothing on it is needed any more. The bucket has the backups, and you have the kit.
+4. **Restore.** On any server with virtax and Akuda, `akuda restore shop --latest` or `--at TIME` builds a new machine, replays the changes and checks every table. It takes a first new backup, and only then opens the port.
 
 ```mermaid
 flowchart LR
@@ -51,16 +95,56 @@ flowchart LR
   r2 -->|akuda restore| new[Postgres machine on another server]
 ```
 
+A restore, in order:
+
+```
+check that the time asked for is covered and no piece is missing
+make a new machine that may read the old archive and write only to a new one
+download the backup, replay the changes up to the target
+check every table and index                            <- nobody can connect before this
+first backup into the new archive
+the database's record points to the new archive        <- until here, nothing has changed
+open the port
+```
+
+## How a fork is kept away from the backups
+
+A fork is a copy of a running machine, memory included. It wakes up believing that it is the original, with the original's settings and encryption key, and could write into the original's backup history. One wrong file there can ruin a restore.
+
+1. **Every archive has one owner.** Two records in the bucket must agree that a machine owns an archive before the gateway lets it write. Machines cannot change them.
+2. **virtax says who is calling.** A fork has a machine ID of its own, even for a program that was already running when it was copied. The gateway asks virtax on every request and trusts nothing that the machine says about itself.
+3. **The fork is refused.** It gets 403, also with its parent's identity file and key.
+4. **Then it is tidied up.** The guest service switches archiving off in the fork, so that its disk does not fill. Safety does not depend on this: [F3](evidence/phase-4/f3.txt) passes without it.
+
+![The recorded output of F2: the fork's writes are refused with 403, and its parent is restored with 0 rows lost](docs/fork.svg)
+
+The same rule covers an old server that comes back after its database was restored elsewhere. It goes on writing to its old archive and is refused at the new one ([F10](evidence/phase-4/f10.txt#L69)).
+
+**What a database machine can never do**, whatever runs in it: read or write an archive that it does not own or was not given, overwrite or delete a backup, its own included, or see the bucket's keys.
+
+## How virtax is used
+
+| virtax feature | What Akuda does with it | Where |
+| --- | --- | --- |
+| **Machines** | Each database has one of its own, with no internet access | [internal/vx](internal/vx) |
+| **Disks** | A boot disk copied from one Postgres disk, and a separate data disk | [internal/vx](internal/vx), [deploy/postgres-disk.sh](deploy/postgres-disk.sh) |
+| **Points** | A fork starts from a point: the memory and disks of the running database | [internal/fork](internal/fork) |
+| **Networks** | Each database, fork and restore gets a closed network of its own | [internal/vx](internal/vx) |
+| **Host service** | The gateway. It asks virtax which machine is calling, so there is no password to steal | [internal/gateway](internal/gateway), [internal/identity](internal/identity) |
+| **Guest service** | `akuda-guest` takes the scheduled backups, with hooks before a capture and after a fork wakes | [cmd/akuda-guest](cmd/akuda-guest) |
+
+## How Cloudflare R2 is used
+
+- **It is the only thing that has to survive.** Backups, WAL and the records of who owns what are all there, under `akuda/v1/`.
+- **It holds nothing readable.** Backups and WAL are encrypted before they leave the database's machine. The key is in your kit and never in the bucket.
+- **Nothing is written twice.** Every upload says "only if this does not exist yet", so a backup cannot be replaced, not even by its owner.
+- **One key, in one place.** Use a key that is limited to one bucket. Only the gateway and the `akuda` command have it.
+
 ## Quick start
 
-This list works on a clean server: [test F8](evidence/phase-5/f8-part-2.txt) pasted
-these exact commands into a terminal on new servers made from the stock Ubuntu image.
-Steps 1 to 4 took 3.5 minutes there.
+These commands work on a clean server: [F8](evidence/phase-5/f8-part-2.txt#L41) pasted them into a terminal on new servers made from the stock Ubuntu image. Steps 1 to 4 took 3.5 minutes there.
 
-You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB
-disk, a user with passwordless `sudo`, and an R2 bucket with a key limited to it. On
-Google Cloud, use an `n2-standard-4` with nested virtualization. No firewall port has
-to be open. Run everything on the server, in one shell.
+You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB disk, a user with passwordless `sudo`, and an R2 bucket with a key limited to it. On Google Cloud, use an `n2-standard-4` with nested virtualization. No firewall port has to be open. Run everything on the server, in one shell.
 
 **1. Tools and this repo**
 
@@ -141,48 +225,47 @@ bin/akuda restore shop --latest --from $IP/32 --kit shop.recovery.json
 bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --kit shop.recovery.json   # or a chosen time
 ```
 
-## How fork safety works
+[.env.example](.env.example) lists every setting that `akuda` reads.
 
-A fork is a copy of a running machine, memory included. It wakes up believing that it
-is the original, with the original's settings and encryption key, and could write into
-the original's backup history. One wrong file there can ruin a restore.
+## Commands
 
-1. **Every archive has one owner.** Two records in the bucket must agree that a machine
-   owns an archive before the gateway lets it write. Machines cannot change them.
-2. **virtax says who is calling.** A fork has a machine ID of its own, even for a
-   program that was already running when it was copied. The gateway asks virtax on every
-   request and trusts nothing that the machine says about itself.
-3. **The fork is refused.** It gets 403, also with its parent's identity file and key.
-   Nobody can overwrite or delete a backup through the gateway, not even its owner.
-4. **Then it is tidied up.** The guest service switches archiving off in the fork, so
-   that its disk does not fill. Safety does not depend on this: F3 passes without it.
+| Command | What it does |
+| --- | --- |
+| `akuda create NAME` | A new database, its recovery kit and its first backup. Goes on where it stopped if it was killed |
+| `akuda status NAME` | PROTECTED, LAGGING or UNPROTECTED, how many seconds are at risk, and the times you can restore to |
+| `akuda backup NAME` | A full backup now. The guest service also takes them on a schedule |
+| `akuda fork NAME --name FORK` | A running copy with a password of its own and no access to the backups |
+| `akuda drill NAME --kit FILE` | A test restore that checks the data and removes itself |
+| `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--dry-run` only says what would be restored |
 
-The same rule covers an old server that comes back after its database was restored
-elsewhere. It goes on writing to its old archive and is refused at the new one (F10).
+`--from CIDR` limits who may connect to a port, and `--json` prints the result for a script. A restore that cannot reach its target fails and says why, with an exit code of its own, and leaves the database's record as it was.
 
-## Results
+## Record so far
 
-All on Google Cloud `n2-standard-4` servers with Ubuntu 26.04, virtax 0.1.23, Postgres
-17.12 and Cloudflare R2, on 2026-12-27. The databases were small: a few thousand rows.
-Each result links to its recorded output.
+<!-- evidence:start -->
+From `make evidence`, counted from the recorded outputs in [evidence/](evidence):
 
-| Measured | Result | Proof |
-| --- | --- | --- |
-| Writes lost with `--latest`, database destroyed under load | 7.56 s, 7.30 s, 7.25 s, 2.97 s and 1.45 s, 0 holes | [1](evidence/phase-2/phase2.txt), [2](evidence/phase-3/phase2-again.txt), [3](evidence/phase-4/phase2-again.txt), [4](evidence/phase-4/f10.txt), [5](evidence/phase-5/f8-part-2.txt) |
-| Rows lost with `--at`, up to the chosen time | 0 in 4 of 4 runs | 1, 2, 3 and 5 above |
-| Time to restore, `--latest` | 23.7 s, 24.8 s, 26.3 s, 28.1 s and 32.6 s | the same five |
-| Time to restore, `--at` | 20.0 s, 21.0 s, 22.4 s and 24.9 s | 1, 2, 3 and 5 above |
-| From no server to a verified database, with virtax and Akuda installed on the way | 281 s | [F8](evidence/phase-5/f8-part-2.txt) |
-| A fork's writes that reached its parent's archive | 0 | [F2](evidence/phase-4/f2.txt), [F3](evidence/phase-4/f3.txt) |
-| Restore of 1 GB and 5 GB, `pgbench`, fork time, storage per hour | **Not proven yet** | |
+| | |
+| --- | --- |
+| Failure tests passed | 10 of 10 |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 41, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 19 times |
+| Holes found, and rows that had changed | 0 and 0 |
+| Direct writes tried by a machine that may not write there | 10, all refused with 403 |
+| Older and failed runs that are kept, with what fixed them | 30 |
+| Last recorded | 2026-12-27 |
+<!-- evidence:end -->
 
-`make verify` builds every program and runs `make test`: vet and the unit tests with
-the race detector. It needs no virtax and no bucket, only Go and a C compiler
-(`sudo apt-get install -y gcc libc6-dev`).
+Also in the record, as it happened:
 
-To reproduce a result, run its command in the repo after `. ~/akuda-env.sh`. The tests
-make their own databases and remove them. They use your real bucket and need `sudo`.
-F6 and F7 stop the gateway for every database, so run those alone.
+- **Three faults in Akuda were found by these tests**, and are fixed. One of them: a fork inherited a half-finished upload, and 47 pieces of WAL waited behind it. Nothing reached the parent's backups.
+- **We once reported a pass that was none.** A platform check had stopped before its verdict. That is why every output now has its exit code.
+
+All of them are in [Runs that failed](evidence/README.md#runs-that-failed).
+
+## Run the tests yourself
+
+On a server that is set up as above, after `. ~/akuda-env.sh`. The tests make their own databases and remove them. They use your real bucket and need `sudo`. F6 and F7 stop the gateway for every database, so run those alone.
 
 | Test | What we break | Result | Command |
 | --- | --- | --- | --- |
@@ -199,30 +282,38 @@ F6 and F7 stop the gateway for every database, so run those alone.
 | F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-4/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
 | Drill | A test restore that removes itself | [Pass](evidence/phase-4/drill.txt) | `make virtax-drill` |
 
-F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and
-somebody to start it again. The first lines of both scripts say what they expect. Failed runs are kept too, with [what fixed them](evidence/README.md#runs-that-failed).
+F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and somebody to start it again. The first lines of both scripts say what they expect. [How the evidence is recorded](evidence/METHOD.md) is written down too.
 
-## Limits
+## Limits and safety
 
-- **The last seconds are lost.** Writes that were not archived when the server died are
-  gone: 1.5 to 7.6 seconds in our runs. WAL is sent at least every 10 seconds.
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our runs.
 - **It is recovery, not high availability.** The database is down until the restore ends.
-- **A restored database is unprotected until its first new backup is done.** `akuda
-  restore` waits for that backup before it opens the port.
-- **A fork can read everything that its parent held at that moment**, including the
-  encryption key and data in memory.
-- **Programs in a fork share the original's random state in memory.** Restart anything
-  that makes keys or tokens.
-- **A fork makes its parent wait.** Under heavy load, with two tests at once, one commit
-  waited 5.9 s in [F2](evidence/phase-4/f2.txt) and 15.1 s in [F3](evidence/phase-4/f3.txt).
-- **An old server that comes back runs its old database.** Its backups are kept apart,
-  but a client that still connects there writes to the old copy. `akuda status` on that
-  server also reports LAGGING for the restored database, because it sees only its own machines.
+- **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Connections have no TLS**, so do not send real data over a public network.
-- **The public port is not proven yet** from another computer.
-- **Larger databases are not proven yet.** Neither is a disk that runs full.
-- **Not built yet:** removing a fork with one command, deleting old backups, resuming a
-  restore that was killed, and public container images.
+- **A fork can read everything that its parent held at that moment**, including the encryption key and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
+- **A fork makes its parent wait.** Under heavy load, with two tests at once, one commit waited 5.9 s in [F2](evidence/phase-4/f2.txt) and 15.1 s in [F3](evidence/phase-4/f3.txt).
+- **An old server that comes back runs its old database.** Its backups are kept apart, but a client that still connects there writes to the old copy. `akuda status` on that server also says LAGGING for the restored database, because it sees only its own machines.
+- **Whoever runs the server can do everything.** The `akuda` command has the bucket's keys. Akuda protects against machines and forks, not against its operator.
+
+**Not proven yet:** databases of 1 GB and more, how fast it is under `pgbench`, a disk that runs full, the public port from another computer, and servers other than Google Cloud `n2-standard-4`.
+
+**Not built yet:** removing a fork with one command, deleting old backups, resuming a restore that was killed, and public container images.
+
+## Tech stack and layout
+
+Go 1.27, one module. Third-party: virtax 0.1.23 runs the machines, Postgres 17.12 is the database, [WAL-G](https://github.com/wal-g/wal-g) 3.0.10 packs, encrypts and unpacks the backups, and Cloudflare R2 stores them. The code uses the AWS SDK, pgx and gRPC. Everything else in this repo was built during the hackathon, in December 2026.
+
+| Folder | What is in it |
+| --- | --- |
+| [cmd/](cmd) | The programs: `akuda`, `akuda-gateway`, `akuda-guest` in each database's machine, and `akuda-wal`, which moves the WAL |
+| [internal/](internal) | What they are made of: the gateway's rules, create, fork, restore, status, and the bucket's records |
+| [images/](images), [deploy/](deploy) | The Postgres machine, and the cluster files that the quick start uses |
+| [tools/writer](tools/writer) | The client that logs each confirmed row, and the verifier |
+| [test/](test) | `failure/` has F1 to F10, `virtax/` the other tests on a server, `local/` rehearsals in Docker |
+| [evidence/](evidence) | The scorecard and every recorded output, failed runs included |
+| [spike/](spike) | The first checks of what virtax can do |
+| [scripts/](scripts) | The check behind `make evidence`, and the pictures above, drawn from the recordings |
+| [docs/](docs) | The design, and the pictures |
 
 ## Licence
 
