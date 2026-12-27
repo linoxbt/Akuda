@@ -342,7 +342,7 @@ With `--at`, Postgres needs to see a commit after the target. If the database wa
 
 The retries last longer than the 30 seconds that virtax can wait before it restarts a gateway, so a restore survives that.
 
-Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. A local rehearsal of F7 showed the same in a full restore; the run on virtax still has to confirm it.
+Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. F7 on virtax showed the same in a full restore.
 
 ### Drill
 
@@ -491,7 +491,7 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 28, 2026 Data comes back (go/no-go)**
 
-- [x] `akuda-wal fetch` with correct exit codes (F7 on virtax still has to confirm that a lost gateway aborts recovery)
+- [x] `akuda-wal fetch` with correct exit codes
 - [x] `restore --latest` and `restore --at` with nothing of the database left on the server (a clean second server is F8)
 - [x] Writer and verifier
 
@@ -499,9 +499,9 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 29, 2026 Ownership**
 
-- [ ] Lineages, conditional writes, recovery kit
-- [ ] `create` and `status` finished
-- [ ] F1, F4, F5, F6, F7, F9
+- [x] Lineages, conditional writes, recovery kit
+- [x] `create` and `status` finished (a connection through the public port from another computer is not proven yet)
+- [x] F1, F4, F5, F6, F7, F9
 
 **Dec 30, 2026 Forks**
 

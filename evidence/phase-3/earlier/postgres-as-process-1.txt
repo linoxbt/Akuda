@@ -1,0 +1,10 @@
+From the log of a machine whose akuda create was killed: lines 70-73, 240, 374-375. 2026-12-27
+Not proof: a run during development, before the final build. As it was printed at the time.
+===
+2026-12-27 15:06:21.433 UTC [1] LOG:  server process (PID 86) was terminated by signal 9: Killed
+2026-12-27 15:06:21.433 UTC [1] LOG:  terminating any other active server processes
+2026-12-27 15:06:21.439 UTC [78] FATAL:  archive command was terminated by signal 3: Quit
+2026-12-27 15:06:21.439 UTC [78] DETAIL:  The failed archive command was: /usr/local/bin/akuda-wal push "pg_wal/000000010000000000000003"
+2026-12-27 15:06:21.451 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-12-27 15:07:23.584 UTC [120] WARNING:  still waiting for all required WAL segments to be archived (60 seconds elapsed)
+2026-12-27 15:07:23.584 UTC [120] HINT:  Check that your "archive_command" is executing properly.  You can safely cancel this backup, but the database backup will not be usable without all the WAL segments.

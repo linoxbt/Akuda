@@ -1,0 +1,111 @@
+test/virtax/create.sh, 2026-12-27, ended before 15:11:20Z, exit code 1
+Not proof: a run during development, before the final build. As it was printed at the time.
+===
+dropped stall: 87 objects
+dsk_4ac2f237443df1cacd05
+exit 1 149 s
+--- the user must say that the kit is saved: vx 0.1.23, bucket on cloudflarestorage.com
+ok    without a terminal: 2
+ok    the kit was written: no
+ok    on a terminal, the wrong answer: 4
+ok    made on the server: 0
+ok    status: 3
+--- the right answer, and kill -9 to akuda create after it made two disks
+ok    disks left on the server: yes
+--- again, and kill -9 while it takes the first base backup
+ok    one of each and two disks on the server: 5
+--- again, to the end
+ok    akuda create: 0
+ok    it went on with the same machine, disks and network: 0
+ok    the kit is still the first one: yes
+ok    the kit's fields and access rights: id key name, 600
+ok    the kit's ID is the database's: db_01MAW0R7CK0ATH0ATZQ2GH3896
+ok    what is left of the journal, which held the password: 0
+--- the result
+ok    times that Postgres restarted because akuda was killed: 0
+ok    an orphan's new parent, and restarts after kill -9 to the orphan: 1, 0
+ok    the lineage's owner, and the machine's own lineage: mch_a81c113a45bee33acd13 lin_01MAW0RVM2ETPM2FS4HAY3FYG3
+ok    rows written over the network with the password: yes
+ok    rows written with a wrong password: 0
+ok    refused because of the password: yes
+ok    the port leads to, and lets in: mch_a81c113a45bee33acd13 10.132.0.2/32
+ok    key or password in what virtax shows, in the bucket's records or in akuda's messages: 0
+--- the name and the kit's file are taken
+ok    create again: 4
+ok    another database, the same kit file: 4
+ok    the kit is still the first one: yes
+--- akuda status, while everything is archived
+ok    all archived: yes
+ok    state: PROTECTED
+--- the archiver is held, and a row is written
+ok    right to 1.5 s: yes
+ok    state after 5 s: PROTECTED
+ok    state after 63 s: LAGGING
+ok    all archived once it goes on: yes
+ok    state: PROTECTED
+--- no complete backup
+ok    state without the backup's last file: UNPROTECTED
+ok    state with it: PROTECTED
+--- a stop from virtax still shuts Postgres down cleanly, and it starts again
+ok    clean shutdown: 1
+FAIL  exit code: got 'null', want '0'
+ok    status meanwhile: LAGGING
+ok    it is back with its table: yes
+ok    state: PROTECTED
+--- restore moves the port, and status follows
+ok    akuda restore --latest: 0
+ok    the same port: prt_2e93924339bf82b10635 31482
+ok    leads to the new machine: mch_78ba136252180e0111e4
+ok    status names the new machine: mch_78ba136252180e0111e4
+ok    state once that is gone: LAGGING
+CREATE FAILED
+==> /tmp/tmp.3myP2YhGdX/again.err <==
+$ akuda create create-7273-shop --disk 5G --kit other.json --kit-saved
+error: there is a database with this name: create-7273-shop is db_01MAW0R7CK0ATH0ATZQ2GH3896
+
+==> /tmp/tmp.3myP2YhGdX/crash1.err <==
+create-7273-shop
+an earlier akuda create create-7273-shop did not finish, going on with it
+The recovery kit is in /tmp/tmp.3myP2YhGdX/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore create-7273-shop. Copy it to another place now, and keep it secret.
+Type "create-7273-shop" once you have saved it: 
+==> /tmp/tmp.3myP2YhGdX/crash2.err <==
+an earlier akuda create create-7273-shop did not finish, going on with it
+removing what the last try left on the server
+machine mch_a81c113a45bee33acd13 will own lin_01MAW0RVM2ETPM2FS4HAY3FYG3
+Postgres runs, taking the first base backup
+
+==> /tmp/tmp.3myP2YhGdX/done.err <==
+$ akuda create create-7273-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+an earlier akuda create create-7273-shop did not finish, going on with it
+going on with machine mch_a81c113a45bee33acd13
+Postgres runs, taking the first base backup
+
+==> /tmp/tmp.3myP2YhGdX/latest.err <==
+$ akuda restore create-7273-shop --kit kit.json --name create-7273-latest --from 10.132.0.2/32 --latest
+lin_01MAW0RVM2ETPM2FS4HAY3FYG3 can be restored to 2026-12-27T15:09:25Z to 2026-12-27T15:10:45Z
+using base_000000010000000000000004 and the WAL up to 000000010000000000000008
+machine mch_78ba136252180e0111e4 will own lin_01MAW0VW4K6VD2SQDA5N5F44QC
+recovery has ended after 21 s, verifying
+verified, taking the first base backup into lin_01MAW0VW4K6VD2SQDA5N5F44QC
+
+==> /tmp/tmp.3myP2YhGdX/no.err <==
+$ akuda create create-7273-shop --disk 5G --from 10.132.0.2/32 --kit kit.json
+error: there is no terminal to ask whether you saved the recovery kit. Give --kit-saved if you will
+
+==> /tmp/tmp.3myP2YhGdX/none.err <==
+error: database "create-7273-shop": object does not exist
+
+==> /tmp/tmp.3myP2YhGdX/samekit.err <==
+$ akuda create create-7273-other --kit kit.json --kit-saved
+error: /tmp/tmp.3myP2YhGdX/kit.json exists. It can be the only copy of a key, so move it away or choose another file with --kit
+
+==> /tmp/tmp.3myP2YhGdX/wrong.err <==
+nope
+The recovery kit is in /tmp/tmp.3myP2YhGdX/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore create-7273-shop. Copy it to another place now, and keep it secret.
+Type "create-7273-shop" once you have saved it: error: not confirmed, so nothing was created. Run the same command again once you have saved the kit
+removed: 17 objects, and on the server left: 0
+Shell cwd was reset to /home/g0xlinofx/akuda

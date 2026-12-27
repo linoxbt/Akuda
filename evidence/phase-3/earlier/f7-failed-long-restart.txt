@@ -1,0 +1,113 @@
+test/failure/f7.sh, 2026-12-27, ended before 15:16:13Z, together with the commands around it. It printed F7 FAILED. The exit code 124 below is that of the time limit around it
+Not proof: a run during development, before the final build. As it was printed at the time.
+===
+{"phase":"stopped","ended":null}
+--- database f7-11394-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f7-11394-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAW0X5BWFZRHTCVVDE5JJQS6, machine mch_41e0ed9d46bc62611ce7, lineage lin_01MAW0X5HXYYCDRDJCF42Y7847, 11.6 s
+ok    programs in the machine are those of this build: yes
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- the gateway stops during recovery
+      stopped after 2 of the 43 segments were fetched
+ok    the gateway was away until the restore ended: no
+      the restore ended 32 s after that
+ok    akuda restore --latest: 1
+      $ akuda restore f7-11394-shop --kit kit.json --name f7-11394-gone --from 10.132.0.2/32 --latest
+      lin_01MAW0X5HXYYCDRDJCF42Y7847 can be restored to 2026-12-27T15:11:45Z to 2026-12-27T15:12:21Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000002D
+      machine mch_0dc289c3182f5438b0c5 will own lin_01MAW0YMZMMKKA08E6RPMAT9X9
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/27 15:12:37.162713 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 4s
+      ERROR: 2026/12/27 15:12:41.187762 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 8s
+      ERROR: 2026/12/27 15:12:49.212289 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/27 15:13:04.250810 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-27 15:13:04.251 UTC [60] FATAL:  could not restore file "000000010000000000000005" from archive: child process exited with exit code 255
+      The record of f7-11394-shop is unchanged, and no port leads to machine mch_0dc289c3182f5438b0c5, which is left for a look
+      the gateway answers again 6253 ms after its program was put back
+ok    promoted: no
+ok    Postgres runs: no
+ok    the record names: lin_01MAW0X5HXYYCDRDJCF42Y7847
+ok    the port still leads to: mch_41e0ed9d46bc62611ce7
+--- the gateway is away for a moment only
+--- the machine is ended without a shutdown, and it and its disks are removed
+      stopped after 2 of the 43 segments were fetched
+      the gateway answers again 30830 ms after its program was put back
+      it was away for 30866 ms
+FAIL  akuda restore --latest: got '1', want '0'
+      $ akuda restore f7-11394-shop --kit kit.json --name f7-11394-blip --from 10.132.0.2/32 --latest
+      lin_01MAW0X5HXYYCDRDJCF42Y7847 can be restored to 2026-12-27T15:11:45Z to 2026-12-27T15:12:22Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000002E
+      machine mch_068f19d251e6f18fbe99 will own lin_01MAW1073N4KCADVH05D1SJZ0W
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/27 15:13:28.939517 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 4s
+      ERROR: 2026/12/27 15:13:32.963366 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 8s
+      ERROR: 2026/12/27 15:13:40.987146 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/27 15:13:56.011632 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+      akuda-wal: fetch of 000000010000000000000005 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-27 15:13:56.014 UTC [59] FATAL:  could not restore file "000000010000000000000005" from archive: child process exited with exit code 255
+      The record of f7-11394-shop is unchanged, and no port leads to machine mch_068f19d251e6f18fbe99, which is left for a look
+ok    the machine noticed: yes
+      akuda-wal: waiting: machine mch_068f19d251e6f18fbe99 owns no lineage yet
+      akuda-wal: machine mch_068f19d251e6f18fbe99 owns lineage lin_01MAW1073N4KCADVH05D1SJZ0W
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 1s
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 2s
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 4s
+FAIL  verify: got '1', want '0'
+      $ writer verify --log rows.log 
+      error: failed to connect to `user=postgres database=postgres`: 10.64.0.3:5432 (10.64.0.3): dial error: timeout: dial tcp 10.64.0.3:5432: connect: connection timed out
+FAIL  rows lost: got '', want '0'
+FAIL  holes: got '', want '0'
+FAIL  the port now leads to: got 'nowhere', want 'mch_068f19d251e6f18fbe99'
+F7 FAILED
+==> /tmp/tmp.DWaoVaaw0V/blip.err <==
+ERROR: 2026/12/27 15:13:32.963366 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 8s
+ERROR: 2026/12/27 15:13:40.987146 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 15s
+ERROR: 2026/12/27 15:13:56.011632 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+2026-12-27 15:13:56.014 UTC [59] FATAL:  could not restore file "000000010000000000000005" from archive: child process exited with exit code 255
+The record of f7-11394-shop is unchanged, and no port leads to machine mch_068f19d251e6f18fbe99, which is left for a look
+
+==> /tmp/tmp.DWaoVaaw0V/create.err <==
+The recovery kit is in /tmp/tmp.DWaoVaaw0V/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore f7-11394-shop. Copy it to another place now, and keep it secret.
+machine mch_41e0ed9d46bc62611ce7 will own lin_01MAW0X5HXYYCDRDJCF42Y7847
+Postgres runs, taking the first base backup
+
+==> /tmp/tmp.DWaoVaaw0V/gone.err <==
+ERROR: 2026/12/27 15:12:41.187762 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 8s
+ERROR: 2026/12/27 15:12:49.212289 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 15s
+ERROR: 2026/12/27 15:13:04.250810 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts, 1, https response error StatusCode: 0, RequestID: , HostID: , request send failed, Head "http://10.64.255.200:9000/akuda-dev/akuda/v1/lineages/lin_01MAW0X5HXYYCDRDJCF42Y7847/walg/wal_005/000000010000000000000005.zst": dial tcp 10.64.255.200:9000: connect: connection refused
+akuda-wal: fetch of 000000010000000000000005 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+2026-12-27 15:13:04.251 UTC [60] FATAL:  could not restore file "000000010000000000000005" from archive: child process exited with exit code 255
+The record of f7-11394-shop is unchanged, and no port leads to machine mch_0dc289c3182f5438b0c5, which is left for a look
+
+==> /tmp/tmp.DWaoVaaw0V/writer.out <==
+15:11:52  42 rows confirmed
+15:11:53  57 rows confirmed
+15:11:54  68 rows confirmed
+15:11:57  72 rows confirmed
+15:11:58  88 rows confirmed
+15:11:59  99 rows confirmed
+15:12:03  114 rows confirmed
+15:12:04  stopped with 124 rows confirmed
+exit 124 280 s
+total 13348
+drwxr-xr-x 2 root root     4096 Dec 27 15:13 .
+drwxr-xr-x 3 root root     4096 Dec 27 14:00 ..
+-rwxr-xr-x 1 root root 13656224 Dec 27 14:58 akuda-gateway
