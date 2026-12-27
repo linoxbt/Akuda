@@ -1,0 +1,42 @@
+# A virtax cluster on one server, for README.md, which fills in SERVER_IP (the
+# server's own address, as `ip -4 addr` shows it), SERVER_CARD and SSH_TARGET.
+# `virtax-install init` writes a version that explains every setting.
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+version = "0.1.23"
+
+[cluster]
+ssh = "SSH_TARGET"
+at = "SERVER_IP"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["SERVER_IP/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[[cluster.ranges]]
+name = "hosts"
+use = "hosts"
+blocks = ["SERVER_IP/32"]
+
+[cluster.worker]
+outside = "SERVER_CARD"
+
+[[control]]
+name = "ctl-0"
+
+[[worker]]
+name = "worker-0"
+
+# One file on the server, and the only copy of every disk. Leave 20 GiB of the
+# server's own disk free beside it.
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "60GiB"
+
+[[ingress]]
+name = "ingress-0"
+addresses = ["SERVER_IP"]
+

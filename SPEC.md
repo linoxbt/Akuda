@@ -160,7 +160,7 @@ curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install
 curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
 ```
 
-Google's Ubuntu image filters packets by their return path strictly. Set it to loose before the install:
+Google's Ubuntu image filters packets by their return path strictly. Both test servers have it set to loose, on the second one before the install:
 
 ```bash
 echo 'net.ipv4.conf.all.rp_filter = 2' | sudo tee /etc/sysctl.d/61-rp-filter.conf && sudo sysctl --system
