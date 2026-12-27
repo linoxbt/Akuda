@@ -1,0 +1,90 @@
+test:         F8, part 1: the README's step 5 on a server that was installed by steps 1 to 4, which is then deleted with its disk under a writer
+command:      F8_STATE=~/akuda-f8-2 test/failure/f8.sh lose akuda-3
+directory:    the root of the repo
+commit:       9ff617274a06322053b8f485b3ae9b458125b301
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 316ed45c4496, sha256 f7528af537858c8b..., as it runs on the server
+akuda:        commit 9ff617274a06, sha256 855caf56018059c6...
+akuda-wal:    commit 9ff617274a06, sha256 460e7caa1d32b37c...
+akuda-guest:  commit 9ff617274a06, sha256 3d6e6d8d08892230...
+writer:       commit 9ff617274a06, sha256 702dda26c89c5b91...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T20:53:16.904Z
+=== output, stdout and stderr
+ok    objects in the bucket before the test: 0
+      akuda-3: Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, up since 2026-12-27 20:47:42 UTC, 10.132.0.5
+--- README step 5 on the server that will be lost
+
+===== NOT IN THE README
+$ . ~/akuda-env.sh; cd ~/akuda; IP=10.132.0.5
+-----
+
+----- exit code 0, 0.4 s
+
+===== README step 5
+$ bin/akuda create shop --disk 5G --from $IP/32 --kit shop.recovery.json
+$ bin/akuda status shop
+$ bin/akuda fork shop --name shop-test --from $IP/32
+$ bin/akuda drill shop --kit shop.recovery.json
+-----
+[on the operator's server] $ umask 077; scp -q akuda-3:akuda/shop.recovery.json /home/g0xlinofx/akuda-f8-2/shop.recovery.json && echo copied
+copied
+The recovery kit is in /home/g0xlinofx/akuda/shop.recovery.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore shop. Copy it to another place now, and keep it secret.
+Type "shop" once you have saved it: shop
+machine mch_a39b375a5d699bd046a9 will own lin_01MAWMF21GQ6WAGMXTAD7H8H2T
+Postgres runs, taking the first base backup
+created shop in 14 s on machine mch_a39b375a5d699bd046a9, lineage lin_01MAWMF21GQ6WAGMXTAD7H8H2T
+first base backup: done, so it can be restored
+recovery kit:      /home/g0xlinofx/akuda/shop.recovery.json
+callers:           10.132.0.5/32
+connection:        postgres://[removed]@10.132.0.5:30558/postgres
+The password is not shown again.
+shop: PROTECTED
+  at risk   0 s, every commit is in the bucket
+  window    the end of its backup, 2026-12-27T20:53:37Z, and no later time until more WAL is archived
+  backups   1, the last finished at 2026-12-27T20:53:36Z
+  machine   mch_a39b375a5d699bd046a9, running
+  lineage   lin_01MAWMF21GQ6WAGMXTAD7H8H2T
+  disk      4.8 of 4.9 GiB free
+  port      10.132.0.5:30558, to mch_a39b375a5d699bd046a9, open to 10.132.0.5/32
+machine mch_b98b8675b3525bfa6276 is a copy of mch_a39b375a5d699bd046a9 and runs
+forked shop as shop-test in 11.2 s, machine mch_b98b8675b3525bfa6276
+It owns no lineage: nothing it writes is backed up, and it cannot touch the backups of shop.
+archiving:         off
+callers:           10.132.0.5/32
+connection:        postgres://[removed]@10.132.0.5:32738/postgres
+The password is new and is not shown again. Other roles keep theirs.
+lin_01MAWMF21GQ6WAGMXTAD7H8H2T can be restored to 2026-12-27T20:53:37Z to 2026-12-27T20:53:45Z
+using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+machine mch_a1e667395a2f52c59c7a will own nothing
+recovery has ended after 15 s, verifying
+verified, removing the machine
+the drill of shop passed: it can be restored from lin_01MAWMF21GQ6WAGMXTAD7H8H2T
+last commit: none since the backup
+recovery 15.1 s, verification 0.5 s, total 16.0 s
+Its machine is removed.
+----- exit code 0, 43.8 s
+
+README STEPS DONE
+      database db_01MAWMF0YK1YKKH021WWC2WXQ8, lineage lin_01MAWMF21GQ6WAGMXTAD7H8H2T, machine mch_a39b375a5d699bd046a9
+--- a writer here, through ssh, and the server is deleted under it
+$ gcloud compute instances delete akuda-3 --zone europe-west1-b --delete-disks=all --quiet     (2026-12-27T20:54:42.982774Z, 5376 rows so far)
+Connection to 10.132.0.5 closed by remote host.
+      Deleted [https://www.googleapis.com/compute/v1/projects/[removed]/zones/europe-west1-b/instances/akuda-3].
+ok    servers named akuda-3 in Google Cloud: 0
+ok    disks named akuda-3: 0
+ok    the writer was still trying: yes
+ok    rows confirmed after that: 0
+ok    the writer stops when asked: 0
+      10067 rows confirmed, the last at 2026-12-27T20:55:15.489784Z
+      left of the database: the bucket, and here the kit, its password and the writer's log
+F8 PART 1 DONE: the server is lost
+=== end of output
+ended:        2026-12-27T20:55:48.878Z
+exit code:    0

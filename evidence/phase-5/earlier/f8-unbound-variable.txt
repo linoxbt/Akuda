@@ -1,0 +1,21 @@
+test:         F8, part 2: the README followed on a new server from the stock image, and the lost database restored there
+command:      F8_STATE=~/akuda-f8-2 test/failure/f8.sh recover akuda-3
+directory:    the root of the repo
+commit:       9ff617274a06322053b8f485b3ae9b458125b301
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 316ed45c4496, sha256 f7528af537858c8b..., as it runs on the server
+akuda:        commit 9ff617274a06, sha256 855caf56018059c6...
+akuda-wal:    commit 9ff617274a06, sha256 460e7caa1d32b37c...
+akuda-guest:  commit 9ff617274a06, sha256 3d6e6d8d08892230...
+writer:       commit 9ff617274a06, sha256 702dda26c89c5b91...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T20:55:49.470Z
+=== output, stdout and stderr
+test/failure/f8.sh: line 92: OLD: unbound variable
+=== end of output
+ended:        2026-12-27T20:55:49.517Z
+exit code:    1

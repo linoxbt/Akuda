@@ -48,7 +48,7 @@ lose() {
   DB=$(jq -r .id "$KIT"); OLDLIN=$(record "$DB" | jq -r .current_lineage); OLDM=$(owner "$OLDLIN")
   # Also the machines of the fork and the drill, which nobody can ask for later.
   MACHINES=$(keys akuda/v1/machines/ | sed 's|.*/||; s/\.json//' | xargs)
-  printf "OLD=%s DB=%s OLDLIN=%s OLDM=%s MACHINES="%s"\n" "$old" "$DB" "$OLDLIN" "$OLDM" "$MACHINES" >"$F8_STATE/ids"
+  printf "%s=%q\n" OLD "$old" DB "$DB" OLDLIN "$OLDLIN" OLDM "$OLDM" MACHINES "$MACHINES" >"$F8_STATE/ids"
   echo "      database $DB, lineage $OLDLIN, machine $OLDM"
   echo "--- a writer here, through ssh, and the server is deleted under it"
   connect "$OLDM" "$old"; touch "$LOG"
