@@ -1,0 +1,115 @@
+test:         F5 again on the build of Phase 4
+command:      test/failure/f5.sh
+directory:    the root of the repo
+commit:       9201eb9bbb576529ffe3da842094eacc7777c95b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 9201eb9bbb57, sha256 8c5df710c11f5ee9..., as it runs on the server
+akuda:        commit 9201eb9bbb57, sha256 bb74252d76791b69...
+akuda-wal:    commit 9201eb9bbb57, sha256 d8e24907024d871e...
+akuda-guest:  commit 9201eb9bbb57, sha256 1729b5730554fdcd...
+writer:       commit 9201eb9bbb57, sha256 4b56a2797d502258...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:35:01.435Z
+=== output, stdout and stderr
+--- database f5-31500-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f5-31500-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAW5P07FJJFHW6ZPJKXFNHBM, machine mch_58c4f13c7e142efacff8, lineage lin_01MAW5P0E7J6MTWQTBRCWF9BEF, 15.9 s
+ok    programs in the machine are those of this build: yes
+ok    last segment archived: yes
+ok    copies of the archive: 5 with 16 objects
+--- 000000010000000000000008, 2083947 bytes, is
+ok    intact: restore: 0
+      $ akuda restore f5-31500-shop-intact --kit intact.json --name f5-31500-intact --from 10.132.0.2/32 --latest
+      lin_0102YD5BTZ0TAF5VZ1NF7PYQ8M can be restored to 2026-12-27T16:35:17Z to 2026-12-27T16:35:25Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      machine mch_f7b6a8b37ed06acd54ee will own lin_01MAW5PXSDVZJXMBRRR1XQTKQ7
+      recovery has ended after 46 s, verifying
+      verified, taking the first base backup into lin_01MAW5PXSDVZJXMBRRR1XQTKQ7
+ok    intact: the port leads to the new machine: mch_f7b6a8b37ed06acd54ee
+ok    flipped: restore: 1
+      $ akuda restore f5-31500-shop-flipped --kit flipped.json --name f5-31500-flipped --from 10.132.0.2/32 --latest
+      lin_01VVY4DQJZA8B3NY4ZVD4HKHRP can be restored to 2026-12-27T16:35:17Z to 2026-12-27T16:35:26Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      machine mch_2a1ab24e3882090716c7 will own lin_01MAW5PXSYE2W8QKNJ9TZ51V26
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/27 16:36:12.889561 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/27 16:36:18.305576 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/27 16:36:34.010640 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/27 16:37:14.388544 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-27 16:37:14.392 UTC [65] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31500-shop-flipped is unchanged, and no port leads to machine mch_2a1ab24e3882090716c7, which is left for a look
+ok    flipped: the record names: lin_01VVY4DQJZA8B3NY4ZVD4HKHRP
+ok    flipped: the port leads: nowhere
+ok    flipped: ports that lead to its machine: 0
+ok    flipped: promoted: no
+ok    flipped: Postgres runs: no
+ok    cut: restore: 1
+      $ akuda restore f5-31500-shop-cut --kit cut.json --name f5-31500-cut --from 10.132.0.2/32 --latest
+      lin_01E16G0FPDVB4Y2TSNZ0NET7VW can be restored to 2026-12-27T16:35:17Z to 2026-12-27T16:35:28Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      machine mch_3a8c2de023af6475622e will own lin_01MAW5PXSG223PZY5HMRSVE9J8
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/27 16:36:08.095374 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/27 16:36:13.554357 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/27 16:36:28.962053 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/27 16:37:09.421961 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-27 16:37:09.427 UTC [63] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31500-shop-cut is unchanged, and no port leads to machine mch_3a8c2de023af6475622e, which is left for a look
+ok    cut: the record names: lin_01E16G0FPDVB4Y2TSNZ0NET7VW
+ok    cut: the port leads: nowhere
+ok    cut: ports that lead to its machine: 0
+ok    cut: promoted: no
+ok    cut: Postgres runs: no
+ok    empty: restore: 1
+      $ akuda restore f5-31500-shop-empty --kit empty.json --name f5-31500-empty --from 10.132.0.2/32 --latest
+      lin_012A175221BDRDBY08FFJ53E32 can be restored to 2026-12-27T16:35:17Z to 2026-12-27T16:35:29Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      machine mch_73f05543ef8696891fa4 will own lin_01MAW5PXT1S8EJE076GNVSYNXJ
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/27 16:36:12.380762 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/27 16:36:17.770710 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/27 16:36:33.210373 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/27 16:37:13.579109 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-27 16:37:13.584 UTC [63] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31500-shop-empty is unchanged, and no port leads to machine mch_73f05543ef8696891fa4, which is left for a look
+ok    empty: the record names: lin_012A175221BDRDBY08FFJ53E32
+ok    empty: the port leads: nowhere
+ok    empty: ports that lead to its machine: 0
+ok    empty: promoted: no
+ok    empty: Postgres runs: no
+ok    swapped: restore: 10
+      $ akuda restore f5-31500-shop-swapped --kit swapped.json --name f5-31500-swapped --from 10.132.0.2/32 --latest
+      lin_01GDF847NSW2PG11Z3VDZEH4Y1 can be restored to 2026-12-27T16:35:17Z to 2026-12-27T16:35:30Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      machine mch_ab5bff42e38ebb7b5be3 will own lin_01MAW5PXT756WXWA7KJVBNQWR8
+      recovery has ended after 40 s, verifying
+      error: restored, but the verification failed: recovery ended at 0/8000000, before WAL segment 00000001000000000000000A
+      The record of f5-31500-shop-swapped is unchanged, and no port leads to machine mch_ab5bff42e38ebb7b5be3, which is left for a look
+ok    swapped: the record names: lin_01GDF847NSW2PG11Z3VDZEH4Y1
+ok    swapped: the port leads: nowhere
+ok    swapped: ports that lead to its machine: 0
+F5 PASS
+removed: 56 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-27T16:37:26.186Z
+exit code:    0

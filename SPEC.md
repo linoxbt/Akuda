@@ -312,7 +312,7 @@ If the gateway or R2 is down, the database keeps running and WAL builds up on th
 
 The true owner must never stop archiving. So the guest service only acts if the machine ID has changed. A record that cannot be found is not enough.
 
-The parent stands still while virtax copies its memory: 0.3 to 0.4 seconds on a quiet server, 2.8 seconds under heavy writes, and up to 15.5 seconds when three tests used the same disk. There is no command to remove a fork yet. `vx machine remove FORK --disks all` does it, and its port, network and record stay.
+The parent stands still while virtax copies its memory: 0.3 to 0.4 seconds on a quiet server, 2.8 seconds under heavy writes, and 5 to 16 seconds when it writes heavily and other tests use the same disk. There is no command to remove a fork yet. `vx machine remove FORK --disks all` does it, and its port, network and record stay.
 
 Step 4 is the safety guarantee. Step 5 is housekeeping. The system must stay safe when step 5 never runs, and test F3 proves it.
 
@@ -470,8 +470,9 @@ Each test is a script that builds its own database, breaks one thing, checks the
 | F9 | Ask for a time outside the window | Refused, with the valid window printed |
 | F10 | Bring the old server back after a restore | It writes only to its old lineage. The new one is untouched |
 
-**What the rehearsals showed** (`make local-failure`, without virtax):
+**What the rehearsals showed** (`make local-failure`, without virtax, unless it says otherwise):
 
+- **F10** (`test/failure/f10-rehearsal.sh`, on virtax but on one server): an old machine that comes back writes to its old lineage only. The real test brings a whole server back.
 - **F1:** a kill has to come after bytes of the segment have arrived, or it only hits WAL-G’s check for an existing object. The gateway’s log shows which it was.
 - **F5:** an object swapped for another segment’s object decrypts without an error, and Postgres takes it for the end of the WAL and starts. The restore still fails, because Akuda checks that recovery reached the newest archived segment. So the port may be routed only after that check.
 
@@ -527,8 +528,9 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 30, 2026 Forks**
 
-- [ ] Hooks, `fork`, `drill`
-- [ ] F2, F3, F10
+- [x] Hooks, `fork`, `drill`
+- [x] F2, F3
+- [ ] F10 (needs a second server; only a rehearsal on one server has run)
 
 **Gate:** disk engine starts only if T6 passed and every test so far is green.
 

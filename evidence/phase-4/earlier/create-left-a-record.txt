@@ -1,0 +1,145 @@
+test:         akuda create, the kit and akuda status again: the guest service takes the first backup now
+command:      test/virtax/create.sh
+directory:    the root of the repo
+commit:       9201eb9bbb576529ffe3da842094eacc7777c95b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 9201eb9bbb57, sha256 8c5df710c11f5ee9..., as it runs on the server
+akuda:        commit 9201eb9bbb57, sha256 bb74252d76791b69...
+akuda-wal:    commit 9201eb9bbb57, sha256 d8e24907024d871e...
+akuda-guest:  commit 9201eb9bbb57, sha256 1729b5730554fdcd...
+writer:       commit 9201eb9bbb57, sha256 4b56a2797d502258...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:32:19.114Z
+=== output, stdout and stderr
+--- the user must say that the kit is saved: vx 0.1.23, bucket on cloudflarestorage.com
+ok    without a terminal: 2
+      $ akuda create create-25370-shop --disk 5G --from 10.132.0.2/32 --kit kit.json
+      error: there is no terminal to ask whether you saved the recovery kit. Give --kit-saved if you will
+ok    the kit was written: no
+ok    on a terminal, the wrong answer: 4
+      nope
+      The recovery kit is in kit.json.
+      It holds the only key to the backups. If the server is lost and you have no copy,
+      nobody can restore create-25370-shop. Copy it to another place now, and keep it secret.
+      Type "create-25370-shop" once you have saved it: error: not confirmed, so nothing was created. Run the same command again once you have saved the kit
+ok    made on the server: 0
+ok    status: 3
+      error: database "create-25370-shop": object does not exist
+--- the right answer, and kill -9 to akuda create after it made two disks
+      confirmed on the terminal, and killed
+ok    disks left on the server: yes
+--- again, and kill -9 while it takes the first base backup
+      killed
+      an earlier akuda create create-25370-shop did not finish, going on with it
+      removing what the last try left on the server
+      machine mch_d0328f454cd3cd638712 will own lin_01MAW5HP56CWKRTPVAB76JQWVN
+      Postgres runs, taking the first base backup
+ok    one of each and two disks on the server: 5
+--- again, to the end
+ok    akuda create: 0
+      $ akuda create create-25370-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+      an earlier akuda create create-25370-shop did not finish, going on with it
+      going on with machine mch_d0328f454cd3cd638712
+      Postgres runs, taking the first base backup
+      db_01MAW5H1Q52WXZ1EPCT44121X6, machine mch_d0328f454cd3cd638712, lineage lin_01MAW5HP56CWKRTPVAB76JQWVN, 4.7 s
+ok    it went on with the same machine, disks and network: gone, and new (the port): 0 1
+ok    the kit is still the first one: yes
+ok    the kit's fields and access rights: id key name, 600
+ok    the kit's ID is the database's: db_01MAW5H1Q52WXZ1EPCT44121X6
+ok    what is left of the journal, which held the password: 0
+--- the result
+ok    times that Postgres restarted because akuda was killed: 0
+ok    an orphan's new parent, and restarts after kill -9 to the orphan: 1, 0
+ok    the lineage's owner, and the machine's own lineage: mch_d0328f454cd3cd638712 lin_01MAW5HP56CWKRTPVAB76JQWVN
+ok    rows written over the network with the password: yes
+      16:32:59  stopped with 19 rows confirmed
+ok    rows written with a wrong password: 0
+ok    refused because of the password: yes
+ok    the port leads to, and lets in: mch_d0328f454cd3cd638712 10.132.0.2/32
+ok    key or password in what virtax shows, in the bucket's records or in akuda's messages: 0
+--- the name and the kit's file are taken
+ok    create again: 4
+      $ akuda create create-25370-shop --disk 5G --kit other.json --kit-saved
+      error: there is a database with this name: create-25370-shop is db_01MAW5H1Q52WXZ1EPCT44121X6
+ok    another database, the same kit file: 4
+      $ akuda create create-25370-other --kit kit.json --kit-saved
+      error: kit.json exists. It can be the only copy of a key, so move it away or choose another file with --kit
+ok    the kit is still the first one: yes
+--- akuda status, while everything is archived
+ok    all archived: yes
+      create-25370-shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    2026-12-27T16:32:55Z to 2026-12-27T16:33:03Z
+        backups   1, the last finished at 2026-12-27T16:32:54Z
+        machine   mch_d0328f454cd3cd638712, running
+        lineage   lin_01MAW5HP56CWKRTPVAB76JQWVN
+        disk      4.8 of 4.9 GiB free
+        port      10.132.0.2:30219, to mch_d0328f454cd3cd638712, open to 10.132.0.2/32
+ok    state: PROTECTED
+--- the archiver is held, and a row is written
+      akuda says 5.799536 s, this test measured 5793 ms
+ok    right to 1.5 s: yes
+ok    state after 5 s: PROTECTED
+ok    state after 63 s: LAGGING
+      create-25370-shop: LAGGING
+        reason    the oldest write that is not archived is 65 s old
+        at risk   65.1 s of writes
+        window    2026-12-27T16:32:55Z to 2026-12-27T16:33:03Z
+        backups   1, the last finished at 2026-12-27T16:32:54Z
+        machine   mch_d0328f454cd3cd638712, running
+        lineage   lin_01MAW5HP56CWKRTPVAB76JQWVN
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.2:30219, to mch_d0328f454cd3cd638712, open to 10.132.0.2/32
+ok    all archived once it goes on: yes
+ok    state: PROTECTED
+--- no complete backup
+ok    state without the backup's last file: UNPROTECTED
+      create-25370-shop: UNPROTECTED
+        reason    there is no complete base backup in its lineage
+        at risk   not known
+        window    none
+        backups   0
+        machine   mch_d0328f454cd3cd638712, running
+        lineage   lin_01MAW5HP56CWKRTPVAB76JQWVN
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.2:30219, to mch_d0328f454cd3cd638712, open to 10.132.0.2/32
+ok    state with it: PROTECTED
+--- a stop from virtax still shuts Postgres down cleanly, and it starts again
+ok    clean shutdown: 1
+ok    the machine is: stopped
+ok    status meanwhile: LAGGING
+ok    it is back with its table: yes
+ok    state: PROTECTED
+--- restore moves the port, and status follows
+ok    akuda restore --latest: 0
+      $ akuda restore create-25370-shop --kit kit.json --name create-25370-latest --from 10.132.0.2/32 --latest
+      lin_01MAW5HP56CWKRTPVAB76JQWVN can be restored to 2026-12-27T16:32:55Z to 2026-12-27T16:34:19Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000008
+      machine mch_2eeacb3eae22e56dc8b4 will own lin_01MAW5MZ06FYEZK75ZVZ672SZR
+      recovery has ended after 23 s, verifying
+      verified, taking the first base backup into lin_01MAW5MZ06FYEZK75ZVZ672SZR
+      restored create-25370-shop on machine mch_2eeacb3eae22e56dc8b4, lineage lin_01MAW5MZ06FYEZK75ZVZ672SZR
+      last commit: 2026-12-27T16:33:19.892364Z
+      recovery 23.2 s, verification 0.5 s, first backup 4.4 s, total 28.3 s
+      connection:  postgres://postgres@10.132.0.2:30219/postgres, with the password it had
+ok    the same port: prt_5c6e22f7e3a5b75cf0a7 30219
+ok    leads to the new machine: mch_2eeacb3eae22e56dc8b4
+ok    status names the new machine: mch_2eeacb3eae22e56dc8b4
+ok    state once that is gone: LAGGING
+      create-25370-shop: LAGGING
+        reason    its machine does not run, so writes that were not archived may be lost
+        at risk   not known
+        window    the end of its backup, 2026-12-27T16:34:55Z, and no later time until more WAL is archived
+        backups   1, the last finished at 2026-12-27T16:34:54Z
+        machine   mch_2eeacb3eae22e56dc8b4, not running
+        lineage   lin_01MAW5MZ06FYEZK75ZVZ672SZR
+        port      10.132.0.2:30219, to nowhere, open to 10.132.0.2/32
+CREATE PASS
+removed: 29 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-27T16:35:00.836Z
+exit code:    0

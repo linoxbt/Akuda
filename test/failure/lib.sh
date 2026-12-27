@@ -57,8 +57,14 @@ belongings() {
     for db in $dbs; do keys "akuda/v1/databases/$db.json"; keys "akuda/v1/drills/$db/"; done
     { grep -o '<Prefix>[^<]*/lin_[^<]*' <<<"$lineages" || true; } | sed 's/<Prefix>//' | while read -r lineage; do
       db=$(operator GET "/${lineage}meta.json" 2>/dev/null | jq -r .db 2>/dev/null || true)
-      if [[ -n "$db" ]] && grep -qxF "$db" <<<"$dbs"; then keys "$lineage"; fi
+      if [[ -n "$db" ]] && grep -qxF "$db" <<<"$dbs"; then
+        keys "$lineage"
+        # Its owner can be gone from the server by now.
+        keys "akuda/v1/machines/$(operator GET "/${lineage}meta.json" | jq -r .owner_machine).json"
+      fi
     done
+    # Copies that a test made have no meta.json.
+    for lineage in $(printf '%s\n' "${LINS[@]}" | sort -u); do keys "akuda/v1/lineages/$lineage/"; done
   } | sort -u
 }
 cleanup() {
