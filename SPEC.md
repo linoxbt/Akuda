@@ -538,7 +538,7 @@ The project is alive if a database restores onto an empty server by the end of D
 
 - [x] Hooks, `fork`, `drill`
 - [x] F2, F3
-- [ ] F10 (needs a second server; only a rehearsal on one server has run)
+- [x] F10, on two servers
 
 **Gate:** disk engine starts only if T6 passed and every test so far is green.
 

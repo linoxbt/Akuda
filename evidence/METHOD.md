@@ -7,7 +7,7 @@ refuses to run if the tree differs from the commit.
 
 ## Which build was tested
 
-The commit IDs in the outputs are the old ones. [commits.md](commits.md) gives the
+Up to `ba37c55`, the commit IDs in the outputs are the old ones. [commits.md](commits.md) gives the
 ID of each on `develop`.
 
 | Phase | Programs, gateway and boot disk | Note |
@@ -15,6 +15,7 @@ ID of each on `develop`.
 | 0 to 2 | `1f397f7` | Later recorded commits differ only in test scripts |
 | 3 | `848824b` | |
 | 4 | `9201eb9` | `create` and F5 were recorded at `ba37c55`, which changes only the tests' cleanup and the spec |
+| 4, F10 | `316ed45` | An ID of `develop`. Both servers ran this build |
 
 ## Older runs
 
@@ -27,6 +28,13 @@ was a rehearsal.
 
 Trial runs of Phase 4 before 16:16 are not kept. They found that the guest service
 sees virtax's init as process 1, and four mistakes in the new tests.
+
+Before F10, two trials reset the second server instead of leaving it off. The first
+one stopped at its last step, because the script could not read the zero bytes that
+the loss of power had left in a log. The second one passed. Neither is kept.
+
+In F10, the old server's own kernel switches the power off at once, without a
+shutdown and without writing anything out. Somebody starts it again by hand.
 
 In Phase 2, the output lines that begin with `$` shorten the paths of the program,
 the kit and the log.

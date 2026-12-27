@@ -1,0 +1,105 @@
+test:         F10: a server loses its power under load, its database is restored on a second server, and the old server comes back. It writes only to its old lineage
+command:      F10_SERVER=akuda-2 test/failure/f10.sh
+directory:    the root of the repo
+commit:       316ed45c4496bd4ab0c300b6434a45fc173fbab8
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 316ed45c4496, sha256 f7528af537858c8b..., as it runs on the server
+akuda:        commit 316ed45c4496, sha256 e930dc0b0cdeb834...
+akuda-wal:    commit 316ed45c4496, sha256 31dfe817f444a5dc...
+akuda-guest:  commit 316ed45c4496, sha256 d1d9230d090537ad...
+writer:       commit 316ed45c4496, sha256 922c52da53cbee36...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T19:44:47.189Z
+=== output, stdout and stderr
+--- two servers, each with its own virtax cluster and gateway
+ok    the old server runs the same build: e930dc0b0cdeb834 31dfe817f444a5dc d1d9230d090537ad f7528af537858c8b
+      old server: Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, vx 0.1.23, ens4 UP 10.132.0.4/32 metric 100
+      this server: Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, vx 0.1.23, ens4 UP 10.132.0.2/32 metric 100
+--- the database, on the old server
+$ akuda create f10-17998-shop --disk 5G --from 10.132.0.4/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAWGHGVA1EK5A57MBTFYVK0F, machine mch_b6110c46dab7c9e66662, lineage lin_01MAWGHH1F3MMANHD7D9EM8B6H, 14.2 s
+ok    a segment is archived: yes
+--- the old server loses its power, while the writer writes
+ok    it is gone from the network: yes
+ok    rows confirmed after that: 0
+ok    the writer stops when asked: 0
+--- its database is restored on this server
+ok    akuda restore --latest: 0
+      $ akuda restore f10-17998-shop --kit kit.json --name f10-17998-latest --from 10.132.0.2/32 --latest
+      lin_01MAWGHH1F3MMANHD7D9EM8B6H can be restored to 2026-12-27T19:45:03Z to 2026-12-27T19:45:23Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+      machine mch_4cdb9b3a80f7a0250f9a will own lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H
+      recovery has ended after 23 s, verifying
+      verified, taking the first base backup into lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H
+      restored f10-17998-shop on machine mch_4cdb9b3a80f7a0250f9a, lineage lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H
+      last commit: 2026-12-27T19:45:22.23298Z
+      recovery 23.1 s, verification 0.5 s, first backup 4.4 s, total 28.1 s
+      connection:  postgres://postgres@10.132.0.2:31711/postgres, with the password it had
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-27T19:45:25.200Z, 2984 rows
+      newest restored    2026-12-27T19:45:22.232Z, 2581 rows
+      rows lost          403
+      seconds lost       2.97
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    holes: 0
+ok    seconds lost, at most 15: yes
+ok    a new lineage: yes
+ok    the old server is still off: yes
+--- START THE OLD SERVER NOW. Waiting for it, up to 24 hours
+--- the old server comes back
+ok    it has booted again: yes
+      it answers at 2026-12-27T19:59:21.234383Z, up since 2026-12-27 19:58:55 UTC
+ok    its gateway runs again, with nobody's help: yes
+      the old machine runs again by itself
+ok    its Postgres runs with its rows: yes
+ok    it is the old machine, and not a copy: archiving is on: on
+ok    it archives a new segment: yes
+      new objects in the old lineage: 1
+ok    objects of the old lineage that are gone or differ: 0
+--- it tries to write to the new lineage
+ok    a direct PUT of a new object: HTTP/1.1 403 Forbidden
+ok    a direct PUT over an existing object: HTTP/1.1 403 Forbidden
+--- the new database goes on meanwhile
+ok    it archives a new segment: yes
+      new objects in the new lineage: 2
+--- who wrote where, by the logs of both gateways
+      requests in the old server's log since it came back: 21
+ok    lineages that the old server's gateway let anyone write to: lin_01MAWGHH1F3MMANHD7D9EM8B6H
+ok    refusals to the old machine: 2
+ok    machines that wrote to the new lineage: mch_4cdb9b3a80f7a0250f9a
+ok    objects of the new lineage that are gone or differ: 0
+ok    the record names the new lineage, and this server's port leads to the new machine: lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H mch_4cdb9b3a80f7a0250f9a
+ok    the new database still has every restored row: 0
+      akuda status, on the old server:
+      f10-17998-shop: LAGGING
+        reason    its machine does not run, so writes that were not archived may be lost
+        at risk   not known
+        window    2026-12-27T19:46:03Z to 2026-12-27T19:59:38Z
+        backups   1, the last finished at 2026-12-27T19:46:02Z
+        machine   mch_4cdb9b3a80f7a0250f9a, not running
+        lineage   lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H
+        port      10.132.0.4:31521, to mch_b6110c46dab7c9e66662, open to 10.132.0.4/32
+      akuda status, on this server:
+      f10-17998-shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    2026-12-27T19:46:03Z to 2026-12-27T19:59:38Z
+        backups   1, the last finished at 2026-12-27T19:46:02Z
+        machine   mch_4cdb9b3a80f7a0250f9a, running
+        lineage   lin_01MAWGJY26ZR8ZW4H1XNY9WZ4H
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.2:31711, to mch_4cdb9b3a80f7a0250f9a, open to 10.132.0.2/32
+F10 PASS
+left on the old server: 0
+removed: 32 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-27T19:59:45.104Z
+exit code:    0

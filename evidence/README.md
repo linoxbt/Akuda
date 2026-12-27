@@ -5,17 +5,20 @@ alone? This page shows what has been tested, how it went and what is still open.
 
 | | Score |
 | --- | --- |
-| Failure tests | **8 of 10 passed.** F8 and F10 need a second server |
+| Failure tests | **9 of 10 passed.** F8, a restore on a clean server, is open |
 | Holes in restored data | **0**, in every restore that was verified |
-| Writes lost when a server is destroyed under load | **7.25 s**, `--latest` |
+| Writes lost with `--latest` when a database is destroyed under load | **3.0 to 7.6 s**, in 4 recorded runs |
 | Rows lost when restoring to a chosen time | **0**, `--at` |
 | Time to restore a small test database | **26.3 s** `--latest`, **22.4 s** `--at` |
 | Writes by a fork that reached its parent's archive | **0** |
 | Secrets in the files or the history | **0** |
 
 All passes are from real virtax machines, the real gateway and a real R2 bucket, on
-one Google Cloud `n2-standard-4`, on 2026-12-27. Unit tests and rehearsals are
-marked. The loss and the times are from [this run](phase-4/phase2-again.txt).
+Google Cloud `n2-standard-4` servers, on 2026-12-27. F10 used two servers, the other
+tests one. Unit tests and rehearsals are marked. The times are from
+[this run](phase-4/phase2-again.txt). The loss was 7.56 s in [Phase 2](phase-2/phase2.txt),
+7.30 s in [Phase 3](phase-3/phase2-again.txt), 7.25 s in [Phase 4](phase-4/phase2-again.txt)
+and 2.97 s in [F10](phase-4/f10.txt).
 
 ## Progress
 
@@ -25,8 +28,8 @@ marked. The loss and the times are from [this run](phase-4/phase2-again.txt).
 | 1 | Data leaves the server | ✅ Complete |
 | 2 | Data comes back | ✅ Complete |
 | 3 | Ownership: create, recovery kit, status | ✅ Complete |
-| 4 | Forks and drills | 🟡 F10 is open |
-| 5 | Clean second server, benchmarks | ⬜ Not started |
+| 4 | Forks and drills | ✅ Complete |
+| 5 | Clean server, benchmarks | ⬜ Not started |
 
 ## Failure tests
 
@@ -39,9 +42,9 @@ marked. The loss and the times are from [this run](phase-4/phase2-again.txt).
 | F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-4/f5-again.txt) |
 | F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 13,823 rows meanwhile. 15,845 of 15,845 restored | [output](phase-4/f6.txt) |
 | F7 | The gateway stops during a restore | ✅ Pass | Nothing is promoted. After a 31 s outage the restore goes on, 0 rows lost | [output](phase-4/f7.txt) |
-| F8 | Restore on a clean second server | ⬜ Open | Not run, planned for Phase 5 | |
+| F8 | The server is deleted, and a clean one takes over | ⬜ Open | Not run, planned for Phase 5 | |
 | F9 | A time outside the window is asked for | ✅ Pass | Refused with the window, and nothing is made | [output](phase-4/f9-again.txt) |
-| F10 | The old server comes back after a restore | ⬜ Open | Not run. A [rehearsal on one server](phase-4/f10-rehearsal.txt) went well and does not count | |
+| F10 | A server loses its power under load, and comes back after the restore | ✅ Pass | Restored on a second server in 28.1 s, with 2.97 s lost and 0 holes. The old server came back 13 minutes later and wrote only to its old lineage. The new one refused it with 403 | [output](phase-4/f10.txt) |
 
 ## Features
 
@@ -67,11 +70,13 @@ marked. The loss and the times are from [this run](phase-4/phase2-again.txt).
 
 ## Not proven yet
 
-- **A second server.** F8 and F10 are open. In every restore so far, the gateway
-  and the boot disk were still on the server.
+- **A clean server.** F8 is open. In every restore so far, virtax, the gateway and
+  the boot disk were ready on the server that took over.
 - **The public port.** It is set up and limited to one address, but nobody has
   connected from another computer. Connections have no TLS.
 - **Large databases.** The restore times above are for a few thousand rows.
+- **`akuda status` on a server that came back.** It says LAGGING for a database that
+  is safe on another server, because it sees only its own machines.
 - **The cost of a fork.** virtax holds the parent while it copies its memory. With
   F2 and F3 writing heavily at the same time, one commit waited up to 5.9 s and
   15.1 s. Phase 5 measures this properly.
@@ -117,7 +122,7 @@ the bucket or let a machine do what it may not. Times are UTC.
 - **Phase 1:** [Phase 1](phase-1/phase1.txt), [boot disk](phase-1/boot-disk.txt), [gateway rules](phase-1/gateway-policy.txt), [unit tests](phase-1/unit-tests.txt)
 - **Phase 2:** [Phase 2](phase-2/phase2.txt), which lost 7.56 s with `--latest` and 0 rows with `--at`, with 0 holes in both
 - **Phase 3:** [create](phase-3/create.txt), [F1](phase-3/f1.txt), [F4](phase-3/f4.txt), [F5](phase-3/f5.txt), [F6](phase-3/f6.txt), [F7](phase-3/f7.txt), [F9](phase-3/f9.txt), [Phase 1 again](phase-3/phase1-again.txt), [Phase 2 again](phase-3/phase2-again.txt), [boot disk](phase-3/boot-disk.txt), [unit tests](phase-3/unit-tests.txt)
-- **Phase 4:** the outputs linked above, and the [boot disk](phase-4/boot-disk.txt)
+- **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `develop`; the code is the same. [METHOD.md](METHOD.md) explains how each file is
