@@ -1,0 +1,8 @@
+$ ls -l /dev/kvm; uname -r; vx version; vx node list
+crw-rw---- 1 root kvm 10, 232 Dec 27 12:00 /dev/kvm
+7.0.0-1022-gcp
+vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 517bf4dd52412aa4  5-12
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   517bf4dd52412aa4  5-12
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   517bf4dd52412aa4  5-12
