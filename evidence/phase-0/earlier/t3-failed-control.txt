@@ -1,0 +1,34 @@
+test:         T3 Reach: egress none closes the internet, the host service still reaches R2
+command:      spike/t3.sh
+directory:    the root of the repo
+commit:       1f397f7199ca51397f58cecc86d4a5c9b24202ef
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f397f7199ca, sha256 4720bc63d4c300b8..., as it runs on the server
+akuda:        commit 1f397f7199ca, sha256 3de3dbd633270a1e...
+akuda-wal:    commit 1f397f7199ca, sha256 6b69342f9899f601...
+writer:       commit 1f397f7199ca, sha256 965e463e51a4df06...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T14:22:01.741Z
+=== output, stdout and stderr
+          ID: mch_143f768cfe1eff3b4093
+              eth0  net  net_309bb727021abb04979f  10.64.0.5  out: nothing
+          ID: mch_8e42338e6568d2240a3a
+              eth0  net  net_309bb727021abb04979f  10.64.0.7  out: everything
+--- the internet
+      from the machine with egress none: wget: download timed out not reached 
+FAIL  control: a machine without egress none: got 'not reached', want 'reached'
+ok    the machine with egress none: not reached
+ok    the server's SSH port: not reached
+--- the host service, and R2 through it
+      {"machine":"mch_143f768cfe1eff3b4093","own":null,"read":[]}
+ok    the gateway knows the machine: mch_143f768cfe1eff3b4093
+ok    an object that the operator put into R2, read by the machine: f2fad9e686b35ef0
+T3 FAIL
+removed the 3 objects of this run from the bucket
+=== end of output
+ended:        2026-12-27T14:22:24.722Z
+exit code:    1

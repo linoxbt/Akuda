@@ -10,12 +10,15 @@ machine() { local n=$1 b; shift; b=$(vx disk copy "$(cat ~/virtax-one/disk-busyb
 M=$(machine t3-closed --egress eth0=none); C=$(machine t3-open)
 vx machine get "$M" | grep -E ' ID|eth0'; vx machine get "$C" | grep -E ' ID|eth0'
 x() { vx machine exec "$1" -- sh -c "$2" 2>&1; }
-internet='wget -T 5 -qO- http://1.1.1.1/cdn-cgi/trace >/dev/null && echo reached || echo "not reached"'
-echo "--- the internet"
-echo "      from the machine with egress none: $(x "$M" "$internet" | tr '\n' ' ')"
-check "control: a machine without egress none" reached "$(x "$C" "$internet" | tail -1)"
-check "the machine with egress none" "not reached" "$(x "$M" "$internet" | tail -1)"
-check "the server's SSH port" "not reached" "$(x "$M" 'nc -w 5 10.132.0.2 22 </dev/null | grep -q SSH && echo reached || echo "not reached"' | tail -1)"
+# A TCP connection and not a page: plain HTTP is redirected to HTTPS, which the
+# wget of busybox cannot do.
+tcp() { x "$1" "(sleep 1) | nc -w 5 $2 $3 >/dev/null 2>&1 && echo reached || echo 'not reached'"; }
+echo "--- the internet, by TCP to 1.1.1.1 port 443"
+check "control: a machine without egress none" reached "$(tcp "$C" 1.1.1.1 443)"
+check "the machine with egress none" "not reached" "$(tcp "$M" 1.1.1.1 443)"
+echo "--- the server's own SSH port"
+echo "      from a machine without egress none: $(tcp "$C" 10.132.0.2 22)"
+check "the machine with egress none" "not reached" "$(tcp "$M" 10.132.0.2 22)"
 echo "--- the host service, and R2 through it"
 WHO=$(x "$M" "wget -T 5 -qO- $GW/whoami"); echo "      $WHO"
 check "the gateway knows the machine" "$M" "$(jq -r .machine <<<"$WHO")"
