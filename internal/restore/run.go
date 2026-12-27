@@ -107,6 +107,7 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	if o.Target != nil {
 		env["AKUDA_RESTORE_TARGET"] = o.Target.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
 	}
+	defer r.Machines.Close()
 	report.Machine, err = r.Machines.Create(ctx, vx.MachineSpec{
 		Name: o.Name, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
 		Env: env, Secrets: map[string]string{"WALG_LIBSODIUM_KEY": o.Key},
@@ -227,6 +228,9 @@ func explain(logs string) string {
 	for line := range strings.Lines(logs) {
 		if strings.Contains(line, "does not exist") {
 			continue // the normal end of the archive
+		}
+		if strings.Contains(line, "the database system is ") {
+			continue // the answer to waitForRecovery's own questions
 		}
 		if strings.Contains(line, "FATAL") || strings.HasPrefix(line, "akuda-wal:") || strings.HasPrefix(line, "ERROR") {
 			why = append(why, line)

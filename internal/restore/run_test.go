@@ -45,8 +45,8 @@ func TestLineageIDs(t *testing.T) {
 }
 
 func TestExplain(t *testing.T) {
-	logs := "LOG:  starting\nakuda-wal: fetch failed\nFATAL:  recovery ended before configured recovery target was reached\nLOG:  down\n"
-	if got := explain(logs); strings.Contains(got, "LOG") || !strings.Contains(got, "FATAL") {
+	logs := "LOG:  starting\nFATAL:  the database system is starting up\nakuda-wal: fetch failed\nFATAL:  recovery ended before configured recovery target was reached\nLOG:  down\n"
+	if got := explain(logs); strings.Contains(got, "LOG") || strings.Contains(got, "starting up") || !strings.Contains(got, "FATAL") {
 		t.Errorf("%s", got)
 	}
 	if got := explain("one\ntwo\n"); got != "one\ntwo" {

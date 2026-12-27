@@ -111,6 +111,8 @@ func (d DockerMachines) Logs(ctx context.Context, id string, lines int) (string,
 	return d.docker(ctx, "logs", "--tail", strconv.Itoa(lines), d.container(id))
 }
 
+func (d DockerMachines) Close() {}
+
 func (d DockerMachines) docker(ctx context.Context, args ...string) (string, error) {
 	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
 	if err != nil {

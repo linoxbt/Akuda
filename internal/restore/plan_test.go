@@ -2,6 +2,7 @@ package restore
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,5 +144,15 @@ func TestSegmentNames(t *testing.T) {
 		if _, ok := ParseSegment(name); ok {
 			t.Errorf("%q was accepted", name)
 		}
+	}
+}
+
+func TestWindowText(t *testing.T) {
+	if got := (Window{t0, t0.Add(time.Minute)}).String(); !strings.Contains(got, " to ") {
+		t.Error(got)
+	}
+	// A segment is archived just before its backup finishes, and nothing after it.
+	if got := (Window{t0, t0.Add(-2 * time.Second)}).String(); strings.Contains(got, " to ") || !strings.Contains(got, "end of its backup") {
+		t.Error(got)
 	}
 }

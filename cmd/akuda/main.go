@@ -25,7 +25,8 @@ const usage = `usage:
 
 TIME is like 2026-12-30T14:32:07+01:00. The bucket and its keys come from
 R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and R2_SECRET, and the gateway's URL, as
-machines reach it, from AKUDA_GATEWAY.`
+machines reach it, from AKUDA_GATEWAY. AKUDA_PG_DISK is the ID of the Postgres
+boot disk to copy, and vx finds the cluster by VIRTAX_API and VIRTAX_API_KEY.`
 
 // Exit codes. Those up to 7 follow vx.
 const (
@@ -105,8 +106,8 @@ func main() {
 	}
 	fmt.Printf("restored %s on machine %s, lineage %s\nlast commit: %s\nrecovery %.1f s, verification %.1f s, first backup %.1f s, total %.1f s\n",
 		name, report.Machine, report.Lineage, last, report.Seconds.Recovery, report.Seconds.Verify, report.Seconds.Backup, report.Seconds.Total)
-	// TODO(server): route the public port to the new machine.
-	fmt.Println("the public port is not routed yet: that part needs virtax")
+	// TODO(phase 3): akuda create allocates the public port. Route it here.
+	fmt.Println("no public port leads to it yet")
 }
 
 func readOptions(name, kitFile, at, machine string) (restore.Options, error) {

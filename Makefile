@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1
+.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1 virtax-phase2
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -45,3 +45,7 @@ local-failure: images build-dev
 # Phase 1 on a virtax server with the real bucket, see the script for what it needs.
 virtax-phase1: build
 	test/virtax/phase1.sh
+
+# Phase 2 there, in about 2 minutes: a database is destroyed and restored.
+virtax-phase2: build
+	test/virtax/phase2.sh

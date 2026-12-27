@@ -30,6 +30,9 @@ type Window struct {
 func (w Window) String() string {
 	// Rounded inwards, so that both ends can be used as they are printed.
 	from := w.From.Add(time.Second - 1).Truncate(time.Second)
+	if w.To.Before(from) {
+		return "the end of its backup, " + from.UTC().Format(time.RFC3339) + ", and no later time until more WAL is archived"
+	}
 	return from.UTC().Format(time.RFC3339) + " to " + w.To.UTC().Format(time.RFC3339)
 }
 

@@ -1,9 +1,6 @@
 package vx
 
-import (
-	"context"
-	"errors"
-)
+import "context"
 
 // MachineSpec describes a database machine to create.
 type MachineSpec struct {
@@ -25,17 +22,10 @@ type Machines interface {
 	Exec(ctx context.Context, id, user string, command ...string) (output string, code int, err error)
 	// Running says whether the machine's own command still runs.
 	Running(ctx context.Context, id string) (bool, error)
-	// Logs returns the last lines that the machine's own command wrote.
+	// Logs returns the last lines that the machine's own command wrote, also once
+	// it has ended. It only knows machines that this value created.
 	Logs(ctx context.Context, id string, lines int) (string, error)
-}
-
-// NewMachines works with the virtax cluster that vx is signed in to.
-//
-// TODO(server): build it on vx disk from-image, disk create, secret store
-// create, and machine create, exec, get and logs, all with --json. They are
-// documented but not tried yet. Open questions: the JSON of each answer, how to
-// tell vx's own exit codes 2 to 7 from those of the command that exec runs, and
-// whether logs can still be read once a machine has stopped.
-func NewMachines() (Machines, error) {
-	return nil, errors.New("creating virtax machines is not implemented yet")
+	// Close ends what still runs here on behalf of the machines. It leaves the
+	// machines alone.
+	Close()
 }

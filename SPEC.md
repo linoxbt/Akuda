@@ -67,6 +67,9 @@ If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in 
 - An `oci` machine has no `/dev/disk/by-id`. A disk's name is in `/sys/block/vd*/serial`.
 - A fork's log begins with its parent's lines, because the log is kept in memory.
 - `vx machine logs` writes what the machine wrote to stderr to its own stderr.
+- `vx machine logs` refuses a machine that has stopped. `--follow`, started while it runs, prints every line up to the last one, so Akuda follows the log of a machine from its creation.
+- `vx machine exec` exits with 125 for its own failures, and a command can exit with 125 too. With `--json` the last object is `{"exited":{"code":N}}`, and only if the command ran to its end.
+- The server reaches a machine at its private address. No public port is needed for that.
 - A host service sees the server's files, because virtax does not change its root. So a stock image can start a binary that lies on the server.
 
 ## Architecture
@@ -173,7 +176,7 @@ command = ["/bin/akuda-guest"]
 hooks = ["before-capture", "after-start-from-point"]
 ```
 
-Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server, and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. A clean server needs the public images.
+Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server, and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. `akuda` finds that disk by its ID in `AKUDA_PG_DISK`. A clean server needs the public images.
 
 ### Postgres settings
 
@@ -470,9 +473,9 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 28, 2026 Data comes back (go/no-go)**
 
-- [ ] `akuda-wal fetch` with correct exit codes
-- [ ] `restore --latest` and `restore --at` on an empty cluster
-- [ ] Writer and verifier
+- [x] `akuda-wal fetch` with correct exit codes (F7 on virtax still has to confirm that a lost gateway aborts recovery)
+- [x] `restore --latest` and `restore --at` with nothing of the database left on the server (a clean second server is F8)
+- [x] Writer and verifier
 
 **Gate:** if restore does not work tonight, cut drills and all stretch work, and spend the next day on restore only.
 
