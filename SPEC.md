@@ -303,7 +303,7 @@ If the gateway or R2 is down, the database keeps running and WAL builds up on th
 2. Wait for the point, then copy its boot and data disks.
 3. Start a new machine from the point on a separate network, with both disks attached under their original names.
 4. The copy wakes holding the parent’s lineage in memory and may try to archive. **The gateway refuses it**, because the caller’s machine ID is not the owner.
-5. The `after-start-from-point` hook asks `/whoami`, finds another machine ID than Postgres started with and no lineage, and sets `archive_command = '/bin/true'` so WAL does not fill the fork’s disk.
+5. The `after-start-from-point` hook asks `/whoami`, finds another machine ID than Postgres started with and no lineage, and sets `archive_command = '/bin/true'` so WAL does not fill the fork’s disk. It also ends each upload that the fork inherited from its parent: such an upload hangs on a connection that the fork never had, and Postgres looks at the new setting only once it ends.
 6. Set a new database password and print the fork’s connection string.
 
 7. Give the fork variables of its own in place of the parent's secret store. The point is removed.

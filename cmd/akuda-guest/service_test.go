@@ -97,3 +97,25 @@ func TestDatabaseEnv(t *testing.T) {
 		t.Errorf("%q, %v", env, err)
 	}
 }
+
+func TestEndUploads(t *testing.T) {
+	proc := t.TempDir()
+	for name, cmdline := range map[string]string{
+		"1":    "/init\x00",
+		"10":   "/usr/local/bin/akuda-wal\x00push\x00pg_wal/1\x00",
+		"11":   "wal-g\x00wal-push\x00pg_wal/1\x00",
+		"12":   "/usr/local/bin/wal-g\x00backup-push\x00/data\x00",
+		"13":   "wal-g\x00wal-fetch\x001\x00x\x00",
+		"14":   "",
+		"self": "wal-g\x00wal-push\x00",
+	} {
+		if err := errors.Join(os.Mkdir(filepath.Join(proc, name), 0o755), os.WriteFile(filepath.Join(proc, name, "cmdline"), []byte(cmdline), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []int
+	n, err := endUploads(proc, func(pid int) error { got = append(got, pid); return nil })
+	if err != nil || n != 2 || !slices.Equal(got, []int{11, 12}) {
+		t.Errorf("ended %v, %d, %v", got, n, err)
+	}
+}

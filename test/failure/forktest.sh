@@ -40,6 +40,8 @@ if [[ $GUEST == on ]]; then
   check "the guest service switched archiving off" true "$(jq .archiving_off "$TMP/fork.out")"
   asks_guest "$F" | jq -r '.hooks[] | "\(.moment): \(.result), \(.ms) ms"' | show
   check "the fork's archive_command" /bin/true "$(on "$F" "show archive_command")"
+  caught_up() { [[ $(ready "$F") == 0 ]]; }
+  check "no segment waits in the fork, within 15 s" yes "$(yes_no within 15 caught_up)"
 else
   check "archiving was switched off" false "$(jq .archiving_off "$TMP/fork.out")"
   check "the fork has no guest service" yes "$(yes_no no_guest "$F")"

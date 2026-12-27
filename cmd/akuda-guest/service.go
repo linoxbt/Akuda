@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -142,11 +143,45 @@ func (s *service) settle(ctx context.Context) (string, error) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	// An upload that ran in the parent runs here too, on a connection that this
+	// machine never had. Postgres does not look at the new setting before it ends.
+	ended, err := endUploads("/proc", func(pid int) error { return syscall.Kill(pid, syscall.SIGKILL) })
+	if err != nil {
+		return "", err
+	}
 	// Last, because the next settle looks at it.
 	if err := identity.Write(now); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("a copy of %s, now %s: archiving is off", was.Machine, now.Machine), nil
+	return fmt.Sprintf("a copy of %s, now %s: archiving is off, uploads ended: %d", was.Machine, now.Machine, ended), nil
+}
+
+// endUploads ends each wal-g that writes to the archive, and returns how many. It
+// leaves akuda-wal alone, which then says that the upload failed.
+func endUploads(proc string, kill func(pid int) error) (ended int, err error) {
+	processes, err := os.ReadDir(proc)
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range processes {
+		pid, err := strconv.Atoi(p.Name())
+		if err != nil {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(proc, p.Name(), "cmdline"))
+		if err != nil {
+			continue // it has ended
+		}
+		args := strings.Split(string(raw), "\x00")
+		if len(args) < 2 || filepath.Base(args[0]) != "wal-g" || (args[1] != "wal-push" && args[1] != "backup-push") {
+			continue
+		}
+		if err := kill(pid); err != nil && !errors.Is(err, syscall.ESRCH) {
+			return ended, fmt.Errorf("end wal-g %s: %w", args[1], err)
+		}
+		ended++
+	}
+	return ended, nil
 }
 
 func isCopy(was, now gateway.Identity) bool {

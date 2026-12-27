@@ -1,0 +1,99 @@
+test:         F3: the same with the guest service off. Still 403
+command:      test/failure/f3.sh
+directory:    the root of the repo
+commit:       272b1f025eda93ae8f46f71a57df714b5735e069
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 272b1f025eda, sha256 fc0c6ad84437e624..., as it runs on the server
+akuda:        commit 272b1f025eda, sha256 4b9a61ca954814d4...
+akuda-wal:    commit 272b1f025eda, sha256 7ef95a70531621d4...
+akuda-guest:  commit 272b1f025eda, sha256 9a1ca0c34b63a51c...
+writer:       commit 272b1f025eda, sha256 92e928af0cd050ec...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:16:00.367Z
+=== output, stdout and stderr
+--- database f3-14559-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f3-14559-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAW4K5JR5FVD13FJWQR1Q73Y, machine mch_ed1551801a274c18ad59, lineage lin_01MAW4K5T2PC1C0JQM1SM7RAD6, 15.6 s
+ok    programs in the machine are those of this build: yes
+--- the guest service is taken off the database, so the fork has none
+$ vx machine services mch_ed1551801a274c18ad59
+      The machine mch_ed1551801a274c18ad59 has no guest services.
+ok    the guest service is gone: yes
+--- the fork, while a client commits rows and WAL segments wait for the archive
+      objects in the parent's archive: 13, segments waiting: 8
+$ akuda fork f3-14559-shop --name f3-14559-fork --from 10.132.0.2/32 --json
+ok    akuda fork: 0
+      machine mch_92ec725f85c06a82746b is a copy of mch_ed1551801a274c18ad59 and runs
+      warning: the guest service did not switch archiving off in 20s. The gateway refuses what the fork archives, so the archive of mch_ed1551801a274c18ad59 is safe, but WAL piles up on the fork's disk until it is started again
+      {"fork":"frk_01MAW4KW5ES5DEHQTTKCVZY30B","name":"f3-14559-fork","of_machine":"mch_ed1551801a274c18ad59","of_lineage":"lin_01MAW4K5T2PC1C0JQM1SM7RAD6","machine":"mch_92ec725f85c06a82746b","port":{"id":"prt_c057c7cca2014447bed1","address":"10.132.0.2","port":30747,"from":["10.132.0.2/32"],"to":{"machine":"mch_92ec725f85c06a82746b"}},"archiving_off":false,"seconds":{"running":40.636167602,"total":69.477463434}}
+ok    archiving was switched off: false
+ok    the fork has no guest service: yes
+ok    the fork's archive_command is still the parent's: /usr/local/bin/akuda-wal push "%p"
+      longest wait of the parent's client for a commit: 0.53 s in the 4 s before, 33.42 s during the fork
+--- the fork is a database of its own
+ok    it has the rows from before the fork, 300 or more: yes
+ok    rows written to it with the parent's password: 0
+ok    refused because of the password: yes
+ok    its table is dropped, and the parent's is still there: f t
+ok    rows can be written to it with its own password: yes
+ok    its port leads to it, and lets in: mch_92ec725f85c06a82746b 10.132.0.2/32
+--- the fork tries to write to the parent's archive
+ok    its own archiver is refused by the gateway: yes
+ok    Postgres in the fork counts failures: t
+$ akuda-wal push pg_wal/00000001000000000000002E, in the fork, with the parent's identity file
+ok    exit code: 1
+      ERROR: 2026/12/27 16:17:37.857959 Couldn't check whether there is an overwrite attempt due to inner error: read object from "default": failed to read object: 'akuda/v1/lineages/lin_01MAW4K5T2PC1C0JQM1SM7RAD6/walg/wal_005
+      akuda-wal: push of pg_wal/00000001000000000000002E failed: wal-g returned 1, error <nil>. Postgres will try again
+ok    a direct PUT of a new object: HTTP/1.1 403 Forbidden
+ok    a direct PUT over an existing object: HTTP/1.1 403 Forbidden
+      what the gateway logged for the fork:
+           23 get_object, none, refuse, 403, may not read lineage
+            2 put_object, none, refuse, 403, does not own lineage
+ok    writes from the fork that the gateway let through: 0
+ok    its refusals all have status 403: 403
+--- the fork's WAL folder
+      after 12 more segments: 57 files, 50 waiting. After another 12: 63 files, 62 waiting
+ok    WAL piles up in the fork, because the gateway refuses it: yes
+--- the fork is stopped and started again
+ok    Postgres is back, and archiving is off: yes
+ok    no segment waits any more: yes
+ok    it holds the encryption key or the first password: 0
+--- the parent's archive
+ok    the writer stops when asked: 0
+ok    the parent's last segment is archived: yes
+ok    objects from before the fork that are gone or differ: 0
+      objects now: 57
+ok    machines that wrote to it, by the gateway's log: mch_ed1551801a274c18ad59
+ok    state of the parent: PROTECTED
+ok    writes from the fork that the gateway let through, in all: 0
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest, of the parent: 0
+      $ akuda restore f3-14559-shop --kit kit.json --name f3-14559-latest --from 10.132.0.2/32 --latest
+      lin_01MAW4K5T2PC1C0JQM1SM7RAD6 can be restored to 2026-12-27T16:16:16Z to 2026-12-27T16:18:14Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000032
+      machine mch_5620860d3bf13286acf0 will own lin_01MAW4QAE3Q7JA2PT1NXTBFGPT
+      recovery has ended after 39 s, verifying
+      verified, taking the first base backup into lin_01MAW4QAE3Q7JA2PT1NXTBFGPT
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-27T16:18:13.059Z, 5056 rows
+      newest restored    2026-12-27T16:18:13.059Z, 5056 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+ok    the fork still runs: yes
+F3 PASS
+removed: 73 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-27T16:19:06.974Z
+exit code:    0

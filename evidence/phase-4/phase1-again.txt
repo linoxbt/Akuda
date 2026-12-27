@@ -1,0 +1,105 @@
+test:         Phase 1 again on the build of Phase 4
+command:      test/virtax/phase1.sh
+directory:    the root of the repo
+commit:       272b1f025eda93ae8f46f71a57df714b5735e069
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 272b1f025eda, sha256 fc0c6ad84437e624..., as it runs on the server
+akuda:        commit 272b1f025eda, sha256 4b9a61ca954814d4...
+akuda-wal:    commit 272b1f025eda, sha256 7ef95a70531621d4...
+akuda-guest:  commit 272b1f025eda, sha256 9a1ca0c34b63a51c...
+writer:       commit 272b1f025eda, sha256 92e928af0cd050ec...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T16:19:07.930Z
+=== output, stdout and stderr
+--- a database machine: vx 0.1.23, 7.0.0-1022-gcp, bucket on cloudflarestorage.com
+          ID: mch_b338e9dbd1992da93f4e
+      Memory: 1 GiB of at most 1 GiB
+     Devices: boot  block  dsk_a661afa72d0c4872466d
+              data  block  dsk_7c7e73fa4f50913cdfc4  /var/lib/postgresql/data
+              eth0  net  net_321c3cbbc3ec409317c1  10.64.0.2  out: nothing
+              PGDATA=/var/lib/postgresql/data/pgdata
+ok    programs on the boot disk are those of this build: yes
+      its log: akuda-wal: waiting: machine mch_b338e9dbd1992da93f4e owns no lineage yet
+ok    waits while it has no role: no
+      its log: akuda-wal: machine mch_b338e9dbd1992da93f4e owns lineage lin_01P0KFDK8ER7V5HNTT0KTS3P35
+ok    Postgres: 17.12, archive_mode on, archive_timeout 10s
+ok    internet from the machine: closed
+--- base backup
+ok    akuda-wal backup: 0
+      took 6475 ms
+      INFO: 2026/12/27 16:19:20.725588 Backup will be pushed to storage: default
+      INFO: 2026/12/27 16:19:20.752610 Calling pg_start_backup()
+      INFO: 2026/12/27 16:19:20.853666 Started backup with name base_000000010000000000000005 at LSN 0/5000028
+      INFO: 2026/12/27 16:19:20.853835 Initializing the PG alive checker (interval=1m0s)...
+      INFO: 2026/12/27 16:19:21.143460 Starting a new tar bundle
+      INFO: 2026/12/27 16:19:21.144108 Walking ...
+      INFO: 2026/12/27 16:19:21.145456 Starting part 1 of backup base_000000010000000000000005 ...
+      INFO: 2026/12/27 16:19:23.704962 Packing ...
+      INFO: 2026/12/27 16:19:23.706832 Finished writing part 1 of backup base_000000010000000000000005.
+      INFO: 2026/12/27 16:19:24.398134 Starting part 2 of backup base_000000010000000000000005 ...
+      INFO: 2026/12/27 16:19:24.398777 /global/pg_control
+      INFO: 2026/12/27 16:19:24.399797 Finished writing part 2 of backup base_000000010000000000000005.
+      INFO: 2026/12/27 16:19:24.404917 Calling pg_stop_backup()
+      INFO: 2026/12/27 16:19:26.441693 Starting part 3 of backup base_000000010000000000000005 ...
+      INFO: 2026/12/27 16:19:26.441833 backup_label
+      INFO: 2026/12/27 16:19:26.441846 tablespace_map
+      INFO: 2026/12/27 16:19:26.441981 Finished writing part 3 of backup base_000000010000000000000005.
+      INFO: 2026/12/27 16:19:26.558406 Querying pg_database
+      {base_000000010000000000000005 default}
+      INFO: 2026/12/27 16:19:26.998128 Wrote backup with name base_000000010000000000000005 to storage default
+      INFO: 2026/12/27 16:19:26.998133 WAL journal counting mode is disabled: option is disabled
+--- WAL, through Postgres's own archive_command
+ok    archived up to 000000010000000000000010: t
+      one small write, no switch by hand: in the bucket after 3948 ms
+      pg_stat_archiver: 16 archived, 0 failed, last 000000010000000000000011
+ok    failed pushes: 0
+--- in the bucket, as the operator sees it
+             206  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/meta.json
+              80  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/backup_reservations/basebackups_005/base_000000010000000000000005.json
+          167621  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005/files_metadata.json
+             374  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005/metadata.json
+             327  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005/tar_partitions/backup_label.tar.zst
+        22440887  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005/tar_partitions/part_001.tar.zst
+             332  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005/tar_partitions/pg_control.tar.zst
+             502  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/basebackups_005/base_000000010000000000000005_backup_stop_sentinel.json
+        15099307  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000003.zst
+         5869712  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000004.zst
+             248  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000005.00000028.backup.zst
+            2017  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000005.zst
+         6266270  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000006.zst
+         6265023  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000007.zst
+         6265421  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000008.zst
+         6265640  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000009.zst
+         6265181  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000A.zst
+         6265129  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000B.zst
+         6265516  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000C.zst
+         6265756  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000D.zst
+         6265580  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000E.zst
+         6264994  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/00000001000000000000000F.zst
+         6264610  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000010.zst
+            2047  akuda/v1/lineages/lin_01P0KFDK8ER7V5HNTT0KTS3P35/walg/wal_005/000000010000000000000011.zst
+ok    finished base backups: 1
+ok    at least 10 WAL segments: yes
+ok    gaps between them: 0
+--- encrypted, and no keys where they must not be
+ok    first bytes of an object are a zstd header: no
+ok    bucket keys in the gateway's process, where they belong: 2
+ok    the search reads the machine's processes, files and log: yes yes yes
+ok    bucket keys in the machine's processes, files or log: 0
+ok    bucket keys in the gateway's log, 24465 lines: 0
+--- another machine in the same network, which owns nothing
+ok    akuda-wal push with the owner's identity file: 1
+ok    a direct PUT: HTTP/1.1 403 Forbidden
+      {"machine":"mch_c754b754c15198ffc693","action":"get_object","role":"none","decision":"refuse","reason":"may not read lineage","status":403}
+      {"machine":"mch_c754b754c15198ffc693","action":"put_object","role":"none","decision":"refuse","reason":"does not own lineage","status":403}
+ok    its writes the gateway let through: 0
+ok    its segment in the bucket: 0
+PHASE 1 PASS
+removed the 26 objects of this run from the bucket
+=== end of output
+ended:        2026-12-27T16:20:05.536Z
+exit code:    0

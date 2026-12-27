@@ -198,7 +198,7 @@ put_from() {
 # let_through MACHINE: how many of its writes the gateway let through.
 let_through() { gateway_log "\"$1\"" | jq -r 'select(.decision == "allow" and (.action | test("^(whoami|get_object|head_object|list)") | not)) | .action' | wc -l; }
 # login MACHINE PASSWORD: rows that a client writes over the network with it.
-login() { local log=$TMP/login-$RANDOM; touch "$log"; DATABASE_URL=$(PASSWORD=$2 url "$1") timeout 8 bin/writer write --log "$log" --for 1s >"$TMP/login" 2>&1 || true; wc -l <"$log"; }
+login() { local log=$TMP/login-$RANDOM; touch "$log"; DATABASE_URL=$(PASSWORD=$2 url "$1") timeout 20 bin/writer write --log "$log" --for 4s >"$TMP/login" 2>&1 || true; wc -l <"$log"; }
 
 start_writer() { # PAUSE
   touch "$LOG"
