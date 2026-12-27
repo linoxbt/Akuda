@@ -7,6 +7,7 @@
 # R2_BUCKET, R2_KEY_ID and R2_SECRET. Run it on the server, because it reads the
 # gateway's log. KEEP=1 leaves the machine's disks and the objects.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 : "${AKUDA_PG_DISK:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}" "${R2_KEY_ID:?}" "${R2_SECRET:?}"
 GW=http://10.64.255.200:9000
 GWLOG=/var/lib/virtax/services/host/akuda-gateway/log
@@ -60,6 +61,7 @@ STORE=$(vx secret store create --name "$RUN" --secret key="$TMP/key" --secret pa
 NET=$(vx network create --name "$RUN" --json | id)
 M=$(machine "$RUN-shop" --command akuda-entrypoint -- postgres); MACHINES+=("$M")
 vx machine get "$M" | grep -E ' ID|Memory|boot|data|eth0'
+check "programs on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
 waits() { logs | grep 'owns no lineage yet'; }
 within 20 waits || true
 echo "      its log: $(logs | tail -1)"
@@ -78,7 +80,7 @@ fill 20000
 T=$(date +%s%N)
 x --user postgres -- akuda-wal backup >"$TMP/backup" 2>&1 && code=0 || code=$?
 check "akuda-wal backup" 0 $code
-echo "      took $((($(date +%s%N) - T) / 1000000)) ms: $(grep -o 'Wrote backup with name.*' "$TMP/backup")"
+echo "      took $((($(date +%s%N) - T) / 1000000)) ms"; sed 's/^/      /' "$TMP/backup"
 
 echo "--- WAL, through Postgres's own archive_command"
 for _ in 1 2 3 4 5 6 7 8 9 10 11; do fill 6000; SEG=$(sql "select pg_walfile_name(pg_current_wal_lsn())"); sql "select pg_switch_wal()" >/dev/null; done

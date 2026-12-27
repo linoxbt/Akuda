@@ -51,7 +51,7 @@ The design rests on documented behaviour and on the six day-one tests below, whi
 
 If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in the virtax Discord. If T4 fails, replace the proxy with a small custom upload API and drop WAL-G for WAL only. If T6 fails, drop the disk engine.
 
-**What they found.** One Google Cloud `n2-standard-4`, Ubuntu 26.04, kernel 7.0.0-1022-gcp, virtax 0.1.23, real R2. Scripts and output are in `spike/`.
+**What they found.** One Google Cloud `n2-standard-4`, Ubuntu 26.04, kernel 7.0.0-1022-gcp, virtax 0.1.23, real R2. Scripts are in `spike/`, output in `evidence/phase-0/`.
 
 | Test | Result |
 | --- | --- |

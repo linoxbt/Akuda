@@ -1,0 +1,14 @@
+note:         an earlier run, copied from the session's record. Not proof: its
+              exit code, commit and versions were not written down.
+what:         T5, first run. The script stopped at a missing folder
+started by:   a command sent at 2026-12-27T11:53:29.022Z
+=== output
+The disk dsk_950e8c6f3e212db0fd2c is ready.
+The disk dsk_7ada5a3c9bcc1ad896b2 is ready.
+│ Creating machine mch_3e2aad43e8f3d1ba3a79
+machine mch_3e2aad43e8f3d1ba3a79, data disk dsk_7ada5a3c9bcc1ad896b2
+--- mounts
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  468M  9.4G   5% /
+/dev/vdb         20G   39M   20G   1% /var/lib/postgresql/data
+ls: cannot access '/dev/disk/by-id/': No such file or directory

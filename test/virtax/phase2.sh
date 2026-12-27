@@ -22,7 +22,7 @@ operator() { local m=$1 p=$2; shift 2; curl -sS --fail-with-body --retry 3 -X "$
 keys() { operator GET "?list-type=2&prefix=${1//\//%2F}" | grep -o '<Key>[^<]*' | sed 's/<Key>//' || true; }
 create() { operator PUT "/$1" -H 'If-None-Match: *' --data-binary "$2" >/dev/null; }
 utc() { date -u +%FT%T.%6NZ; }
-show() { sed 's/^/      /' "$@" | cut -c1-230; }
+show() { sed 's/^/      /' "$@"; }
 
 # mine KIND LIST: IDs of what this run has on the server, by its name.
 mine() { vx $1 list --json | jq -r --arg r "$RUN-" ".$2[] | select((.name // \"\") | startswith(\$r)) | .id"; }
@@ -62,11 +62,11 @@ machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | sele
 sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
 url() { echo "postgres://postgres:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/postgres?sslmode=disable"; }
 # restore NAME ARGS...: prints the exit code. The output goes to files.
-restore() { local n=$1 c=0; shift; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" "$@" >"$TMP/$n.out" 2>"$TMP/$n.err" || c=$?; echo $c; }
-verify() { local n=$1 c=0; shift; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >"$TMP/result" 2>&1 || c=$?; echo $c; }
+restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
+verify() { local n=$1 c=0; shift; echo "\$ writer verify --log rows.log $*" >"$TMP/result"; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >>"$TMP/result" 2>&1 || c=$?; echo $c; }
 value() { grep "^$1  " "$TMP/result" | sed "s/^$1 *//"; }
 current() { operator GET "/akuda/v1/databases/$DB.json" | jq -r .current_lineage; }
-times() { jq -r '"last commit \(.last_commit); seconds: \(.seconds | map_values(. * 10 | round / 10) | tojson)"' "$TMP/$1.out" | show; }
+times() { show "$TMP/$1.out"; jq -r '"last commit \(.last_commit); seconds: \(.seconds | map_values(. * 10 | round / 10) | tojson)"' "$TMP/$1.out" | show; }
 field() { jq -r ".$2" "$TMP/$1.out"; }
 
 echo "--- database shop: $(vx version | cut -d, -f1), bucket on ${R2_ENDPOINT##*.r2.}"
@@ -81,7 +81,7 @@ M=$(vx machine create "$boot" --name "$RUN-shop" --memory 1G --net eth0="$NET" -
   --block data="$data:/var/lib/postgresql/data" --env PGDATA=$D --env AKUDA_GATEWAY=$AKUDA_GATEWAY --env AKUDA_BUCKET="$R2_BUCKET" \
   --env-secret WALG_LIBSODIUM_KEY="$STORE/key" --env-secret POSTGRES_PASSWORD="$STORE/password" --wait --json --command akuda-entrypoint -- postgres 2>/dev/null | id)
 ALL+=("$M")
-check "scripts on the boot disk are those of the repo" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-entrypoint /usr/local/bin/akuda-verify | sha256sum)" == "$(cat images/postgres/entrypoint.sh images/postgres/verify.sh | sha256sum)" ]] && echo yes || echo no)"
+check "programs on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
 NOW=$(utc)
 create "akuda/v1/lineages/$LIN/meta.json" "{\"id\":\"$LIN\",\"db\":\"$DB\",\"owner_machine\":\"$M\",\"reason\":\"create\",\"parent\":null,\"restored_to\":null,\"created_at\":\"$NOW\"}"
 create "akuda/v1/databases/$DB.json" "{\"id\":\"$DB\",\"name\":\"shop\",\"pg_major\":17,\"cpus\":1,\"memory\":\"1G\",\"data_disk\":\"5G\",\"current_lineage\":\"$LIN\",\"history\":[{\"lineage\":\"$LIN\",\"from\":\"$NOW\"}]}"
@@ -98,7 +98,7 @@ more() { [[ $(rows) -ge $1 ]]; }
 within 20 more 200 || { cat "$TMP/writer.out"; exit 1; }
 BEFORE=$(utc)
 vx machine exec "$M" --user postgres -- akuda-wal backup >"$TMP/backup" 2>&1 && code=0 || code=$?
-check "akuda-wal backup" 0 $code
+check "akuda-wal backup" 0 $code; show "$TMP/backup"
 sleep 14 # longer than archive_timeout
 
 echo "--- the machine is ended at once, without a shutdown, and all it had is removed"
@@ -145,7 +145,7 @@ operator GET "/akuda/v1/databases/$DB.json" | jq -c --arg id "$BIG" '.id = $id |
 create "akuda/v1/databases/$BIG.json" "$(cat "$TMP/big.json")"
 jq --arg id "$BIG" '.id = $id' "$TMP/kit.json" >"$TMP/bigkit.json"
 onserver | sort >"$TMP/before"
-check "akuda restore" 1 "$(KIT=$TMP/bigkit.json restore big --latest)"; show "$TMP/big.err" | tail -4
+check "akuda restore" 1 "$(KIT=$TMP/bigkit.json restore big --latest)"; show "$TMP/big.err"
 check "things it left on the server" 0 "$(onserver | sort | comm -13 "$TMP/before" - | wc -l)"
 
 echo "--- restore the restored database, to a time after which nothing was committed"
@@ -158,7 +158,7 @@ KEPT=$(current)
 check "akuda restore --at that time" 1 "$(restore idle --at "$IDLE")"; show "$TMP/idle.err"
 check "says why, from the log of a machine that has stopped" yes "$(grep -q 'recovery ended before configured recovery target' "$TMP/idle.err" && echo yes || echo no)"
 wait $bad || true
-check "the wrong key" 1 "$(cat "$TMP/badkey.code")"; show "$TMP/badkey.err" | tail -5
+check "the wrong key" 1 "$(cat "$TMP/badkey.code")"; show "$TMP/badkey.err"
 check "the record after both" "$KEPT" "$(current)"
 check "keys in the output of akuda" 0 "$(cat "$TMP"/*.err "$TMP"/*.out | grep -cF -e "$KEY" -e "$R2_SECRET" -e "$R2_KEY_ID" || true)"
 check "vx log followers left running" 0 "$(pgrep -fc 'vx machine logs .* --follow' || true)"
