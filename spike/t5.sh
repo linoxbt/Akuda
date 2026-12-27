@@ -19,5 +19,8 @@ SUM='select count(*), md5(string_agg(h, chr(44) order by i)) from t'
 A=$(sql "$SUM"); S1=$(sql 'select pg_postmaster_start_time()'); echo "before: $A, started $S1"
 echo "--- stop, start"; vx machine stop "$M" --wait; vx machine start "$M" --wait; up
 B=$(sql "$SUM"); S2=$(sql 'select pg_postmaster_start_time()'); echo "after:  $B, started $S2"
-echo "--- Postgres log around the stop"; vx machine logs "$M" | grep -E 'shut down|shutting down|recover|ready to accept|not properly' | tail -6
-[[ "$A" == "$B" && "$S1" != "$S2" ]] && echo "T5 PASS" || { echo "T5 FAIL"; exit 1; }
+echo "--- Postgres's log since the start"; vx machine logs "$M" 2>&1 | tee $TMP/log
+check "the same rows" "$A" "$B"
+check "Postgres started again" yes "$([[ "$S1" != "$S2" ]] && echo yes || echo no)"
+check "it had been shut down cleanly" yes "$(grep -q 'database system was shut down at' $TMP/log && ! grep -q 'not properly shut down' $TMP/log && echo yes || echo no)"
+verdict T5

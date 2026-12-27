@@ -1,0 +1,46 @@
+test:         T5 Data disk: the same rows after stop and start
+command:      spike/t5.sh
+directory:    the root of the repo
+commit:       e7257bd7a4e263344346aff90516daeab292bd3c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f397f7199ca, sha256 4720bc63d4c300b8..., as it runs on the server
+akuda:        commit 1f397f7199ca, sha256 3de3dbd633270a1e...
+akuda-wal:    commit 1f397f7199ca, sha256 6b69342f9899f601...
+writer:       commit 1f397f7199ca, sha256 965e463e51a4df06...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T14:23:19.305Z
+=== output, stdout and stderr
+The disk dsk_e4110a1fa5a47e0d82ae is ready.
+The disk dsk_87f3ae7cc7152c04d125 is ready.
+│ Creating machine mch_9e67034b546cf45f38dc
+machine mch_9e67034b546cf45f38dc, data disk dsk_87f3ae7cc7152c04d125
+--- mounts
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda        9.8G  468M  9.4G   5% /
+/dev/vdb         20G   39M   20G   1% /var/lib/postgresql/data
+/sys/block/vda serial=boot
+/sys/block/vdb serial=data
+PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+/var/lib/postgresql/data/pgdata
+SELECT 200000
+before: 200000|f01de2070991d9ad4cf81796cf566d62, started 2026-12-27 14:23:29.936159+00
+--- stop, start
+│ Stopping machine mch_9e67034b546cf45f38dc
+The machine mch_9e67034b546cf45f38dc is stopped.
+│ Starting machine mch_9e67034b546cf45f38dc
+The machine mch_9e67034b546cf45f38dc is running.
+after:  200000|f01de2070991d9ad4cf81796cf566d62, started 2026-12-27 14:23:35.920962+00
+--- Postgres log around the stop
+2026-12-27 14:23:35.916 UTC [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-27 14:23:35.917 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-27 14:23:35.917 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-27 14:23:35.919 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-27 14:23:35.933 UTC [23] LOG:  database system was shut down at 2026-12-27 14:23:32 UTC
+2026-12-27 14:23:35.956 UTC [1] LOG:  database system is ready to accept connections
+=== end of output
+ended:        2026-12-27T14:23:38.961Z
+exit code:    1

@@ -1,0 +1,43 @@
+test:         T2b Fork identity: a fork cannot pass for its parent by using its address
+command:      spike/t2b.sh
+directory:    the root of the repo
+commit:       1f397f7199ca51397f58cecc86d4a5c9b24202ef
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f397f7199ca, sha256 4720bc63d4c300b8..., as it runs on the server
+akuda:        commit 1f397f7199ca, sha256 3de3dbd633270a1e...
+akuda-wal:    commit 1f397f7199ca, sha256 6b69342f9899f601...
+writer:       commit 1f397f7199ca, sha256 965e463e51a4df06...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T14:21:51.699Z
+=== output, stdout and stderr
+parent mch_d715d8ef59521a2eefb7 at 10.64.0.4, fork mch_a2c85f84b410f60aebcf at 10.64.0.6
+--- control: the fork asks with nc from its own address
+{"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+ok    the answer names the fork: mch_a2c85f84b410f60aebcf
+--- the fork takes the parent's address inside itself and asks from it
+    inet 10.64.0.6/32 scope global eth0
+    inet 10.64.0.4/32 scope global eth0
+punt!
+Terminated
+ok    answers it got: 0
+--- what the gateway saw
+{"time":"2026-12-27T14:21:51.851243607Z","level":"INFO","msg":"request","machine":"mch_a2c85f84b410f60aebcf","remote":"10.64.0.6:20001","lineage":"","action":"whoami","object":"","role":"none","decision":"allow","reason":"own identity","status":200,"bytes_in":0,"bytes_out":60,"ms":82}
+ok    control requests in the gateway's log: 1
+ok    requests from the parent's address in the gateway's log: 0
+--- ask virtax for a machine on another network with the parent's address
+{"address":"10.64.0.4","failure":"conflict","reason":"another net in the cluster has the address"}
+exit code 4
+ok    refused because of the address: yes
+ok    the parent still gets its own ID: mch_d715d8ef59521a2eefb7
+--- every distinct answer in the fork's log, with counts. The first lines are the parent's, copied with its memory
+      3 {"machine":"mch_d715d8ef59521a2eefb7","own":null,"read":[]}
+     14 {"machine":"mch_a2c85f84b410f60aebcf","own":null,"read":[]}
+ok    the fork's own answers that name the parent, after its first: 0
+T2b PASS
+=== end of output
+ended:        2026-12-27T14:22:01.248Z
+exit code:    0
