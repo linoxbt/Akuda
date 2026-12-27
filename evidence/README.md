@@ -1,4 +1,4 @@
-# Akuda scorecard
+# Akuda
 
 Can a Postgres database on virtax lose its server and come back from the bucket
 alone? This page shows what has been tested, how it went and what is still open.
