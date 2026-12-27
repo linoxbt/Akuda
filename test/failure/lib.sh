@@ -68,7 +68,7 @@ belongings() {
   } | sort -u
 }
 cleanup() {
-  local code=$? m x key all left
+  local code=${CODE:-$?} m x key all left
   [[ -z "$writer" ]] || kill $writer 2>/dev/null || true
   gateway_start
   if [[ "${KEEP:-}" == 1 ]]; then echo "--- kept: $RUN-*"; exit $code; fi
@@ -155,8 +155,10 @@ lose_shop() {
   remove_machines "$M"
 }
 
+# in_machine MACHINE -- COMMAND...
+in_machine() { vx machine exec "$@"; }
 # on MACHINE STATEMENT
-on() { vx machine exec "$1" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
+on() { in_machine "$1" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
 sql() { on "$M" "$1"; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 # segment MEGABYTES: writes that much random data, ends the segment and prints its name.
@@ -199,7 +201,7 @@ status() { bin/akuda status "$NAME" --json; }
 # put_from MACHINE KEY: a PUT to the gateway without any of Akuda's programs, and
 # the first line of its answer.
 put_from() {
-  vx machine exec "$1" -- bash -c "exec 3<>/dev/tcp/10.64.255.200/9000; printf 'PUT /$R2_BUCKET/$2 HTTP/1.1\r\nHost: gw\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx' >&3; head -1 <&3" | tr -d '\r'
+  in_machine "$1" -- bash -c "exec 3<>/dev/tcp/10.64.255.200/9000; printf 'PUT /$R2_BUCKET/$2 HTTP/1.1\r\nHost: gw\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx' >&3; head -1 <&3" | tr -d '\r'
 }
 # let_through MACHINE: how many of its writes the gateway let through.
 let_through() { gateway_log "\"$1\"" | jq -r 'select(.decision == "allow" and (.action | test("^(whoami|get_object|head_object|list)") | not)) | .action' | wc -l; }

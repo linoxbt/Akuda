@@ -74,6 +74,8 @@ If T2 fails, single-writer archives cannot rest on machine IDs: stop and ask in 
 - virtax keeps no exit code of a machine that was stopped on request (`ended` is null).
 - A public port answers only packets that arrive at the server's outside card. The server itself and the machines in the cluster cannot reach it, so a connection through it is only proven from another computer.
 - Process 1 of a machine gets every orphan. Postgres must not be process 1: it takes a killed orphan, such as WAL-G after its caller was killed, for a crashed backend and restarts with all connections. So the entrypoint's shell stays process 1, passes signals on and exits with Postgres's code.
+- `vx machine exec`, `fs`, `logs` and `call` talk to the worker itself. Every one-server cluster gives its worker the same internal address, `10.255.255.249`. So on a server with a cluster of its own, those commands cannot reach another cluster's machines: they reach the local worker, which refuses them. Run `akuda` on the server that it works on.
+- After a server has lost its power, virtax starts its host services and the machines that ran by themselves. The end of a host service's log can then hold zero bytes in place of its last lines.
 - A host service sees the server's files, because virtax does not change its root. So a stock image can start a binary that lies on the server.
 
 ## Architecture
@@ -97,7 +99,7 @@ restore
 
 | Part | Runs as | Job |
 | --- | --- | --- |
-| `akuda` | CLI on the server or your laptop | Creates, forks, restores and drills databases |
+| `akuda` | CLI on the server | Creates, forks, restores and drills databases |
 | `akuda-gateway` | virtax host service | Checks ownership, signs requests, streams to R2 |
 | `akuda-guest` | virtax guest service in each database VM | Answers capture and fork hooks, runs base backups, reports health |
 | `akuda-wal` | Command inside the VM | Moves WAL for Postgres and returns safe exit codes |
@@ -158,9 +160,15 @@ curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install
 curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh
 ```
 
+Google's Ubuntu image filters packets by their return path strictly. Set it to loose before the install:
+
+```bash
+echo 'net.ipv4.conf.all.rp_filter = 2' | sudo tee /etc/sysctl.d/61-rp-filter.conf && sudo sysctl --system
+```
+
 Google Cloud servers sit behind address translation. Use the private address for `at`, both range `blocks` and the ingress `addresses`. Use the public address only in `ssh`. `virtax-install` can also run on the server itself, over SSH to the private address. Set `outside` to the card shown by `ip route get 1.1.1.1`. Pin the virtax release you install and do not upgrade mid-build.
 
-The pool keeps up to a quarter of itself free, so give it more than the disks need. The test server has a 100 GiB pool. Keep `.virtax-state/` safe and private: every later `up` needs it.
+The pool keeps up to a quarter of itself free, so give it more than the disks need. The first test server has a 150 GB disk and a 100 GiB pool, the second one a 100 GB disk and a 60 GiB pool. Keep `.virtax-state/` safe and private: every later `up` needs it.
 
 ### Services in cluster.toml
 
@@ -472,7 +480,7 @@ Each test is a script that builds its own database, breaks one thing, checks the
 
 **What the rehearsals showed** (`make local-failure`, without virtax, unless it says otherwise):
 
-- **F10** (`test/failure/f10-rehearsal.sh`, on virtax but on one server): an old machine that comes back writes to its old lineage only. The real test brings a whole server back.
+- **F10** (`test/failure/f10-rehearsal.sh`, on virtax but on one server): an old machine that comes back writes to its old lineage only. The real test, `test/failure/f10.sh`, cuts the power of a second server under load and brings the whole server back.
 - **F1:** a kill has to come after bytes of the segment have arrived, or it only hits WAL-G’s check for an existing object. The gateway’s log shows which it was.
 - **F5:** an object swapped for another segment’s object decrypts without an error, and Postgres takes it for the end of the WAL and starts. The restore still fails, because Akuda checks that recovery reached the newest archived segment. So the port may be routed only after that check.
 
