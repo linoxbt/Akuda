@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/linoxbt/akuda/internal/policy"
@@ -164,6 +166,51 @@ func (b *Bucket) GetDatabase(ctx context.Context, id string) (d Database, versio
 		return d, "", fmt.Errorf("%s is about database %q, version %q", key, d.ID, version)
 	}
 	return d, version, nil
+}
+
+// CreateDatabase writes the record of a new database. It returns ErrConflict if
+// there is one with this ID.
+func (b *Bucket) CreateDatabase(ctx context.Context, d Database) error {
+	key, err := databaseKey(d.ID)
+	if err != nil {
+		return err
+	}
+	return b.createJSON(ctx, key, d)
+}
+
+// FindDatabase looks a database up by its name. The error is ErrNotFound if there
+// is none. Names are unique only as far as akuda create checks them, so two with
+// the same name are an error and not a guess.
+func (b *Bucket) FindDatabase(ctx context.Context, name string) (Database, error) {
+	const root = "akuda/v1/databases/"
+	objects, err := b.List(ctx, root)
+	if err != nil {
+		return Database{}, err
+	}
+	var found []Database
+	for _, o := range objects {
+		id, ok := strings.CutSuffix(strings.TrimPrefix(o.Key, root), ".json")
+		if !ok || !databaseID.MatchString(id) {
+			continue
+		}
+		d, _, err := b.GetDatabase(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue // removed since the listing
+		}
+		if err != nil {
+			return Database{}, err
+		}
+		if d.Name == name {
+			found = append(found, d)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return Database{}, fmt.Errorf("database %q: %w", name, ErrNotFound)
+	case 1:
+		return found[0], nil
+	}
+	return Database{}, fmt.Errorf("%d databases are called %q: %s and %s", len(found), name, found[0].ID, found[1].ID)
 }
 
 // ReplaceDatabase writes a database record over the version that was read. It

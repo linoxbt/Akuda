@@ -36,3 +36,39 @@ func TestFollowerKeepsTheEnd(t *testing.T) {
 		t.Errorf("%d bytes", len(text))
 	}
 }
+
+// Remove deletes what this finds, so it must find nothing else.
+func TestParseMarked(t *testing.T) {
+	list := `{"disks":[{"id":"a","labels":{"akuda-lineage":"lin_1"}},{"id":"b","labels":{"akuda-lineage":"lin_2"}},{"id":"c","labels":{}},{"id":"d"}]}`
+	for _, c := range []struct {
+		name, printed, value string
+		want                 int
+		ok                   bool
+	}{
+		{"one", list, "lin_1", 1, true},
+		{"none", list, "lin_3", 0, true},
+		{"no value matches no label", list, "", 0, true},
+		{"empty list", `{"disks":[]}`, "lin_1", 0, true},
+		{"no list", `{}`, "lin_1", 0, false},
+		{"two lists", `{"a":[],"b":[]}`, "lin_1", 0, false},
+		{"not JSON", `error`, "lin_1", 0, false},
+	} {
+		found, err := parseMarked([]byte(c.printed), lineageLabel, c.value)
+		if len(found) != c.want || (err == nil) != c.ok {
+			t.Errorf("%s: %d found, %v", c.name, len(found), err)
+		}
+	}
+}
+
+func TestParsePort(t *testing.T) {
+	p, err := parsePort([]byte(`{"address":"10.132.0.2","from":["10.0.0.0/8"],"id":"prt_1","port":31763,"to":{"machine":"mch_1","net":"eth0","port":5432}}`))
+	if err != nil || p.To == nil || p.To.Machine != "mch_1" || p.Port != 31763 || len(p.From) != 1 {
+		t.Errorf("%+v %v", p, err)
+	}
+	if p, err := parsePort([]byte(`{"address":"10.132.0.2","from":[],"id":"prt_1","port":31763}`)); err != nil || p.To != nil {
+		t.Errorf("a port that leads nowhere: %+v %v", p, err)
+	}
+	if _, err := parsePort([]byte(`{}`)); err == nil {
+		t.Error("nothing was taken for a port")
+	}
+}

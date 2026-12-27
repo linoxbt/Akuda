@@ -19,6 +19,7 @@ const (
 	startTimeout = time.Minute
 	undoTimeout  = time.Minute
 	keptLogs     = 1 << 20 // bytes for each machine
+	notFound     = 3       // vx's exit code
 )
 
 // cli works with the virtax cluster that the vx command is signed in to.
@@ -42,16 +43,28 @@ func NewMachines() (Machines, error) {
 	return &cli{bootDisk: disk, logs: map[string]*follower{}}, nil
 }
 
+// The marks on what Akuda makes. Names need not be unique in virtax.
+const (
+	lineageLabel  = "akuda-lineage"
+	databaseLabel = "akuda-db"
+)
+
 // Create makes the machine with a network, a secret store and two disks of its
-// own, all with the machine's name. If a step fails it removes them again.
+// own, all with the machine's name and its lineage's mark. If a step fails it
+// removes what has the mark: a vx command that failed may still have made it.
 func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err error) {
-	var undo [][]string
-	made := func(id string, remove ...string) { undo = append(undo, append(remove, id)) }
+	if spec.Lineage == "" {
+		return "", errors.New("the machine has no lineage")
+	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, c.undo(ctx, undo))
+			err = errors.Join(err, c.Remove(ctx, spec.Lineage))
 		}
 	}()
+	mark := []string{"--label", lineageLabel + "=" + spec.Lineage}
+	create := func(stdin string, args ...string) (string, error) {
+		return c.make(ctx, stdin, append(args, mark...)...)
+	}
 
 	var secrets strings.Builder
 	for name, value := range spec.Secrets {
@@ -61,38 +74,34 @@ func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err erro
 		fmt.Fprintf(&secrets, "%s=%s\n", name, value)
 	}
 	// On standard input: other users can read a command line.
-	store, err := c.make(ctx, secrets.String(), "secret", "store", "create", "--name", spec.Name, "--env-file", "/dev/stdin")
+	store, err := create(secrets.String(), "secret", "store", "create", "--name", spec.Name, "--env-file", "/dev/stdin")
 	if err != nil {
 		return "", err
 	}
-	made(store, "secret", "store", "remove")
-	network, err := c.make(ctx, "", "network", "create", "--name", spec.Name)
+	network, err := create("", "network", "create", "--name", spec.Name)
 	if err != nil {
 		return "", err
 	}
-	made(network, "network", "remove")
-	boot, err := c.make(ctx, "", "disk", "copy", c.bootDisk, "--name", spec.Name+"-boot")
+	boot, err := create("", "disk", "copy", c.bootDisk, "--name", spec.Name+"-boot")
 	if err != nil {
 		return "", err
 	}
-	made(boot, "disk", "remove")
-	data, err := c.make(ctx, "", "disk", "create", spec.DataDisk, "--name", spec.Name+"-data")
+	data, err := create("", "disk", "create", spec.DataDisk, "--name", spec.Name+"-data")
 	if err != nil {
 		return "", err
 	}
-	made(data, "disk", "remove")
 	for _, disk := range []string{boot, data} {
 		if _, err := c.run(ctx, "", "disk", "wait", disk); err != nil {
 			return "", err
 		}
 	}
 
-	args := []string{"machine", "create", boot, "--name", spec.Name,
+	args := append([]string{"machine", "create", boot, "--name", spec.Name,
 		"--cpus", strconv.Itoa(spec.CPUs), "--memory", spec.Memory,
 		"--net", "eth0=" + network, "--egress", "eth0=none",
 		"--block", "data=" + data + ":" + dataMount,
 		"--env-from", store, "--env", "PGDATA=" + dataMount + "/pgdata",
-	}
+	}, mark...)
 	for name, value := range spec.Env {
 		args = append(args, "--env", name+"="+value)
 	}
@@ -100,8 +109,6 @@ func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err erro
 	if err != nil {
 		return "", err
 	}
-	made(id, "machine", "remove")
-	made(id, "machine", "stop", "--wait")
 	if err := c.waitForStart(ctx, id); err != nil {
 		return "", err
 	}
@@ -118,27 +125,147 @@ func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err erro
 	return id, nil
 }
 
-// undo runs the commands, last one first, and says which things are left. It
-// also works after ctx has ended.
-func (c *cli) undo(ctx context.Context, commands [][]string) error {
+// Remove also works after ctx has ended, and says which things are left.
+func (c *cli) Remove(ctx context.Context, lineage string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
 	defer cancel()
-	var left error
-	for i := len(commands) - 1; i >= 0; i-- {
-		// A worker lets go of a disk a moment after its machine is gone.
-		for try := 1; ; try++ {
-			_, err := c.run(ctx, "", commands[i]...)
-			if err == nil {
-				break
-			}
-			if try == 10 || ctx.Err() != nil {
-				left = errors.Join(left, fmt.Errorf("could not clean up: %w", err))
-				break
-			}
-			time.Sleep(time.Second)
+	machines, err := c.marked(ctx, lineageLabel, lineage, "machine")
+	for _, id := range machines {
+		c.run(ctx, "", "machine", "stop", id, "--wait") // fails if it has stopped
+		err = errors.Join(err, c.remove(ctx, "machine", "remove", id))
+	}
+	for _, kind := range [][]string{{"disk"}, {"network"}, {"secret", "store"}} {
+		ids, listErr := c.marked(ctx, lineageLabel, lineage, kind...)
+		err = errors.Join(err, listErr)
+		for _, id := range ids {
+			err = errors.Join(err, c.remove(ctx, append(kind, "remove", id)...))
 		}
 	}
-	return left
+	if err != nil {
+		return fmt.Errorf("could not clean up: %w", err)
+	}
+	return nil
+}
+
+func (c *cli) remove(ctx context.Context, command ...string) error {
+	// A worker lets go of a disk a moment after its machine is gone.
+	for try := 1; ; try++ {
+		_, err := c.run(ctx, "", command...)
+		if err == nil || try == 10 || ctx.Err() != nil {
+			return err
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// marked returns the IDs of the things of a kind that have the label.
+func (c *cli) marked(ctx context.Context, label, value string, kind ...string) ([]string, error) {
+	out, err := c.run(ctx, "", append(kind, "list", "--json")...)
+	if err != nil {
+		return nil, err
+	}
+	things, err := parseMarked(out, label, value)
+	if err != nil {
+		return nil, fmt.Errorf("vx %s list: %w", strings.Join(kind, " "), err)
+	}
+	var ids []string
+	for _, raw := range things {
+		var thing struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(raw, &thing); err != nil || thing.ID == "" {
+			return nil, fmt.Errorf("vx %s list printed a thing without an ID", strings.Join(kind, " "))
+		}
+		ids = append(ids, thing.ID)
+	}
+	return ids, nil
+}
+
+// parseMarked picks the things with the label from what a list command prints:
+// an object with one list in it. An empty value matches nothing.
+func parseMarked(printed []byte, label, value string) ([]json.RawMessage, error) {
+	var lists map[string]json.RawMessage
+	if err := json.Unmarshal(printed, &lists); err != nil {
+		return nil, err
+	}
+	var found []json.RawMessage
+	n := 0
+	for _, list := range lists {
+		var things []json.RawMessage
+		if json.Unmarshal(list, &things) != nil {
+			continue
+		}
+		n++
+		for _, raw := range things {
+			var thing struct {
+				Labels map[string]string `json:"labels"`
+			}
+			if err := json.Unmarshal(raw, &thing); err != nil {
+				return nil, err
+			}
+			if value != "" && thing.Labels[label] == value {
+				found = append(found, raw)
+			}
+		}
+	}
+	if n != 1 {
+		return nil, fmt.Errorf("it printed %d lists, not one", n)
+	}
+	return found, nil
+}
+
+func (c *cli) FindPort(ctx context.Context, db string) (Port, error) {
+	out, err := c.run(ctx, "", "port", "list", "--json")
+	if err != nil {
+		return Port{}, err
+	}
+	found, err := parseMarked(out, databaseLabel, db)
+	if err != nil || len(found) == 0 {
+		return Port{}, err
+	}
+	if len(found) > 1 {
+		return Port{}, fmt.Errorf("%s has %d public ports", db, len(found))
+	}
+	return parsePort(found[0])
+}
+
+func parsePort(raw []byte) (Port, error) {
+	var p Port
+	if err := json.Unmarshal(raw, &p); err != nil || p.ID == "" || p.Address == "" || p.Port == 0 {
+		return Port{}, errors.New("vx printed no public port")
+	}
+	return p, nil
+}
+
+func (c *cli) OpenPort(ctx context.Context, db, name, machine string, from []string) (Port, error) {
+	to := machine + ":eth0:5432"
+	port, err := c.FindPort(ctx, db)
+	if err != nil {
+		return Port{}, err
+	}
+	if port.ID == "" {
+		args := []string{"port", "allocate", "ports", "tcp", "--json", "--name", name, "--label", databaseLabel + "=" + db, "--to", to}
+		for _, block := range from {
+			args = append(args, "--from", block)
+		}
+		_, failed := c.run(ctx, "", args...)
+		// Look also if it failed, because it may still have been allocated.
+		if port, err = c.FindPort(ctx, db); err != nil || port.ID == "" {
+			return Port{}, errors.Join(failed, err)
+		}
+	}
+	if port.To == nil || port.To.Machine != machine {
+		if _, err := c.run(ctx, "", "port", "route", port.ID, "--to", to); err != nil {
+			return Port{}, err
+		}
+		if port, err = c.FindPort(ctx, db); err != nil {
+			return Port{}, err
+		}
+		if port.To == nil || port.To.Machine != machine {
+			return Port{}, fmt.Errorf("port %s does not lead to %s", port.ID, machine)
+		}
+	}
+	return port, nil
 }
 
 // machineState is the part of vx machine get that Akuda uses.
@@ -184,6 +311,9 @@ func (c *cli) waitForStart(ctx context.Context, id string) error {
 
 func (c *cli) Running(ctx context.Context, id string) (bool, error) {
 	s, err := c.state(ctx, id)
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == notFound {
+		return false, nil
+	}
 	return s.Phase == "running", err
 }
 

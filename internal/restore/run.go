@@ -2,8 +2,6 @@ package restore
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/linoxbt/akuda/internal/policy"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -33,6 +30,7 @@ type Options struct {
 	Key    string     // the encryption key from the recovery kit
 	Name   string     // of the new machine
 	Target *time.Time // nil for everything that the archive has
+	From   []string   // who may call, if the database has no public port here yet
 }
 
 // Report is the result of a restore.
@@ -42,6 +40,7 @@ type Report struct {
 	Backup     string     `json:"backup"`
 	Lineage    string     `json:"lineage"`
 	Machine    string     `json:"machine"`
+	Port       vx.Port    `json:"port"`
 	Target     *time.Time `json:"target"`
 	LastCommit *time.Time `json:"last_commit"`
 	Seconds    Timings    `json:"seconds"`
@@ -72,6 +71,16 @@ func (r Runner) Plan(ctx context.Context, o Options) (Plan, error) {
 
 func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) (Plan, error) {
 	lineage, err := LineageAt(db, target)
+	if errors.Is(err, errNotYet) && len(db.History) > 0 {
+		// Say what can be restored: the window begins with the first lineage.
+		archive, readErr := ReadArchive(ctx, r.Bucket, db.History[0].Lineage)
+		if readErr != nil {
+			return Plan{}, errors.Join(err, readErr)
+		}
+		if first, _, reachErr := Reach(archive); reachErr == nil {
+			return Plan{}, &OutsideWindowError{*target, archive.Lineage, first.Window}
+		}
+	}
 	if err != nil {
 		return Plan{}, err
 	}
@@ -102,14 +111,14 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 		r.Log("WAL segment %s is missing after that. If the target lies in it, this restore will fail", plan.Gap.Missing)
 	}
 
-	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: newLineageID(start), Target: o.Target}
+	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: store.NewLineageID(start), Target: o.Target}
 	env := map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name(), "AKUDA_RESTORE_BACKUP": plan.Backup.Name}
 	if o.Target != nil {
 		env["AKUDA_RESTORE_TARGET"] = o.Target.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
 	}
 	defer r.Machines.Close()
 	report.Machine, err = r.Machines.Create(ctx, vx.MachineSpec{
-		Name: o.Name, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
+		Name: o.Name, Lineage: report.Lineage, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
 		Env: env, Secrets: map[string]string{"WALG_LIBSODIUM_KEY": o.Key},
 	})
 	if err != nil {
@@ -117,7 +126,11 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	}
 	r.Log("machine %s will own %s", report.Machine, report.Lineage)
 	if err := r.finish(ctx, db, version, plan, start, &report); err != nil {
-		return report, fmt.Errorf("%w\nThe record of %s is unchanged. Machine %s is left for a look", err, db.Name, report.Machine)
+		return report, fmt.Errorf("%w\nThe record of %s is unchanged, and no port leads to machine %s, which is left for a look", err, db.Name, report.Machine)
+	}
+	// Only now, when the database is verified and backed up.
+	if report.Port, err = r.Machines.OpenPort(ctx, db.ID, db.Name, report.Machine, o.From); err != nil {
+		return report, fmt.Errorf("%s is restored on machine %s, but its public port does not lead there: %w", db.Name, report.Machine, err)
 	}
 	report.Seconds.Total = time.Since(start).Seconds()
 	return report, nil
@@ -165,12 +178,8 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 
 	r.Log("verified, taking the first base backup into %s", report.Lineage)
 	step = time.Now()
-	out, code, err = r.Machines.Exec(ctx, report.Machine, "postgres", "akuda-wal", "backup")
-	if err != nil {
-		return fmt.Errorf("the first base backup: %w", err)
-	}
-	if code != 0 {
-		return fmt.Errorf("the first base backup failed: %s", tail(out, 5))
+	if err := FirstBackup(ctx, r.Machines, report.Machine); err != nil {
+		return err
 	}
 	report.Seconds.Backup = time.Since(step).Seconds()
 
@@ -178,6 +187,19 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	db.History = append(db.History, store.Tenure{Lineage: report.Lineage, From: time.Now().UTC()})
 	if err := r.Bucket.ReplaceDatabase(ctx, db, version); err != nil {
 		return fmt.Errorf("switch the database record: %w", err)
+	}
+	return nil
+}
+
+// FirstBackup takes the first base backup of a machine's lineage. Until it is
+// complete the lineage cannot be restored.
+func FirstBackup(ctx context.Context, machines vx.Machines, machine string) error {
+	out, code, err := machines.Exec(ctx, machine, "postgres", "akuda-wal", "backup")
+	if err != nil {
+		return fmt.Errorf("the first base backup: %w", err)
+	}
+	if code != 0 {
+		return fmt.Errorf("the first base backup failed: %s", tail(out, 5))
 	}
 	return nil
 }
@@ -294,24 +316,4 @@ func parseLSN(text string) (uint64, error) {
 		return 0, fmt.Errorf("%q is not a WAL position", text)
 	}
 	return h<<32 | l, nil
-}
-
-// newLineageID returns a new ID in the form of a ULID: time first, then chance.
-func newLineageID(now time.Time) string {
-	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-	var raw [16]byte
-	binary.BigEndian.PutUint64(raw[:8], uint64(now.UnixMilli())<<16)
-	rand.Read(raw[6:])
-	high, low := binary.BigEndian.Uint64(raw[:8]), binary.BigEndian.Uint64(raw[8:])
-	id := make([]byte, 26)
-	for i := 25; i >= 0; i-- {
-		id[i] = digits[low&31]
-		low = low>>5 | high<<59
-		high >>= 5
-	}
-	lineage := "lin_" + string(id)
-	if !policy.ValidLineageID(lineage) {
-		panic("bad lineage ID " + lineage)
-	}
-	return lineage
 }

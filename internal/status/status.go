@@ -1,0 +1,172 @@
+// Package status says how well a database is protected.
+package status
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/linoxbt/akuda/internal/restore"
+	"github.com/linoxbt/akuda/internal/store"
+	"github.com/linoxbt/akuda/internal/vx"
+)
+
+// The states of a database.
+const (
+	Protected   = "PROTECTED"
+	Unprotected = "UNPROTECTED" // no complete base backup in its lineage
+	Lagging     = "LAGGING"     // unarchived writes are too old, or their age is not known
+)
+
+// lagLimit is how old the oldest unarchived write may get.
+const lagLimit = 60 * time.Second
+
+// Report is what akuda status prints.
+type Report struct {
+	Database string `json:"database"`
+	Name     string `json:"name"`
+	State    string `json:"state"`
+	Reason   string `json:"reason,omitempty"` // why it is not protected
+	Lineage  string `json:"lineage"`
+	Machine  string `json:"machine"`
+	Running  bool   `json:"running"`
+	Backups  int    `json:"backups"`
+	// LastBackup is when the newest complete base backup finished.
+	LastBackup  *time.Time `json:"last_backup"`
+	WindowFrom  *time.Time `json:"window_from"`
+	WindowTo    *time.Time `json:"window_to"`
+	LastSegment string     `json:"last_segment,omitempty"` // up to here the WAL is unbroken
+	// AtRisk is the age of the oldest write that is not in the bucket, in seconds.
+	// It is 0 if all are, and null if nobody can tell.
+	AtRisk *float64 `json:"seconds_at_risk"`
+	Port   *vx.Port `json:"port"`
+
+	window *restore.Window
+}
+
+// Window returns the recovery window in words.
+func (r Report) Window() string {
+	if r.window == nil {
+		return "none"
+	}
+	return r.window.String()
+}
+
+// Get reads the database's records and archive from the bucket, and asks its
+// machine for writes that are not there yet.
+func Get(ctx context.Context, bucket *store.Bucket, machines vx.Machines, name string) (Report, error) {
+	db, err := bucket.FindDatabase(ctx, name)
+	if err != nil {
+		return Report{}, err
+	}
+	lineage, err := bucket.GetLineage(ctx, db.CurrentLineage)
+	if err != nil {
+		return Report{}, fmt.Errorf("lineage %s: %w", db.CurrentLineage, err)
+	}
+	r := Report{Database: db.ID, Name: db.Name, Lineage: lineage.ID, Machine: lineage.OwnerMachine}
+	if r.Running, err = machines.Running(ctx, r.Machine); err != nil {
+		return Report{}, err
+	}
+	port, err := machines.FindPort(ctx, db.ID)
+	if err != nil {
+		return Report{}, err
+	}
+	if port.ID != "" {
+		r.Port = &port
+	}
+
+	archive, err := restore.ReadArchive(ctx, bucket, lineage.ID)
+	if err != nil {
+		return Report{}, err
+	}
+	r.Backups = len(archive.Backups)
+	for _, b := range archive.Backups {
+		if r.LastBackup == nil || b.Finished.After(*r.LastBackup) {
+			r.LastBackup = &b.Finished
+		}
+	}
+	plan, gap, err := restore.Reach(archive)
+	if err != nil && !errors.Is(err, restore.ErrNoBackup) && gap == nil {
+		return Report{}, err
+	}
+	covered := err == nil
+	if covered {
+		r.window, r.WindowFrom, r.WindowTo, r.LastSegment = &plan.Window, &plan.Window.From, &plan.Window.To, plan.Through.String()
+	}
+
+	var askErr error
+	if covered && r.Running {
+		r.AtRisk, askErr = atRisk(ctx, machines, r.Machine, plan.Through, archive.Segments[plan.Through])
+	}
+	r.State, r.Reason = judge(covered, gap, r.Running, r.AtRisk, askErr)
+	return r, nil
+}
+
+// judge never calls a database protected if that is not known.
+func judge(covered bool, gap *restore.GapError, running bool, atRisk *float64, askErr error) (state, reason string) {
+	switch {
+	case !covered && gap != nil:
+		return Unprotected, gap.Error()
+	case !covered:
+		return Unprotected, "there is no complete base backup in its lineage"
+	case gap != nil:
+		return Lagging, gap.Error()
+	case !running:
+		return Lagging, "its machine does not run, so writes that were not archived may be lost"
+	case askErr != nil:
+		return Lagging, "its Postgres does not say what is not archived: " + askErr.Error()
+	case atRisk == nil:
+		return Lagging, "it is not known what is not archived"
+	case *atRisk > lagLimit.Seconds():
+		return Lagging, fmt.Sprintf("the oldest write that is not archived is %.0f s old", *atRisk)
+	}
+	return Protected, ""
+}
+
+// atRiskQuery returns the age of the oldest commit that is not in the bucket.
+//
+// Postgres makes SEGMENT.ready when a segment is full and renames it to .done
+// once it is archived, so the time of .done says when the segment ended. The
+// times have whole seconds. A commit in the second after that end is not counted,
+// because it can be in the segment. Such a commit still counts from the time its
+// own segment is ready.
+//
+// A checkpoint can remove .done. Then the time of the upload stands in, which is
+// later, and again the next .ready counts.
+const atRiskQuery = `with ended as (
+  select coalesce((select modification from pg_ls_archive_statusdir() where name = '%[1]s.done'), '%[2]s') + interval '1 second' as at
+), waiting as (
+  select min(modification) as at from pg_ls_archive_statusdir() where name ~ '^[0-9A-F]{24}\.ready$' and name > '%[1]s.ready'
+), last as (
+  select xid::text::bigint as xid from pg_last_committed_xact()
+), commits as (
+  select min(c.at) as at from last, ended,
+    lateral generate_series(greatest(3, last.xid - 200000), last.xid) x,
+    lateral (select pg_xact_commit_timestamp(x::text::xid) as at) c
+  where c.at > ended.at
+)
+select json_build_object('seconds', coalesce(extract(epoch from clock_timestamp() - least(commits.at, waiting.at)), 0)) from commits, waiting`
+
+func atRisk(ctx context.Context, machines vx.Machines, machine string, through restore.Segment, uploaded time.Time) (*float64, error) {
+	query := fmt.Sprintf(atRiskQuery, through, uploaded.UTC().Format(time.RFC3339Nano))
+	out, code, err := machines.Exec(ctx, machine, "postgres", "psql", "-U", "postgres", "-XAtc", query)
+	if err != nil {
+		return nil, err
+	}
+	if code != 0 {
+		return nil, fmt.Errorf("psql returned %d: %s", code, out)
+	}
+	return parseAtRisk(out)
+}
+
+func parseAtRisk(out string) (*float64, error) {
+	var answer struct{ Seconds *float64 }
+	if err := json.Unmarshal([]byte(out), &answer); err != nil || answer.Seconds == nil {
+		return nil, fmt.Errorf("psql printed %q", out)
+	}
+	seconds := math.Max(0, *answer.Seconds)
+	return &seconds, nil
+}

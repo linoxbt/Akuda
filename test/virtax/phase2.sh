@@ -40,6 +40,8 @@ cleanup() {
   [[ -z "$writer" ]] || kill "$writer" 2>/dev/null || true
   writer=
   ALL+=($(mine machine machines))
+  # A restore gives the database a public port if it has none.
+  for m in $(vx port list --json | jq -r --arg a "$DB" --arg b "${BIG:-none}" '.ports[] | select(.labels["akuda-db"] | . == $a or . == $b) | .id'); do vx port release "$m" >/dev/null; done
   if [[ "${KEEP:-}" == 1 ]]; then
     for m in $(mine machine machines); do vx machine stop "$m" --wait >/dev/null 2>&1 || true; done
     echo "--- kept: database $DB, machines $RUN-* (stopped), and their objects"
@@ -62,7 +64,7 @@ machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | sele
 sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
 url() { echo "postgres://postgres:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/postgres?sslmode=disable"; }
 # restore NAME ARGS...: prints the exit code. The output goes to files.
-restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
+restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n --from 10.132.0.2/32 $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" --from 10.132.0.2/32 "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
 verify() { local n=$1 c=0; shift; echo "\$ writer verify --log rows.log $*" >"$TMP/result"; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >>"$TMP/result" 2>&1 || c=$?; echo $c; }
 value() { grep "^$1  " "$TMP/result" | sed "s/^$1 *//"; }
 current() { operator GET "/akuda/v1/databases/$DB.json" | jq -r .current_lineage; }

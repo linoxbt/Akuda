@@ -36,14 +36,6 @@ func TestCheckState(t *testing.T) {
 	}
 }
 
-func TestLineageIDs(t *testing.T) {
-	a, b := newLineageID(t0), newLineageID(t0)
-	later := newLineageID(t0.Add(time.Millisecond))
-	if a == b || a[:14] != b[:14] || later <= a[:14] || strings.Compare(later, a) <= 0 {
-		t.Errorf("%s %s %s", a, b, later)
-	}
-}
-
 func TestExplain(t *testing.T) {
 	logs := "LOG:  starting\nFATAL:  the database system is starting up\nakuda-wal: fetch failed\nFATAL:  recovery ended before configured recovery target was reached\nLOG:  down\n"
 	if got := explain(logs); strings.Contains(got, "LOG") || strings.Contains(got, "starting up") || !strings.Contains(got, "FATAL") {

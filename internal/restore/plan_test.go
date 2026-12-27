@@ -156,3 +156,27 @@ func TestWindowText(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestReach(t *testing.T) {
+	b1, b2 := backup("b1", 10, 11), backup("b2", 20, 21)
+	for _, c := range []struct {
+		name         string
+		a            Archive
+		through, gap uint64 // 0 for none
+		noBackup     bool
+	}{
+		{"whole", archive(1, 30, nil, b1, b2), 30, 0, false},
+		{"gap at the end", archive(1, 30, []uint64{25}, b1, b2), 24, 25, false},
+		{"two gaps after the backup", archive(1, 30, []uint64{23, 25}, b1, b2), 22, 23, false},
+		{"gap in the newest backup", archive(1, 30, []uint64{20}, b1, b2), 19, 20, false},
+		{"gap that the newest backup is past", archive(1, 30, []uint64{15}, b1, b2), 30, 0, false},
+		{"gap in the only backup", archive(1, 30, []uint64{10}, b1), 0, 10, true},
+		{"no backup", archive(1, 30, nil), 0, 0, true},
+		{"empty", archive(1, 0, nil), 0, 0, true},
+	} {
+		plan, gap, err := Reach(c.a)
+		if errors.Is(err, ErrNoBackup) != c.noBackup || (gap == nil) != (c.gap == 0) || gap != nil && gap.Missing.Number != c.gap || plan.Through.Number != c.through {
+			t.Errorf("%s: through %s, gap %v, error %v", c.name, plan.Through, gap, err)
+		}
+	}
+}

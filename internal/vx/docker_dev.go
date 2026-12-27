@@ -111,6 +111,16 @@ func (d DockerMachines) Logs(ctx context.Context, id string, lines int) (string,
 	return d.docker(ctx, "logs", "--tail", strconv.Itoa(lines), d.container(id))
 }
 
+// Remove knows no marks: the tests remove their containers by name.
+func (d DockerMachines) Remove(context.Context, string) error { return nil }
+
+// OpenPort and FindPort: containers have no public ports.
+func (d DockerMachines) OpenPort(context.Context, string, string, string, []string) (Port, error) {
+	return Port{}, nil
+}
+
+func (d DockerMachines) FindPort(context.Context, string) (Port, error) { return Port{}, nil }
+
 func (d DockerMachines) Close() {}
 
 func (d DockerMachines) docker(ctx context.Context, args ...string) (string, error) {

@@ -61,6 +61,9 @@ func (e *GapError) Error() string {
 // ErrNoBackup means that a lineage has no backup that can be restored.
 var ErrNoBackup = errors.New("no base backup with all of its WAL")
 
+// errNotYet means that the database did not exist at the target.
+var errNotYet = errors.New("did not exist")
+
 // LineageAt returns the lineage that was current at the target, or the current
 // one if there is no target.
 func LineageAt(db store.Database, target *time.Time) (string, error) {
@@ -74,7 +77,7 @@ func LineageAt(db store.Database, target *time.Time) (string, error) {
 		}
 	}
 	if found == "" {
-		return "", fmt.Errorf("%s did not exist at %s", db.Name, target.UTC().Format(time.RFC3339))
+		return "", fmt.Errorf("%s %w at %s", db.Name, errNotYet, target.UTC().Format(time.RFC3339))
 	}
 	return found, nil
 }
@@ -143,6 +146,31 @@ func Choose(a Archive, target *time.Time) (Plan, error) {
 		return Plan{}, fmt.Errorf("%s: %w", a.Lineage, ErrNoBackup)
 	}
 	return Plan{}, &OutsideWindowError{*target, a.Lineage, window}
+}
+
+// Reach returns what the newest usable backup and the unbroken WAL after it can
+// restore, and the gap that ends it, if there is one.
+func Reach(a Archive) (Plan, *GapError, error) {
+	plan, err := Choose(a, nil)
+	var gap, first *GapError
+	for errors.As(err, &gap) {
+		if first == nil || gap.Missing.Number < first.Missing.Number {
+			first = gap
+		}
+		// Look again at what was before the gap.
+		before := Archive{Lineage: a.Lineage, Backups: a.Backups, Segments: map[Segment]time.Time{}}
+		for s, archived := range a.Segments {
+			if s.Number < gap.Missing.Number {
+				before.Segments[s] = archived
+			}
+		}
+		if len(before.Segments) == len(a.Segments) {
+			return Plan{}, first, err
+		}
+		a = before
+		plan, err = Choose(a, nil)
+	}
+	return plan, first, err
 }
 
 func (a Archive) has(s Segment) bool {

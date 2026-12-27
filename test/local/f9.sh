@@ -20,7 +20,7 @@ read -r FROM TO <<<"$(sed -n 's/.*which is \([^ ]*\) to \([^ ]*\)$/\1 \2/p' "$TM
 check "window printed" yes "$([[ -n "$FROM" && -n "$TO" ]] && echo yes || echo no)"
 check "one second after the window" 2 "$(restore after --at "$(shift_time $TO +1)")"
 check "one second before the window" 2 "$(restore before --at "$(shift_time $FROM -1)")"
-check "before the database existed" 1 "$(restore never --at 2020-01-01T00:00:00Z)"
+check "before the database existed" 2 "$(restore never --at 2020-01-01T00:00:00Z)"
 sed 's/^/      /' "$TMP/never.err"
 check "machines made" 0 "$(($(machines) - before))"
 check "database record names" $LIN_A "$(current)"
