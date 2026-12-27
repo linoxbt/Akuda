@@ -269,7 +269,7 @@ Step 4 is the safety guarantee. Step 5 is housekeeping. The system must stay saf
 ### Restore
 
 1. Read the recovery kit and database record. Work out the valid window: from the end of the oldest base backup to the newest archived segment.
-2. Refuse a target outside the window and print the window.
+2. Refuse a target outside the window and print the window. A segment’s upload time only says that its data is not newer. So if a segment is missing and the target is shortly before that, only recovery can tell on which side it lies: Akuda then warns, tries, and names the missing segment if recovery ends there.
 3. Check that WAL is continuous from the chosen backup to the target. A gap stops the restore here.
 4. Create a machine with no public port. Grant it read access to the old lineage for 6 hours and ownership of a new one.
 5. Fetch the newest base backup that finished before the target. If the database was restored before, use the lineage that was current at the target, from `history`.

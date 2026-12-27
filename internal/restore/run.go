@@ -58,6 +58,9 @@ type Timings struct {
 // ErrVerify means that the database came up, but is not what was asked for.
 var ErrVerify = errors.New("restored, but the verification failed")
 
+// errNotReached means that the WAL ended before the target.
+var errNotReached = errors.New("the recovery failed")
+
 // Plan reads the archive and decides what to restore from. It changes nothing.
 func (r Runner) Plan(ctx context.Context, o Options) (Plan, error) {
 	db, _, err := r.Bucket.GetDatabase(ctx, o.DB)
@@ -95,6 +98,9 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	}
 	r.Log("%s can be restored to %s", plan.Lineage, plan.Window)
 	r.Log("using %s and the WAL up to %s", plan.Backup.Name, plan.Through)
+	if plan.Gap != nil {
+		r.Log("WAL segment %s is missing after that. If the target lies in it, this restore will fail", plan.Gap.Missing)
+	}
 
 	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: newLineageID(start), Target: o.Target}
 	env := map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name(), "AKUDA_RESTORE_BACKUP": plan.Backup.Name}
@@ -133,7 +139,7 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	}
 
 	if err := r.waitForRecovery(ctx, report.Machine); err != nil {
-		return err
+		return notReached(err, plan)
 	}
 	report.Seconds.Recovery = time.Since(start).Seconds()
 	r.Log("recovery has ended after %.0f s, verifying", report.Seconds.Recovery)
@@ -191,6 +197,9 @@ func (r Runner) waitForRecovery(ctx context.Context, machine string) error {
 			if err != nil {
 				logs = err.Error()
 			}
+			if strings.Contains(logs, "recovery ended before configured recovery target was reached") {
+				return fmt.Errorf("%w:\n%s", errNotReached, explain(logs))
+			}
 			return fmt.Errorf("the recovery failed:\n%s", explain(logs))
 		}
 		select {
@@ -199,6 +208,17 @@ func (r Runner) waitForRecovery(ctx context.Context, machine string) error {
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// notReached says why the WAL ended before the target, if that is what happened.
+func notReached(err error, plan Plan) error {
+	switch {
+	case !errors.Is(err, errNotReached):
+		return err
+	case plan.Gap != nil:
+		return fmt.Errorf("%w: recovery ended there, before the target", plan.Gap)
+	}
+	return fmt.Errorf("%w\nNo commit after the target has been archived. If the database was idle then, --latest gives the same data", err)
 }
 
 // explain picks the lines that say why the machine stopped.
@@ -211,9 +231,6 @@ func explain(logs string) string {
 		if strings.Contains(line, "FATAL") || strings.HasPrefix(line, "akuda-wal:") || strings.HasPrefix(line, "ERROR") {
 			why = append(why, line)
 		}
-	}
-	if strings.Contains(logs, "recovery ended before configured recovery target was reached") {
-		why = append(why, "No commit after the target has been archived. If the database was idle then, --latest gives the same data.\n")
 	}
 	if len(why) == 0 {
 		return tail(logs, 10)

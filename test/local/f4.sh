@@ -5,13 +5,25 @@
 
 shop_up
 start_writer 5ms
-segment 1 >/dev/null; reach 200
-EARLY=$(sed -n 100p "$LOG" | cut -d' ' -f2)
-within 30 archived "$(segment 1)"
-sleep 1.5
-GONE=$(segment 1); reach 400
-LATE=$(sed -n 400p "$LOG" | cut -d' ' -f2)
+# later: the time of a row that is written from now on.
+later() { local n=$(($(rows) + 50)); reach $n; sed -n ${n}p "$LOG" | cut -d' ' -f2; }
+
 segment 1 >/dev/null
+EARLY=$(later)
+within 30 archived "$(segment 1)"
+# The next segment is uploaded late. Rows from before that upload, but after the
+# end of the segment, are in the one that will be deleted. The times in the
+# bucket do not show that.
+docker pause $P-gw >/dev/null
+last=$(segment 1)
+UNCLEAR=$(later)
+sleep 3
+docker unpause $P-gw >/dev/null
+within 30 archived $last
+sleep 1.5
+LATE=$(later)
+GONE=$(segment 1)
+later >/dev/null
 stop_writer
 within 30 archived "$(segment 1)"
 before=$(machines)
@@ -24,6 +36,13 @@ check "names the segment" 1 "$(grep -c "WAL segment $GONE is missing" "$TMP/late
 check "restore --at a time after it" 4 "$(restore late --at $LATE)"
 check "names the segment" 1 "$(grep -c "WAL segment $GONE is missing" "$TMP/late.err" || true)"
 check "machines made" 0 "$(($(machines) - before))"
+check "database record names" $LIN_A "$(current)"
+
+echo "--- a time of which only recovery can tell that it is in the gap"
+check "restore --at" 4 "$(restore unclear --at $UNCLEAR)"
+grep '^error' "$TMP/unclear.err" | sed 's/^/      /' || true
+check "names the segment" 1 "$(grep -c "^error: WAL segment $GONE is missing" "$TMP/unclear.err" || true)"
+check "promoted" 0 "$(docker logs $P-unclear 2>&1 | grep -c 'selected new timeline\|archive recovery complete' || true)"
 check "database record names" $LIN_A "$(current)"
 
 echo "--- a time before the gap can still be restored"

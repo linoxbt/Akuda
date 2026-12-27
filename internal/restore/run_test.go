@@ -1,6 +1,8 @@
 package restore
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -44,10 +46,45 @@ func TestLineageIDs(t *testing.T) {
 
 func TestExplain(t *testing.T) {
 	logs := "LOG:  starting\nakuda-wal: fetch failed\nFATAL:  recovery ended before configured recovery target was reached\nLOG:  down\n"
-	if got := explain(logs); strings.Contains(got, "LOG") || !strings.Contains(got, "FATAL") || !strings.Contains(got, "--latest") {
+	if got := explain(logs); strings.Contains(got, "LOG") || !strings.Contains(got, "FATAL") {
 		t.Errorf("%s", got)
 	}
 	if got := explain("one\ntwo\n"); got != "one\ntwo" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestNotReached(t *testing.T) {
+	gap := &GapError{"lin_A", "b1", Segment{1, 7}}
+	short := fmt.Errorf("%w:\nFATAL", errNotReached)
+	other := errors.New("the recovery failed: no disk")
+	for _, c := range []struct {
+		name  string
+		err   error
+		plan  Plan
+		isGap bool
+		idle  bool
+	}{
+		{"gap", short, Plan{Gap: gap}, true, false},
+		{"no gap", short, Plan{}, false, true},
+		{"another fault, and a gap", other, Plan{Gap: gap}, false, false},
+	} {
+		got := notReached(c.err, c.plan)
+		if errors.As(got, new(*GapError)) != c.isGap || strings.Contains(got.Error(), "--latest") != c.idle {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
+func TestPlanNamesTheGapAfterIt(t *testing.T) {
+	b := backup("b1", 10, 11)
+	plan, err := Choose(archive(1, 30, []uint64{18}, b), at(15))
+	if err != nil || plan.Gap == nil || plan.Gap.Missing != (Segment{1, 18}) {
+		t.Errorf("%+v, %v", plan, err)
+	}
+	for _, target := range []*time.Time{nil, at(15)} {
+		if plan, err = Choose(archive(1, 30, nil, b), target); err != nil || plan.Gap != nil {
+			t.Errorf("no gap: %+v, %v", plan, err)
+		}
 	}
 }

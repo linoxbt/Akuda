@@ -15,7 +15,11 @@ type Plan struct {
 	Backup  Backup
 	// Through is the last segment that recovery can reach without a gap.
 	Through Segment
-	Window  Window
+	// Gap is set if WAL is missing right after Through. The target can lie in it,
+	// because a segment's data can be older than the time of its upload. Only
+	// recovery can tell.
+	Gap    *GapError
+	Window Window
 }
 
 // Window is the time range that a lineage can be restored to.
@@ -120,6 +124,9 @@ func Choose(a Archive, target *time.Time) (Plan, error) {
 		}
 		if early && reaches {
 			plan = Plan{Lineage: a.Lineage, Backup: b, Through: through}
+			if missing.Number < newest.Number {
+				plan.Gap = &GapError{a.Lineage, b.Name, missing}
+			}
 		}
 	}
 
