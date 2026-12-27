@@ -153,6 +153,9 @@ type Identity struct {
 	Machine string   `json:"machine"`
 	Own     *string  `json:"own"`
 	Read    []string `json:"read"` // grants that are valid now
+	// Registered means that the machine has a record. Without Own it is then a
+	// fork or a drill, and not a machine whose record is still to come.
+	Registered bool `json:"registered,omitempty"`
 }
 
 func (g *Gateway) whoAmI(w http.ResponseWriter, e *entry, f policy.Facts, now time.Time) {
@@ -161,6 +164,7 @@ func (g *Gateway) whoAmI(w http.ResponseWriter, e *entry, f policy.Facts, now ti
 		answer.Own = &own
 	}
 	if f.Machine != nil {
+		answer.Registered = true
 		for _, lineage := range f.Machine.Read {
 			if f.RoleIn(lineage, now) == policy.RoleReader {
 				answer.Read = append(answer.Read, lineage)

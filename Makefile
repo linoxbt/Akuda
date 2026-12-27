@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create failure
+.PHONY: build build-dev images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -53,6 +53,10 @@ virtax-phase2: build
 # create, the recovery kit and status there, in about 3 minutes.
 virtax-create: build
 	test/virtax/create.sh
+
+# akuda drill, akuda backup and backups by schedule there, in about 4 minutes.
+virtax-drill: build
+	test/virtax/drill.sh
 
 # The failure tests on a virtax server with the real bucket. Those that stop the
 # gateway for everyone run alone, at the end.

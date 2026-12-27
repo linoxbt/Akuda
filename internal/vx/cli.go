@@ -18,8 +18,9 @@ const (
 	dataMount    = "/var/lib/postgresql/data"
 	startTimeout = time.Minute
 	undoTimeout  = time.Minute
-	keptLogs     = 1 << 20 // bytes for each machine
-	notFound     = 3       // vx's exit code
+	callPatience = 30 * time.Second // init starts a service that ended again within that
+	keptLogs     = 1 << 20          // bytes for each machine
+	notFound     = 3                // vx's exit code
 )
 
 // cli works with the virtax cluster that the vx command is signed in to.
@@ -105,6 +106,13 @@ func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err erro
 	for name, value := range spec.Env {
 		args = append(args, "--env", name+"="+value)
 	}
+	for name, config := range spec.Services {
+		raw, err := json.Marshal(config)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, "--service", name, "--config", name+"="+string(raw))
+	}
 	id, err = c.make(ctx, "", append(args, "--command", "akuda-entrypoint", "--", "postgres")...)
 	if err != nil {
 		return "", err
@@ -125,6 +133,119 @@ func (c *cli) Create(ctx context.Context, spec MachineSpec) (id string, err erro
 	return id, nil
 }
 
+// Fork captures a point of the machine, copies the point's disks and starts a
+// machine from both. If a step fails it removes what it made. The point goes in
+// any case, because the copy does not need it once it runs.
+func (c *cli) Fork(ctx context.Context, spec ForkSpec) (id string, err error) {
+	if spec.Mark == "" {
+		return "", errors.New("the fork has no ID")
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, c.Remove(ctx, spec.Mark))
+		}
+	}()
+	mark := []string{"--label", lineageLabel + "=" + spec.Mark}
+	create := func(args ...string) (string, error) { return c.make(ctx, "", append(args, mark...)...) }
+
+	network, err := create("network", "create", "--name", spec.Name)
+	if err != nil {
+		return "", err
+	}
+	point, err := create("machine", "capture", spec.Of, "--name", spec.Name)
+	if err != nil {
+		return "", err
+	}
+	if _, err := c.run(ctx, "", "point", "wait", point); err != nil {
+		return "", err
+	}
+	out, err := c.run(ctx, "", "point", "get", point, "--json")
+	if err != nil {
+		return "", err
+	}
+	disks, err := parsePoint(out)
+	if err != nil {
+		return "", err
+	}
+	copies := map[string]string{}
+	for name, disk := range disks {
+		if copies[name], err = create("disk", "copy", disk, "--name", spec.Name+"-"+name); err != nil {
+			return "", err
+		}
+	}
+	for _, disk := range copies {
+		if _, err := c.run(ctx, "", "disk", "wait", disk); err != nil {
+			return "", err
+		}
+	}
+	id, err = create("machine", "create", copies["boot"], "--point", point, "--name", spec.Name,
+		"--net", "eth0="+network, "--egress", "eth0=none", "--block", "data="+copies["data"]+":"+dataMount)
+	if err != nil {
+		return "", err
+	}
+	if err := c.waitForStart(ctx, id); err != nil {
+		return "", err
+	}
+	// Its variables come from the secret store of the machine it was copied from.
+	// It could not start again without that store, and does not need the key.
+	args := []string{"machine", "env", id}
+	for name, value := range spec.Env {
+		args = append(args, "--env", name+"="+value)
+	}
+	if _, err := c.run(ctx, "", append(args, "--env", "PGDATA="+dataMount+"/pgdata")...); err != nil {
+		return "", err
+	}
+	if err := c.remove(ctx, "point", "remove", point); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// parsePoint reads a point's disks by name. A database machine has these two.
+func parsePoint(printed []byte) (map[string]string, error) {
+	var point struct {
+		Disks []struct {
+			Name string `json:"name"`
+			Disk string `json:"disk"`
+		} `json:"disks"`
+	}
+	if err := json.Unmarshal(printed, &point); err != nil {
+		return nil, fmt.Errorf("vx point get: %w", err)
+	}
+	disks := map[string]string{}
+	for _, d := range point.Disks {
+		disks[d.Name] = d.Disk
+	}
+	if len(disks) != 2 || disks["boot"] == "" || disks["data"] == "" {
+		return nil, errors.New("the machine does not have the two disks boot and data, so it is not a database machine")
+	}
+	return disks, nil
+}
+
+func (c *cli) Call(ctx context.Context, id, service, method string, request, answer any) error {
+	in, err := json.Marshal(request)
+	if err != nil {
+		return err
+	}
+	var out []byte
+	for end := time.Now().Add(callPatience); ; {
+		out, err = c.run(ctx, string(in), "machine", "call", id, service, method)
+		if err == nil {
+			break
+		}
+		// vx has one exit code for a service that is not there, or not yet, and for
+		// one that refused. Only the words tell them apart.
+		if !strings.Contains(err.Error(), "does not answer") || time.Now().After(end) || ctx.Err() != nil {
+			return err
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if err := json.Unmarshal(out, answer); err != nil {
+		return fmt.Errorf("the answer of %s to %s: %w", service, method, err)
+	}
+	return nil
+}
+
 // Remove also works after ctx has ended, and says which things are left.
 func (c *cli) Remove(ctx context.Context, lineage string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
@@ -134,7 +255,13 @@ func (c *cli) Remove(ctx context.Context, lineage string) error {
 		c.run(ctx, "", "machine", "stop", id, "--wait") // fails if it has stopped
 		err = errors.Join(err, c.remove(ctx, "machine", "remove", id))
 	}
-	for _, kind := range [][]string{{"disk"}, {"network"}, {"secret", "store"}} {
+	// Only a fork or a drill has a port under its own ID.
+	ports, listErr := c.marked(ctx, databaseLabel, lineage, "port")
+	err = errors.Join(err, listErr)
+	for _, id := range ports {
+		err = errors.Join(err, c.remove(ctx, "port", "release", id))
+	}
+	for _, kind := range [][]string{{"point"}, {"disk"}, {"network"}, {"secret", "store"}} {
 		ids, listErr := c.marked(ctx, lineageLabel, lineage, kind...)
 		err = errors.Join(err, listErr)
 		for _, id := range ids {

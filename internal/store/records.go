@@ -101,6 +101,24 @@ func (b *Bucket) CreateMachine(ctx context.Context, m Machine) error {
 	return b.createJSON(ctx, key, m)
 }
 
+// DeleteMachine removes the record of a machine that is gone. It is not an error
+// if there is none.
+func (b *Bucket) DeleteMachine(ctx context.Context, id string) error {
+	key, err := machineKey(id)
+	if err != nil {
+		return err
+	}
+	return b.delete(ctx, key)
+}
+
+// CreateDrill writes drills/<db_id>/<timestamp>.json.
+func (b *Bucket) CreateDrill(ctx context.Context, db string, at time.Time, record any) error {
+	if !databaseID.MatchString(db) {
+		return fmt.Errorf("database ID %q is not valid", db)
+	}
+	return b.createJSON(ctx, "akuda/v1/drills/"+db+"/"+at.UTC().Format("20060102T150405.000Z")+".json", record)
+}
+
 func (b *Bucket) getJSON(ctx context.Context, key string, into any) error {
 	raw, _, err := b.getSmall(ctx, key)
 	if err != nil {

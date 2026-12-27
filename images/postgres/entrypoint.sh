@@ -1,5 +1,5 @@
 #!/bin/bash
-# Waits until this machine has an archive, then starts Postgres. The database is
+# Waits until this machine has a record in the bucket, then starts Postgres. The database is
 # a new one, or the base backup in AKUDA_RESTORE_BACKUP with the WAL up to
 # AKUDA_RESTORE_TARGET, or all WAL if there is no target.
 set -euo pipefail
@@ -36,6 +36,11 @@ if [[ -e "$PGDATA/recovery.signal" ]]; then
     -c "recovery_target_action=promote" \
     -c "recovery_target_time=${AKUDA_RESTORE_TARGET:-}"
 fi
+
+# Only the owner of a lineage archives. A fork or a drill would keep all its WAL
+# for ever, because the gateway refuses it. This wins over any other setting.
+role=$(akuda-wal role)
+[[ "$role" == owner ]] || set -- "$@" -c "archive_command=/bin/true"
 
 # This shell stays process 1 and Postgres is its child. Process 1 inherits every
 # process that loses its parent. If that is Postgres, and such a process is

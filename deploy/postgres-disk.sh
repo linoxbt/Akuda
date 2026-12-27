@@ -19,6 +19,7 @@ m=$(vx machine create "$disk" --name akuda-image --net eth0="$net" --egress eth0
 put() { vx machine fs write "$m" "$2" <"$1" >&2; vx machine exec "$m" -- chmod "$3" "$2"; }
 put "$tmp/wal-g-pg-24.04-amd64" /usr/local/bin/wal-g 755
 put bin/akuda-wal /usr/local/bin/akuda-wal 755
+put bin/akuda-guest /usr/local/bin/akuda-guest 755
 put images/postgres/entrypoint.sh /usr/local/bin/akuda-entrypoint 755
 put images/postgres/verify.sh /usr/local/bin/akuda-verify 755
 vx machine exec "$m" -- mkdir -p /etc/akuda

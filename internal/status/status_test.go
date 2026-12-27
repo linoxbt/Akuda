@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/restore"
 )
 
@@ -48,6 +49,22 @@ func TestParseAtRisk(t *testing.T) {
 	for _, bad := range []string{"", `{"seconds" : null}`, "ERROR"} {
 		if s, err := parseAtRisk(bad); err == nil {
 			t.Errorf("%q gave %v", bad, *s)
+		}
+	}
+}
+
+func TestWarnings(t *testing.T) {
+	for _, c := range []struct {
+		status guest.Status
+		want   int
+	}{
+		{guest.Status{DiskFree: 20, DiskSize: 100}, 0},
+		{guest.Status{DiskFree: 19, DiskSize: 100}, 1},
+		{guest.Status{}, 0}, // not known
+		{guest.Status{DiskFree: 1, DiskSize: 100, Backup: guest.Backup{Error: "x"}}, 2},
+	} {
+		if got := warnings(c.status); len(got) != c.want {
+			t.Errorf("%+v: %q", c.status, got)
 		}
 	}
 }

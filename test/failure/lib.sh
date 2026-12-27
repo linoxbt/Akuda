@@ -17,7 +17,7 @@ export XDG_STATE_HOME=$TMP/state
 ONLY_ME=10.132.0.2/32 # nobody outside the server gets through the ports of a test
 GATEWAY=/opt/akuda/akuda-gateway
 GATEWAY_LOG=/var/lib/virtax/services/host/akuda-gateway/log
-failed=0; writer=; DBS=(); LINS=()
+failed=0; writer=; sampler=; DBS=(); LINS=()
 
 check() { if [[ "$3" == "$2" ]]; then echo "ok    $1: $3"; else echo "FAIL  $1: got '$3', want '$2'"; failed=1; fi; }
 # within SECONDS COMMAND...: waits until the command succeeds.
@@ -34,7 +34,7 @@ keys() { operator GET "?list-type=2&prefix=${1//\//%2F}" | grep -o '<Key>[^<]*' 
 
 # mine KIND LIST: IDs of what this run has on the server, by its name.
 mine() { vx $1 list --json | jq -r --arg r "$RUN-" ".$2[] | select((.name // \"\") | startswith(\$r)) | .id"; }
-onserver() { mine machine machines; mine disk disks; mine network networks; mine "secret store" stores; }
+onserver() { mine machine machines; mine port ports; mine point points; mine disk disks; mine network networks; mine "secret store" stores; }
 machines() { mine machine machines | wc -l; }
 machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | select(.name == $n) | .id'; }
 running() { [[ "$(vx machine get "$1" --json | jq -r .phase)" == running ]]; }
@@ -46,29 +46,39 @@ remove_machines() {
 }
 port_of() { vx port list --json | jq -c --arg d "$1" '.ports[] | select(.labels["akuda-db"] == $d)'; } # DATABASE-ID
 
+# belongings MACHINE...: the keys of all objects in the bucket that belong to this
+# run: what is filed under its databases, every lineage that names one of them, and
+# the records of its machines.
+belongings() {
+  local db lineage lineages dbs
+  lineages=$(operator GET "?list-type=2&delimiter=%2F&prefix=akuda%2Fv1%2Flineages%2F") || return 1
+  dbs=$(printf '%s\n' "${DBS[@]}" | sort -u | grep . || true)
+  { printf 'akuda/v1/machines/%s.json\n' "$@" | sort -u | while read -r key; do keys "$key"; done
+    for db in $dbs; do keys "akuda/v1/databases/$db.json"; keys "akuda/v1/drills/$db/"; done
+    { grep -o '<Prefix>[^<]*/lin_[^<]*' <<<"$lineages" || true; } | sed 's/<Prefix>//' | while read -r lineage; do
+      db=$(operator GET "/${lineage}meta.json" 2>/dev/null | jq -r .db 2>/dev/null || true)
+      if [[ -n "$db" ]] && grep -qxF "$db" <<<"$dbs"; then keys "$lineage"; fi
+    done
+  } | sort -u
+}
 cleanup() {
-  local code=$? m x key all lineage objects=()
-  [[ -z "$writer" ]] || kill "$writer" 2>/dev/null || true
+  local code=$? m x key all left
+  [[ -z "$writer" ]] || kill $writer 2>/dev/null || true
   gateway_start
   if [[ "${KEEP:-}" == 1 ]]; then echo "--- kept: $RUN-*"; exit $code; fi
   all=$(mine machine machines)
   remove_machines $all
   for x in $(mine port ports); do vx port release "$x" >/dev/null || echo "left: $x"; done
+  for x in $(mine point points); do within 15 vx point remove "$x" || echo "left: $x"; done
   for x in $(mine disk disks); do within 15 vx disk remove "$x" || echo "left: $x"; done
   for x in $(mine network networks); do within 5 vx network remove "$x" || echo "left: $x"; done
   for x in $(mine "secret store" stores); do within 5 vx secret store remove "$x" || echo "left: $x"; done
-  # A lineage names its database, and its machine's record names the lineage.
-  for m in $all "${OWNERS[@]}"; do
-    lineage=$(operator GET "/akuda/v1/machines/$m.json" 2>/dev/null | jq -r '.own // empty' 2>/dev/null || true)
-    [[ -z "$lineage" ]] || LINS+=("$lineage")
-    objects+=($(keys "akuda/v1/machines/$m.json"))
-  done
-  for lineage in $(printf '%s\n' "${LINS[@]}" | sort -u); do objects+=($(keys "akuda/v1/lineages/$lineage/")); done
-  for x in $(printf '%s\n' "${DBS[@]}" | sort -u); do objects+=($(keys "akuda/v1/databases/$x.json")); done
-  for key in $(printf '%s\n' "${objects[@]}" | sort -u); do echo "$key"; done >"$TMP/objects"
   export -f operator
+  belongings $all "${OWNERS[@]}" >"$TMP/objects"
   xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null || echo "left: {}"' <"$TMP/objects"
-  echo "removed: $(wc -l <"$TMP/objects") objects, and on the server left: $(onserver | wc -l)"
+  left=$(belongings $all "${OWNERS[@]}" | wc -l)
+  echo "removed: $(wc -l <"$TMP/objects") objects. Left in the bucket: $left, and on the server: $(onserver | wc -l)"
+  [[ $left == 0 && $(onserver | wc -l) == 0 ]] || { echo "CLEANUP FAILED"; [[ $code != 0 ]] || code=1; }
   rm -rf "$TMP"
   exit $code
 }
@@ -79,10 +89,35 @@ trap cleanup EXIT
 # ends. It stays away while its program is not there.
 gateway_pid() { pgrep -f "^$GATEWAY " | head -1; }
 gateway_up() { curl -s -m 1 -o /dev/null http://127.0.0.1:9001/; }
-gateway_stop() { local pid; pid=$(gateway_pid); sudo mv $GATEWAY $GATEWAY.away; sudo kill -9 "$pid"; }
+gateway_stop() {
+  local pid; pid=$(gateway_pid)
+  sudo mv $GATEWAY $GATEWAY.away; sudo kill -9 "$pid"
+  while [[ -e /proc/$pid ]]; do sleep 0.01; done
+  outage_watch
+}
+# While the gateway is away, it is asked twice a second at both of its addresses,
+# until its program is put back. A line has the time in ms and what each answered:
+# 000 is no answer.
+outage_watch() {
+  while true; do
+    printf '%s %s %s\n' "$(date +%s%3N)" "$(curl -s -m 1 -o /dev/null -w '%{http_code}' http://127.0.0.1:9001/)" "$(curl -s -m 1 -o /dev/null -w '%{http_code}' $AKUDA_GATEWAY/)"
+    sleep 0.45
+  done >"$TMP/outage" & sampler=$!
+}
+outage_check() {
+  kill $sampler; wait $sampler 2>/dev/null || true; sampler=
+  awk '$3 == "" {next} {n++; if ($2 != "000") a++; if ($3 != "000") b++; if (n == 1) first = $1; else if ($1 - last > gap) gap = $1 - last; last = $1}
+    END {printf "%d %d %d %.1f %.1f\n", n, a, b, (last - first) / 1000, gap / 1000}' "$TMP/outage" >"$TMP/outage.sum"
+  local tries a b span gap; read -r tries a b span gap <"$TMP/outage.sum"
+  echo "      asked $tries times over $span s at each of its 2 addresses, at most $gap s apart"
+  check "answers from the gateway while it was stopped" 0 $((a + b))
+  check "it was asked often enough to notice (3 times or more, never over 3 s apart)" yes "$(awk -v n=$tries -v g=$gap 'BEGIN {print (n >= 3 && g <= 3) ? "yes" : "no"}')"
+}
 gateway_start() {
   [[ -e $GATEWAY.away ]] || return 0
-  local start; start=$(date +%s%N)
+  local start
+  [[ -z "$sampler" ]] || outage_check
+  start=$(date +%s%N)
   sudo mv $GATEWAY.away $GATEWAY
   within 90 gateway_up || { echo "the gateway did not come back"; failed=1; }
   echo "      the gateway answers again $((($(date +%s%N) - start) / 1000000)) ms after its program was put back"
@@ -100,7 +135,7 @@ shop_up() {
   check "akuda create" 0 $code
   [[ $code == 0 ]] || { show "$TMP/create.err"; exit 1; }
   shop_is "$TMP/create.out"
-  check "programs in the machine are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
+  check "programs in the machine are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,guest,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-{wal,guest} images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
   sql "create extension pgcrypto; create table bulk (b bytea)" >/dev/null
 }
 shop_is() { # FILE: the JSON that akuda create printed
@@ -114,7 +149,9 @@ lose_shop() {
   remove_machines "$M"
 }
 
-sql() { vx machine exec "$M" -- psql -h /var/run/postgresql -U postgres -XAtc "$1"; }
+# on MACHINE STATEMENT
+on() { vx machine exec "$1" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
+sql() { on "$M" "$1"; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 # segment MEGABYTES: writes that much random data, ends the segment and prints its name.
 segment() {
@@ -152,6 +189,16 @@ promoted() {
 current() { operator GET "/akuda/v1/databases/${1:-$DB}.json" | jq -r .current_lineage; }
 port_to() { port_of "${1:-$DB}" | jq -r '.to.machine // "nowhere"'; }
 status() { bin/akuda status "$NAME" --json; }
+
+# put_from MACHINE KEY: a PUT to the gateway without any of Akuda's programs, and
+# the first line of its answer.
+put_from() {
+  vx machine exec "$1" -- bash -c "exec 3<>/dev/tcp/10.64.255.200/9000; printf 'PUT /$R2_BUCKET/$2 HTTP/1.1\r\nHost: gw\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx' >&3; head -1 <&3" | tr -d '\r'
+}
+# let_through MACHINE: how many of its writes the gateway let through.
+let_through() { gateway_log "\"$1\"" | jq -r 'select(.decision == "allow" and (.action | test("^(whoami|get_object|head_object|list)") | not)) | .action' | wc -l; }
+# login MACHINE PASSWORD: rows that a client writes over the network with it.
+login() { local log=$TMP/login-$RANDOM; touch "$log"; DATABASE_URL=$(PASSWORD=$2 url "$1") timeout 8 bin/writer write --log "$log" --for 1s >"$TMP/login" 2>&1 || true; wc -l <"$log"; }
 
 start_writer() { # PAUSE
   touch "$LOG"

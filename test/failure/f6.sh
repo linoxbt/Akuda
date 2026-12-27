@@ -20,7 +20,6 @@ for i in 1 2 3 4 5; do
   echo "      $((SECONDS - start)) s: $(rows) rows confirmed, WAL on disk: $(wal_size); status: $(brief)"
 done
 during=$(($(rows) - before))
-check "the gateway was away all the time" no "$(yes_no gateway_up)"
 check "rows confirmed meanwhile, at least 10 a second" yes "$([[ $during -ge $((OUTAGE * 10)) ]] && echo yes || echo "no, $during")"
 echo "      $during rows"
 check "times that the writer was held up" 0 "$(grep -c 'not confirmed' "$TMP/writer.out" || true)"
@@ -30,7 +29,7 @@ check "state" LAGGING "$(status | jq -r .state)"
 echo "--- it is back"
 last=$(sql "select pg_walfile_name(pg_current_wal_lsn())")
 start=$SECONDS
-gateway_start
+gateway_start # and says whether it was silent all the time
 check "the archive caught up" yes "$(yes_no within 180 archived "$last")"
 echo "      after $((SECONDS - start)) s, WAL on disk: $(wal_size); status: $(brief)"
 check "state" PROTECTED "$(status | jq -r .state)"

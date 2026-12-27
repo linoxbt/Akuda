@@ -121,6 +121,14 @@ func (d DockerMachines) OpenPort(context.Context, string, string, string, []stri
 
 func (d DockerMachines) FindPort(context.Context, string) (Port, error) { return Port{}, nil }
 
+func (d DockerMachines) Fork(context.Context, ForkSpec) (string, error) {
+	return "", errors.New("containers cannot be forked")
+}
+
+func (d DockerMachines) Call(context.Context, string, string, string, any, any) error {
+	return ErrNoGuestServices
+}
+
 func (d DockerMachines) Close() {}
 
 func (d DockerMachines) docker(ctx context.Context, args ...string) (string, error) {

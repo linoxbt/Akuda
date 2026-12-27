@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/linoxbt/akuda/internal/gateway"
+	"github.com/linoxbt/akuda/internal/identity"
 	"github.com/linoxbt/akuda/internal/walg"
 )
 
@@ -17,8 +18,9 @@ const usage = `usage:
   akuda-wal fetch NAME FILE    get a WAL file (restore_command)
   akuda-wal backup             take a base backup of $PGDATA
   akuda-wal fetch-backup NAME  write a base backup, or LATEST, to $PGDATA
-  akuda-wal identity           wait until this machine owns a lineage
-  akuda-wal check-new          fail if this machine's archive is in use`
+  akuda-wal identity           wait until this machine has a record
+  akuda-wal check-new          fail if this machine must not begin a new database
+  akuda-wal role               print owner or none, as of the last start`
 
 func main() {
 	args := os.Args[1:]
@@ -59,11 +61,23 @@ func main() {
 	case len(args) == 1 && args[0] == "check-new":
 		c, err := walg.FromEnv()
 		exitOn(err)
-		id, err := readIdentity()
+		id, err := identity.Read()
 		exitOn(err)
+		if id.Own == nil && os.Getenv("AKUDA_RESTORE_BACKUP") != "" {
+			return // a drill, which has no archive of its own
+		}
 		lineage, err := pushLineage(id)
 		exitOn(err)
 		exitOn(checkArchiveEmpty(c.Gateway, c.Bucket, lineage))
+
+	case len(args) == 1 && args[0] == "role":
+		id, err := identity.Read()
+		exitOn(err)
+		if id.Own == nil {
+			fmt.Println("none")
+		} else {
+			fmt.Println("owner")
+		}
 
 	default:
 		logf("%s", usage)
@@ -92,7 +106,7 @@ func environFor(pick func(gateway.Identity) (string, error)) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := readIdentity()
+	id, err := identity.Read()
 	if err != nil {
 		return nil, err
 	}

@@ -72,3 +72,15 @@ func TestParsePort(t *testing.T) {
 		t.Error("nothing was taken for a port")
 	}
 }
+
+func TestParsePoint(t *testing.T) {
+	disks, err := parsePoint([]byte(`{"id":"pnt_1","disks":[{"name":"boot","disk":"dsk_1"},{"name":"data","disk":"dsk_2"}]}`))
+	if err != nil || disks["boot"] != "dsk_1" || disks["data"] != "dsk_2" {
+		t.Errorf("%v, %v", disks, err)
+	}
+	for _, bad := range []string{"", "{}", `{"disks":[{"name":"boot","disk":"dsk_1"}]}`, `{"disks":[{"name":"boot","disk":"a"},{"name":"other","disk":"b"}]}`} {
+		if _, err := parsePoint([]byte(bad)); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}

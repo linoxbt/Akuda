@@ -29,7 +29,6 @@ cut_during() {
 echo "--- the gateway stops during recovery"
 cut_during gone
 within 120 bash -c "! kill -0 $job" || true
-check "the gateway was away until the restore ended" no "$(yes_no gateway_up)"
 wait $job || true
 echo "      the restore ended $((($(date +%s%N) - away) / 1000000000)) s after that"
 check "akuda restore --latest" 1 "$(cat "$TMP/gone.code")"; cut -c1-260 "$TMP/gone.err" | show
@@ -39,9 +38,10 @@ check "Postgres runs" no "$(yes_no running "$(machine gone)")"
 check "the record names" "$LIN" "$(current)"
 check "the port still leads to" "$port" "$(port_to)"
 
-echo "--- the gateway is away for a moment only"
+echo "--- the gateway is away for a short time only"
 lose_shop
 cut_during blip
+sleep 4
 gateway_start
 echo "      it was away for $((($(date +%s%N) - away) / 1000000)) ms"
 wait $job || true

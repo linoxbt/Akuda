@@ -13,3 +13,12 @@ command = ["/bin/sh", "-c", "exec /opt/akuda/akuda-gateway \"$@\"", "akuda-gatew
 # command = ["/bin/akuda-gateway"]
 config = { port = 9000, bucket = "BUCKET", endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com" }
 variables = { R2_KEY_ID = { store = "sto_...", name = "r2-key-id" }, R2_SECRET = { store = "sto_...", name = "r2-secret" } }
+
+# The guest service runs in each database machine that names it. It takes the
+# scheduled backups and switches archiving off in a fork. The program is on the
+# machine's own boot disk, and a stock image only starts it.
+[[cluster.guest_services]]
+name = "akuda-guest"
+image = "docker.io/library/busybox:1.37"
+command = ["/bin/sh", "-c", "exec /usr/local/bin/akuda-guest \"$@\"", "akuda-guest"]
+hooks = ["before-capture", "after-start-from-point"]

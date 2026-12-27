@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/restore"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
@@ -43,6 +44,11 @@ type Report struct {
 	// It is 0 if all are, and null if nobody can tell.
 	AtRisk *float64 `json:"seconds_at_risk"`
 	Port   *vx.Port `json:"port"`
+	// Guest is what the guest service says, or null if it does not answer. The
+	// state does not depend on it.
+	Guest *guest.Status `json:"guest"`
+	// Warnings do not change the state.
+	Warnings []string `json:"warnings,omitempty"`
 
 	window *restore.Window
 }
@@ -97,12 +103,43 @@ func Get(ctx context.Context, bucket *store.Bucket, machines vx.Machines, name s
 		r.window, r.WindowFrom, r.WindowTo, r.LastSegment = &plan.Window, &plan.Window.From, &plan.Window.To, plan.Through.String()
 	}
 
+	if r.Running {
+		r.Guest, r.Warnings = askGuest(ctx, machines, r.Machine)
+	}
+
 	var askErr error
 	if covered && r.Running {
 		r.AtRisk, askErr = atRisk(ctx, machines, r.Machine, plan.Through, archive.Segments[plan.Through])
 	}
 	r.State, r.Reason = judge(covered, gap, r.Running, r.AtRisk, askErr)
 	return r, nil
+}
+
+// guestPatience is short, because status must also answer without the service.
+const guestPatience = 5 * time.Second
+
+func askGuest(ctx context.Context, machines vx.Machines, machine string) (*guest.Status, []string) {
+	ctx, cancel := context.WithTimeout(ctx, guestPatience)
+	defer cancel()
+	var s guest.Status
+	err := machines.Call(ctx, machine, guest.Service, guest.StatusMethod, struct{}{}, &s)
+	switch {
+	case errors.Is(err, vx.ErrNoGuestServices):
+		return nil, nil
+	case err != nil:
+		return nil, []string{"the guest service does not answer, so no base backups are taken by schedule"}
+	}
+	return &s, warnings(s)
+}
+
+func warnings(s guest.Status) (w []string) {
+	if s.DiskSize > 0 && s.DiskFree < s.DiskSize/5 {
+		w = append(w, fmt.Sprintf("only %d%% of the data disk is free", s.DiskFree*100/s.DiskSize))
+	}
+	if s.Backup.Error != "" {
+		w = append(w, "the last base backup failed: "+s.Backup.Error)
+	}
+	return w
 }
 
 // judge never calls a database protected if that is not known.

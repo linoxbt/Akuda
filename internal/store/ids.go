@@ -6,11 +6,15 @@ import (
 	"time"
 )
 
-// NewLineageID and NewDatabaseID return new IDs with a ULID in them: time first,
-// then chance.
+// These return new IDs with a ULID in them: time first, then chance.
 func NewLineageID(now time.Time) string { return "lin_" + ulid(now) }
 
 func NewDatabaseID(now time.Time) string { return "db_" + ulid(now) }
+
+// NewForkID and NewDrillID name what has no lineage of its own.
+func NewForkID(now time.Time) string { return "frk_" + ulid(now) }
+
+func NewDrillID(now time.Time) string { return "drl_" + ulid(now) }
 
 func ulid(now time.Time) string {
 	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"

@@ -13,6 +13,7 @@ COPY images/postgres/akuda.conf /etc/akuda/postgresql.conf
 COPY images/postgres/entrypoint.sh /usr/local/bin/akuda-entrypoint
 COPY images/postgres/verify.sh /usr/local/bin/akuda-verify
 COPY bin/akuda-wal /usr/local/bin/akuda-wal
+COPY bin/akuda-guest /usr/local/bin/akuda-guest
 RUN echo "include '/etc/akuda/postgresql.conf'" >>/usr/share/postgresql/postgresql.conf.sample \
   && install -d -o postgres -g postgres /run/akuda
 

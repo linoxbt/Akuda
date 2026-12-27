@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -50,7 +51,7 @@ type Report struct {
 type Timings struct {
 	Recovery float64 `json:"recovery"` // from the start until Postgres takes writes
 	Verify   float64 `json:"verify"`
-	Backup   float64 `json:"backup"`
+	Backup   float64 `json:"backup,omitempty"` // a drill takes none
 	Total    float64 `json:"total"`
 }
 
@@ -112,15 +113,10 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	}
 
 	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: store.NewLineageID(start), Target: o.Target}
-	env := map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name(), "AKUDA_RESTORE_BACKUP": plan.Backup.Name}
-	if o.Target != nil {
-		env["AKUDA_RESTORE_TARGET"] = o.Target.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
-	}
 	defer r.Machines.Close()
-	report.Machine, err = r.Machines.Create(ctx, vx.MachineSpec{
-		Name: o.Name, Lineage: report.Lineage, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
-		Env: env, Secrets: map[string]string{"WALG_LIBSODIUM_KEY": o.Key},
-	})
+	spec := r.spec(db, plan, o, report.Lineage)
+	spec.Services = guest.For(r.Gateway, r.Bucket.Name())
+	report.Machine, err = r.Machines.Create(ctx, spec)
 	if err != nil {
 		return report, fmt.Errorf("create the machine: %w", err)
 	}
@@ -134,6 +130,18 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	}
 	report.Seconds.Total = time.Since(start).Seconds()
 	return report, nil
+}
+
+// spec describes the machine to restore on.
+func (r Runner) spec(db store.Database, plan Plan, o Options, mark string) vx.MachineSpec {
+	env := map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name(), "AKUDA_RESTORE_BACKUP": plan.Backup.Name}
+	if o.Target != nil {
+		env["AKUDA_RESTORE_TARGET"] = o.Target.UTC().Format("2006-01-02 15:04:05.999999") + "+00"
+	}
+	return vx.MachineSpec{
+		Name: o.Name, Lineage: mark, CPUs: db.CPUs, Memory: db.Memory, DataDisk: db.DataDisk,
+		Env: env, Secrets: map[string]string{"WALG_LIBSODIUM_KEY": o.Key},
+	}
 }
 
 func (r Runner) finish(ctx context.Context, db store.Database, version string, plan Plan, start time.Time, report *Report) error {
@@ -152,32 +160,12 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 		return fmt.Errorf("write the machine record: %w", err)
 	}
 
-	if err := r.waitForRecovery(ctx, report.Machine); err != nil {
-		return notReached(err, plan)
+	var err error
+	if report.LastCommit, err = r.recoverAndVerify(ctx, report.Machine, plan, report.Target, start, &report.Seconds); err != nil {
+		return err
 	}
-	report.Seconds.Recovery = time.Since(start).Seconds()
-	r.Log("recovery has ended after %.0f s, verifying", report.Seconds.Recovery)
-
-	step := time.Now()
-	out, code, err := r.Machines.Exec(ctx, report.Machine, "postgres", "akuda-verify")
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrVerify, err)
-	}
-	if code != 0 {
-		return fmt.Errorf("%w: %s", ErrVerify, strings.TrimSpace(out))
-	}
-	state, err := parseState(out)
-	if err == nil {
-		report.LastCommit = state.LastCommit
-		err = checkState(state, plan, report.Target)
-	}
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrVerify, err)
-	}
-	report.Seconds.Verify = time.Since(step).Seconds()
-
 	r.Log("verified, taking the first base backup into %s", report.Lineage)
-	step = time.Now()
+	step := time.Now()
 	if err := FirstBackup(ctx, r.Machines, report.Machine); err != nil {
 		return err
 	}
@@ -191,17 +179,31 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	return nil
 }
 
-// FirstBackup takes the first base backup of a machine's lineage. Until it is
-// complete the lineage cannot be restored.
-func FirstBackup(ctx context.Context, machines vx.Machines, machine string) error {
-	out, code, err := machines.Exec(ctx, machine, "postgres", "akuda-wal", "backup")
+// recoverAndVerify waits for the end of recovery and checks what came out. A
+// restore and a drill share it, so that a drill proves something.
+func (r Runner) recoverAndVerify(ctx context.Context, machine string, plan Plan, target *time.Time, start time.Time, seconds *Timings) (lastCommit *time.Time, err error) {
+	if err := r.waitForRecovery(ctx, machine); err != nil {
+		return nil, notReached(err, plan)
+	}
+	seconds.Recovery = time.Since(start).Seconds()
+	r.Log("recovery has ended after %.0f s, verifying", seconds.Recovery)
+	step := time.Now()
+	out, code, err := r.Machines.Exec(ctx, machine, "postgres", "akuda-verify")
 	if err != nil {
-		return fmt.Errorf("the first base backup: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrVerify, err)
 	}
 	if code != 0 {
-		return fmt.Errorf("the first base backup failed: %s", tail(out, 5))
+		return nil, fmt.Errorf("%w: %s", ErrVerify, strings.TrimSpace(out))
 	}
-	return nil
+	state, err := parseState(out)
+	if err == nil {
+		err = checkState(state, plan, target)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrVerify, err)
+	}
+	seconds.Verify = time.Since(step).Seconds()
+	return state.LastCommit, nil
 }
 
 // waitForRecovery returns nil once Postgres accepts writes.

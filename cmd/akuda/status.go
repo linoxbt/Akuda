@@ -48,6 +48,9 @@ func runStatus(ctx context.Context, name string, args []string) {
 	}
 	line("machine", "%s, %s", r.Machine, running)
 	line("lineage", "%s", r.Lineage)
+	if g := r.Guest; g != nil && g.DiskSize > 0 {
+		line("disk", "%.1f of %.1f GiB free", float64(g.DiskFree)/(1<<30), float64(g.DiskSize)/(1<<30))
+	}
 	if r.Port == nil {
 		line("port", "none")
 	} else {
@@ -56,5 +59,8 @@ func runStatus(ctx context.Context, name string, args []string) {
 			to = r.Port.To.Machine
 		}
 		line("port", "%s, to %s, open to %s", address(*r.Port), to, callers(*r.Port))
+	}
+	for _, w := range r.Warnings {
+		line("warning", "%s", w)
 	}
 }

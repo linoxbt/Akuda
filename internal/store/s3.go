@@ -171,6 +171,19 @@ func (b *Bucket) putSmall(ctx context.Context, key string, body []byte, conditio
 	return answerError("put "+key, resp.StatusCode, answer)
 }
 
+func (b *Bucket) delete(ctx context.Context, key string) error {
+	resp, err := b.Do(ctx, Request{Method: http.MethodDelete, Key: key})
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxRecord))
+	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent {
+		return nil
+	}
+	return answerError("delete "+key, resp.StatusCode, answer)
+}
+
 func answerError(what string, status int, body []byte) error {
 	err := fmt.Errorf("%s: bucket answered %d %s", what, status, ErrorCode(body))
 	if status >= 500 || status == http.StatusTooManyRequests {

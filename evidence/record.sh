@@ -19,7 +19,7 @@ versions() {
   echo "system:       $(. /etc/os-release; echo "$PRETTY_NAME"), kernel $(uname -r), $(nproc) CPUs, $(curl -s -m 2 -H Metadata-Flavor:Google http://169.254.169.254/computeMetadata/v1/instance/machine-type | sed 's|.*/||')"
   echo "go:           $(go version | cut -d' ' -f3)"
   echo "gateway:      $(revision /opt/akuda/akuda-gateway), as it runs on the server"
-  for p in akuda akuda-wal writer; do printf '%-13s %s\n' "$p:" "$(revision bin/$p)"; done
+  for p in akuda akuda-wal akuda-guest writer; do printf '%-13s %s\n' "$p:" "$(revision bin/$p)"; done
   echo "wal-g:        $(spike/bin/wal-g --version | tr '\t' ' ')"
   echo "postgres:     $(sed -n 's/^FROM //p' images/postgres/Dockerfile)"
 }

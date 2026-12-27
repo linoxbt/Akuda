@@ -16,6 +16,8 @@ import (
 	"syscall"
 
 	"github.com/linoxbt/akuda/internal/create"
+	"github.com/linoxbt/akuda/internal/fork"
+	"github.com/linoxbt/akuda/internal/pending"
 	"github.com/linoxbt/akuda/internal/restore"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
@@ -24,6 +26,9 @@ import (
 const usage = `usage:
   akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] [--from CIDR]... [--kit FILE] [--kit-saved] [--json]
   akuda status NAME [--json]
+  akuda backup NAME [--json]
+  akuda fork NAME --name FORK [--from CIDR]... [--json]
+  akuda drill NAME --kit FILE [--at TIME] [--json]
   akuda restore NAME --latest  --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
   akuda restore NAME --at TIME --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
 
@@ -64,6 +69,12 @@ func main() {
 		runCreate(ctx, name, args)
 	case "status":
 		runStatus(ctx, name, args)
+	case "backup":
+		runBackup(ctx, name, args)
+	case "fork":
+		runFork(ctx, name, args)
+	case "drill":
+		runDrill(ctx, name, args)
 	case "restore":
 		runRestore(ctx, name, args)
 	default:
@@ -148,7 +159,8 @@ func exitCode(err error) int {
 	case errors.As(err, &outside):
 		return exitBadInput
 	case errors.As(err, &gap), errors.Is(err, restore.ErrNoBackup), errors.Is(err, store.ErrConflict),
-		errors.Is(err, create.ErrExists), errors.Is(err, create.ErrBusy):
+		errors.Is(err, create.ErrExists), errors.Is(err, create.ErrBusy), errors.Is(err, pending.ErrBusy),
+		errors.Is(err, fork.ErrNotRunning):
 		return exitNotNow
 	case errors.Is(err, store.ErrNotFound):
 		return exitNotFound
