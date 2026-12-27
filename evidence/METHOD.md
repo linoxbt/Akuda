@@ -7,7 +7,8 @@ refuses to run if the tree differs from the commit.
 
 ## Which build was tested
 
-The commit IDs here and in the outputs are from before the history was rewritten.
+The commit IDs of Phases 0 to 4, here and in the outputs, are from before the history
+was rewritten.
 [commits.md](commits.md) gives the ID of each on `main`.
 
 | Phase | Programs, gateway and boot disk | Note |
@@ -16,6 +17,7 @@ The commit IDs here and in the outputs are from before the history was rewritten
 | 3 | `848824b` | |
 | 4 | `9201eb9` | `create` and F5 were recorded at `ba37c55`, which changes only the tests' cleanup and the spec |
 | 4, F10 | `316ed45` | Both servers ran this build |
+| 5, F8 | `38a896b`, then `837b570` | IDs of `main`. The lost server had the first, the new one the second. They differ only in the test script and in `evidence/` |
 
 ## Older runs
 
@@ -35,6 +37,14 @@ the loss of power had left in a log. The second one passed. Neither is kept.
 
 In F10, the old server's own kernel switches the power off at once, without a
 shutdown and without writing anything out. Somebody starts it again by hand.
+
+In F8, [readme.py](../test/failure/readme.py) takes the command blocks out of the
+README and pastes them into a terminal on the new server. Two things are not from the
+README: on the server to be lost, one line loads the settings, and the example time
+after `--at` is replaced. "gateway" in the header is the one on the server that ran the
+test, which F8 does not use. Google Cloud shuts a server down when it deletes it, so
+the writer could still commit for about 30 s after the order. F10 covers a sudden loss
+of power.
 
 In Phase 2, the output lines that begin with `$` shorten the paths of the program,
 the kit and the log.

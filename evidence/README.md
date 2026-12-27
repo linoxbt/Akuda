@@ -5,20 +5,21 @@ alone? This page shows what has been tested, how it went and what is still open.
 
 | | Score |
 | --- | --- |
-| Failure tests | **9 of 10 passed.** F8, a restore on a clean server, is open |
+| Failure tests | **10 of 10 passed** |
 | Holes in restored data | **0**, in every restore that was verified |
-| Writes lost with `--latest` when a database is destroyed under load | **3.0 to 7.6 s**, in 4 recorded runs |
+| Writes lost with `--latest` when a database is destroyed under load | **1.5 to 7.6 s**, in 5 recorded runs |
+| From a deleted server to a verified database on a brand-new one | **281 s**, installation included |
 | Rows lost when restoring to a chosen time | **0**, `--at` |
 | Time to restore a small test database | **26.3 s** `--latest`, **22.4 s** `--at` |
 | Writes by a fork that reached its parent's archive | **0** |
 | Secrets in the files or the history | **0** |
 
 All passes are from real virtax machines, the real gateway and a real R2 bucket, on
-Google Cloud `n2-standard-4` servers, on 2026-12-27. F10 used two servers, the other
+Google Cloud `n2-standard-4` servers, on 2026-12-27. F8 used new servers, F10 two, and the other
 tests one. Unit tests and rehearsals are marked. The times are from
 [this run](phase-4/phase2-again.txt). The loss was 7.56 s in [Phase 2](phase-2/phase2.txt),
-7.30 s in [Phase 3](phase-3/phase2-again.txt), 7.25 s in [Phase 4](phase-4/phase2-again.txt)
-and 2.97 s in [F10](phase-4/f10.txt).
+7.30 s in [Phase 3](phase-3/phase2-again.txt), 7.25 s in [Phase 4](phase-4/phase2-again.txt),
+2.97 s in [F10](phase-4/f10.txt) and 1.45 s in [F8](phase-5/f8-part-2.txt).
 
 ## Progress
 
@@ -29,7 +30,7 @@ and 2.97 s in [F10](phase-4/f10.txt).
 | 2 | Data comes back | ✅ Complete |
 | 3 | Ownership: create, recovery kit, status | ✅ Complete |
 | 4 | Forks and drills | ✅ Complete |
-| 5 | Clean server, benchmarks | ⬜ Not started |
+| 5 | Clean server, benchmarks | 🟨 Clean server done, benchmarks open |
 
 ## Failure tests
 
@@ -42,7 +43,7 @@ and 2.97 s in [F10](phase-4/f10.txt).
 | F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-4/f5-again.txt) |
 | F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 13,823 rows meanwhile. 15,845 of 15,845 restored | [output](phase-4/f6.txt) |
 | F7 | The gateway stops during a restore | ✅ Pass | Nothing is promoted. After a 31 s outage the restore goes on, 0 rows lost | [output](phase-4/f7.txt) |
-| F8 | The server is deleted, and a clean one takes over | ⬜ Open | Not run, planned for Phase 5 | |
+| F8 | The server is deleted, and a clean one takes over | ✅ Pass | Google Cloud deletes the server and its disk under a writer. On a new server from the stock image, the README is followed word for word: ready after 207 s, restored in 32.6 s, 1.45 s lost, 0 holes. `--at` loses 0 rows | [loss](phase-5/f8-part-1.txt), [recovery](phase-5/f8-part-2.txt) |
 | F9 | A time outside the window is asked for | ✅ Pass | Refused with the window, and nothing is made | [output](phase-4/f9-again.txt) |
 | F10 | A server loses its power under load, and comes back after the restore | ✅ Pass | Restored on a second server in 28.1 s, with 2.97 s lost and 0 holes. The old server came back 13 minutes later and wrote only to its old lineage. The new one refused it with 403 | [output](phase-4/f10.txt) |
 
@@ -70,8 +71,8 @@ and 2.97 s in [F10](phase-4/f10.txt).
 
 ## Not proven yet
 
-- **A clean server.** F8 is open. In every restore so far, virtax, the gateway and
-  the boot disk were ready on the server that took over.
+- **Other clouds and systems.** F8's new servers were all Google Cloud `n2-standard-4`
+  with Ubuntu 26.04. A script pasted the README's commands, not a person new to Akuda.
 - **The public port.** It is set up and limited to one address, but nobody has
   connected from another computer. Connections have no TLS.
 - **Large databases.** The restore times above are for a few thousand rows.
@@ -114,6 +115,9 @@ the bucket or let a machine do what it may not. Times are UTC.
 | Create, 16:22, [output](phase-4/earlier/create-failed-port-counted.txt) | The test did not expect the port that `create` adds | Expect exactly that port |
 | Phase 2, 16:35, [output](phase-4/earlier/phase2-failed-beside-f5.txt) | It counted the processes of F5, which ran beside it | Record it alone |
 | Create and F5, 16:32 and 16:35, [create](phase-4/earlier/create-left-a-record.txt), [F5](phase-4/earlier/f5-left-copies.txt) | They passed, but said that nothing was left in the bucket while 81 objects were. The Create run of 16:22 had left one more | The cleanup finds them, and they are deleted |
+| F8, 20:42, [output](phase-5/earlier/f8-part-1-exit-code.txt) | All checks passed, but the exit code was 1: the script's end tried to stop a tunnel that had died with the server | Ignore a tunnel that is gone. All of F8 was run again |
+| F8, 20:47, [output](phase-5/earlier/f8-left-an-object.txt) | The recovery worked, with 2.72 s lost and 0 holes, but one object was left in the bucket: the record of a fork that had died with the server | Note every machine before the loss. All of F8 was run again |
+| F8, 20:55, [output](phase-5/earlier/f8-unbound-variable.txt) | A missing quote in the notes of part 1 stopped part 2 before it made anything | Quote them. Part 2 was run again on the same loss |
 | Phase 3, all runs | They checked the server for leftovers but not the bucket, where 111 of their objects were | Check both. The objects are deleted |
 
 ## All outputs
@@ -123,6 +127,7 @@ the bucket or let a machine do what it may not. Times are UTC.
 - **Phase 2:** [Phase 2](phase-2/phase2.txt), which lost 7.56 s with `--latest` and 0 rows with `--at`, with 0 holes in both
 - **Phase 3:** [create](phase-3/create.txt), [F1](phase-3/f1.txt), [F4](phase-3/f4.txt), [F5](phase-3/f5.txt), [F6](phase-3/f6.txt), [F7](phase-3/f7.txt), [F9](phase-3/f9.txt), [Phase 1 again](phase-3/phase1-again.txt), [Phase 2 again](phase-3/phase2-again.txt), [boot disk](phase-3/boot-disk.txt), [unit tests](phase-3/unit-tests.txt)
 - **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
+- **Phase 5:** F8, [part 1](phase-5/f8-part-1.txt) and [part 2](phase-5/f8-part-2.txt)
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is

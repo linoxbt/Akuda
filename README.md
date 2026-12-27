@@ -2,13 +2,14 @@
 
 Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev): when a
 server dies, one command brings the database back on another one, as of its last
-archived second or a time you choose. In our recorded tests that took **20 to 28
-seconds** for a small database and lost **3.0 to 7.6 seconds** of writes, with
+archived second or a time you choose. In our recorded tests that took **20 to 33
+seconds** for a small database and lost **1.5 to 7.6 seconds** of writes, with
 **no holes** and **no write by a fork** in its parent's backups.
 
-**9 of 10 failure tests pass** on real virtax servers and Cloudflare R2. The tenth,
-F8, a restore on a clean server, is **not proven yet**. The [scorecard](evidence/README.md)
-has every result with its full output.
+**10 of 10 failure tests pass** on real virtax servers and Cloudflare R2. In the hardest
+one, the server is deleted with its disk. **4 minutes and 41 seconds** after asking for
+a new one, the database was back and verified, and that includes installing everything.
+The [scorecard](evidence/README.md) has every result with its full output.
 
 > This is a first draft. "Not proven yet" marks everything that no recorded test shows.
 
@@ -22,7 +23,7 @@ has every result with its full output.
 | `akuda-gateway` | The only program with the bucket's keys. Decides who may read and write which backups |
 | `akuda-guest` | Runs beside each database: takes backups, and switches archiving off in a fork |
 | `akuda-wal` | Moves Postgres's change log (WAL), and never mistakes an outage for the end of a backup |
-| Tests | Nine failure tests so far, and a writer and verifier that count what was lost |
+| Tests | Ten failure tests, and a writer and verifier that count what was lost |
 
 **Third-party:** virtax 0.1.23 runs the machines. Postgres 17.12 is the database.
 [WAL-G](https://github.com/wal-g/wal-g) 3.0.10 packs, encrypts and unpacks the
@@ -52,8 +53,9 @@ flowchart LR
 
 ## Quick start
 
-**Not proven yet as a whole.** Each step has worked on our two servers, but nobody
-has followed this list on a clean server. That is test F8.
+This list works on a clean server: [test F8](evidence/phase-5/f8-part-2.txt) pasted
+these exact commands into a terminal on new servers made from the stock Ubuntu image.
+Steps 1 to 4 took 3.5 minutes there.
 
 You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB
 disk, a user with passwordless `sudo`, and an R2 bucket with a key limited to it. On
@@ -72,7 +74,7 @@ git clone https://github.com/linoxbt/Akuda.git ~/akuda && cd ~/akuda && make bui
 **2. virtax**
 
 ```bash
-# Both of our Google Cloud servers have this setting. We have not tested without it.
+# All of our Google Cloud servers have this setting. We have not tested without it.
 echo 'net.ipv4.conf.all.rp_filter = 2' | sudo tee /etc/sysctl.d/61-rp-filter.conf && sudo sysctl -q --system
 
 # The installer works over SSH, also from the server to itself.
@@ -166,10 +168,11 @@ Each result links to its recorded output.
 
 | Measured | Result | Proof |
 | --- | --- | --- |
-| Writes lost with `--latest`, database destroyed under load | 7.56 s, 7.30 s, 7.25 s and 2.97 s, 0 holes | [1](evidence/phase-2/phase2.txt), [2](evidence/phase-3/phase2-again.txt), [3](evidence/phase-4/phase2-again.txt), [4](evidence/phase-4/f10.txt) |
-| Rows lost with `--at`, up to the chosen time | 0 in 3 of 3 runs | the first three above |
-| Time to restore, `--latest` | 23.7 s, 24.8 s, 26.3 s and 28.1 s | the same four |
-| Time to restore, `--at` | 20.0 s, 21.0 s and 22.4 s | the first three above |
+| Writes lost with `--latest`, database destroyed under load | 7.56 s, 7.30 s, 7.25 s, 2.97 s and 1.45 s, 0 holes | [1](evidence/phase-2/phase2.txt), [2](evidence/phase-3/phase2-again.txt), [3](evidence/phase-4/phase2-again.txt), [4](evidence/phase-4/f10.txt), [5](evidence/phase-5/f8-part-2.txt) |
+| Rows lost with `--at`, up to the chosen time | 0 in 4 of 4 runs | 1, 2, 3 and 5 above |
+| Time to restore, `--latest` | 23.7 s, 24.8 s, 26.3 s, 28.1 s and 32.6 s | the same five |
+| Time to restore, `--at` | 20.0 s, 21.0 s, 22.4 s and 24.9 s | 1, 2, 3 and 5 above |
+| From no server to a verified database, with virtax and Akuda installed on the way | 281 s | [F8](evidence/phase-5/f8-part-2.txt) |
 | A fork's writes that reached its parent's archive | 0 | [F2](evidence/phase-4/f2.txt), [F3](evidence/phase-4/f3.txt) |
 | Restore of 1 GB and 5 GB, `pgbench`, fork time, storage per hour | **Not proven yet** | |
 
@@ -191,18 +194,18 @@ F6 and F7 stop the gateway for every database, so run those alone.
 | F5 | A WAL segment is corrupted | [Pass](evidence/phase-4/f5-again.txt): the restore fails, and no port leads to it | `test/failure/f5.sh` |
 | F6 | The gateway is away for 5 minutes | [Pass](evidence/phase-4/f6.txt): 15,845 of 15,845 rows restored | `test/failure/f6.sh` |
 | F7 | The gateway stops during a restore | [Pass](evidence/phase-4/f7.txt): nothing is promoted early | `test/failure/f7.sh` |
-| F8 | The server is deleted, and a clean one takes over | **Not proven yet** | |
+| F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-5/f8-part-1.txt), [the recovery](evidence/phase-5/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
 | F9 | A time outside the window is asked for | [Pass](evidence/phase-4/f9-again.txt): refused, with the window | `test/failure/f9.sh` |
 | F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-4/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
 | Drill | A test restore that removes itself | [Pass](evidence/phase-4/drill.txt) | `make virtax-drill` |
 
-F10 needs a second server and somebody to start it again; the script's first lines say
-what it expects there. Failed runs are kept too, with [what fixed them](evidence/README.md#runs-that-failed).
+F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and
+somebody to start it again. The first lines of both scripts say what they expect. Failed runs are kept too, with [what fixed them](evidence/README.md#runs-that-failed).
 
 ## Limits
 
 - **The last seconds are lost.** Writes that were not archived when the server died are
-  gone: 3.0 to 7.6 seconds in our runs. WAL is sent at least every 10 seconds.
+  gone: 1.5 to 7.6 seconds in our runs. WAL is sent at least every 10 seconds.
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **A restored database is unprotected until its first new backup is done.** `akuda
   restore` waits for that backup before it opens the port.

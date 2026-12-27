@@ -195,7 +195,7 @@ command = ["/bin/akuda-guest"]
 hooks = ["before-capture", "after-start-from-point"]
 ```
 
-Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server and the guest service from a file on the machine's own boot disk (both see the files of where they run, because virtax does not change their root), and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. `akuda` finds that disk by its ID in `AKUDA_PG_DISK`. A clean server needs the public images.
+Until the images are public, `deploy/cluster.toml.example` starts the gateway from a file on the server and the guest service from a file on the machine's own boot disk (both see the files of where they run, because virtax does not change their root), and `deploy/postgres-disk.sh` makes the Postgres boot disk from the stock image by the Dockerfile's steps. `akuda` finds that disk by its ID in `AKUDA_PG_DISK`. F8 showed that a clean server works this way too, without the public images.
 
 ### Postgres settings
 
@@ -544,7 +544,8 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 31, 2026 Numbers**
 
-- [ ] F8 on a clean server, benchmarks, `RESULTS.md`
+- [x] F8 on a clean server
+- [ ] Benchmarks, `RESULTS.md`
 - [ ] Disk engine, only if the gate opened
 - [ ] Feature freeze tonight
 
