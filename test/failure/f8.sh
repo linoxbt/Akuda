@@ -13,13 +13,13 @@
 # and runs on a third computer. It only ever deletes OLD.
 : "${F8_STATE:?}"
 . "$(dirname "$0")/lib.sh"
-CODE=0; trap 'CODE=$?; [[ -z "$writer" ]] || kill $writer 2>/dev/null; [[ -z "$tunnel" ]] || kill $tunnel 2>/dev/null; rm -rf "$TMP"; exit $CODE' EXIT
+CODE=0; trap 'CODE=$?; kill $writer $tunnel 2>/dev/null || true; rm -rf "$TMP"; exit $CODE' EXIT
 tunnel=
 mkdir -p "$F8_STATE"; chmod 700 "$F8_STATE"
 LOG=$F8_STATE/rows.log KIT=$F8_STATE/shop.recovery.json PROGRESS=$F8_STATE/progress.log
 ZONE=europe-west1-b IMAGE=ubuntu-2604-resolute-amd64-v20261222
 gc() { gcloud compute "$@" --quiet; }
-exists() { [[ -n "$(gc "$1" list --filter="name=$2" --format='value(name)')" ]]; }
+there() { gc "$1" list --filter="name=$2" --format='value(name)' | wc -l; } # instances|disks NAME: how many
 record() { operator GET "/akuda/v1/databases/$1.json"; } # DATABASE-ID
 owner() { operator GET "/akuda/v1/lineages/$1/meta.json" | jq -r .owner_machine; }
 . "$F8_STATE/ids" 2>/dev/null || true # DB, OLDLIN, FORKDB, OLDM once `lose` has run
@@ -27,7 +27,7 @@ owner() { operator GET "/akuda/v1/lineages/$1/meta.json" | jq -r .owner_machine;
 # connect MACHINE SSH-ARGS...: a tunnel to its Postgres, as DATABASE_URL.
 connect() {
   local m=$1 host local; shift
-  [[ -z "$tunnel" ]] || { kill $tunnel; wait $tunnel 2>/dev/null || true; }
+  [[ -z "$tunnel" ]] || { kill $tunnel 2>/dev/null; wait $tunnel 2>/dev/null; } || true
   host=$(ssh -n "$@" ". ~/akuda-env.sh && vx machine get $m --json" | jq -r '.shape.devices[] | select(.kind == "net").address')
   local=$((20000 + RANDOM % 10000))
   ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=2 -o ServerAliveCountMax=2 -L "127.0.0.1:$local:$host:5432" "$@" & tunnel=$!
@@ -55,8 +55,8 @@ lose() {
   reach 1000; sleep 30
   at=$(rows); echo "\$ gcloud compute instances delete $old --zone $ZONE --delete-disks=all --quiet     ($(utc), $at rows so far)"
   gc instances delete "$old" --zone $ZONE --delete-disks=all 2>&1 | show
-  check "the server is gone from Google Cloud" no "$(yes_no exists instances "$old")"
-  check "its disk is gone" no "$(yes_no exists disks "$old")"
+  check "servers named $old in Google Cloud" 0 "$(there instances "$old")"
+  check "disks named $old" 0 "$(there disks "$old")"
   check "the writer was still trying" yes "$(yes_no kill -0 $writer)"
   at=$(rows); sleep 5; check "rows confirmed after that" 0 $(($(rows) - at))
   stop_writer
@@ -88,8 +88,8 @@ ssh_new() { NEW=(-i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o 
 
 recover() {
   local new=$1 start ready
-  check "the old server, $OLD, is still gone" no "$(yes_no exists instances "$OLD")"
-  check "there is no $new yet" no "$(yes_no exists instances "$new")"; [[ $failed == 0 ]] || exit 1
+  check "servers and disks named $OLD, the lost one" "0 0" "$(there instances "$OLD") $(there disks "$OLD")"
+  check "servers named $new before this" 0 "$(there instances "$new")"; [[ $failed == 0 ]] || exit 1
   local public; public=$(cd / && env -u GH_TOKEN -u GITHUB_TOKEN GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/linoxbt/Akuda.git refs/heads/main | cut -f1)
   check "the README here is the public one, by the commit of main" "$public" "$(git rev-parse HEAD)"
   # A time in the middle of the writer's run, for --at.
