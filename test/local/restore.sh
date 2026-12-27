@@ -25,7 +25,6 @@ archive_all() { # VM
 show() { cat "$TMP/$1.err" "$TMP/$1.out" | cut -c1-400 | sed 's/^/      /'; }
 # owned MACHINE: the lineage that its record names.
 owned() { operator GET /akuda/v1/machines/${M}_$1.json | grep -o '"own":"[^"]*"' | cut -d'"' -f4; }
-current() { operator GET /akuda/v1/databases/$DB.json | grep -o '"current_lineage":"[^"]*"' | cut -d'"' -f4; }
 field() { grep -o "\"$2\":\"[^\"]*\"" "$TMP/$1.out" | head -1 | cut -d'"' -f4; }
 
 echo "--- history: rows 1-100, backup, 101-200, time T, 201-300, backup, 301-400"

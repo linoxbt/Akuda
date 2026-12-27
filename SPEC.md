@@ -299,7 +299,7 @@ With `--at`, Postgres needs to see a commit after the target. If the database wa
 | 74, file not in archive | 1 | Normal end of recovery |
 | Anything else, after 5 retries | 255 | Recovery aborts, nothing is promoted |
 
-Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. Test F7 must still confirm it in a full restore.
+Postgres documents that shell-level failures such as “command not found” abort recovery. Exit 255 does the same on Postgres 17.12 in a local check, while exit 1 promotes. A local rehearsal of F7 showed the same in a full restore; the run on virtax still has to confirm it.
 
 ### Drill
 
@@ -404,6 +404,11 @@ Each test is a script that builds its own database, breaks one thing, checks the
 | F8 | Delete the server | Full restore on a clean server |
 | F9 | Ask for a time outside the window | Refused, with the valid window printed |
 | F10 | Bring the old server back after a restore | It writes only to its old lineage. The new one is untouched |
+
+**What the rehearsals showed** (`make local-failure`, without virtax):
+
+- **F1:** a kill has to come after bytes of the segment have arrived, or it only hits WAL-G’s check for an existing object. The gateway’s log shows which it was.
+- **F5:** an object swapped for another segment’s object decrypts without an error, and Postgres takes it for the end of the WAL and starts. The restore still fails, because Akuda checks that recovery reached the newest archived segment. So the port may be routed only after that check.
 
 **Unit tests:** every row of the gateway policy table, path tricks (`..`, `%2f`, double slashes), wrapper exit codes, and window calculation.
 

@@ -4,15 +4,6 @@
 # A local check, not a final result: see lib.sh.
 . "$(dirname "$0")/lib.sh"
 
-LOG=$TMP/rows.log
-url() { echo "postgres://postgres:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/postgres?sslmode=disable"; }
-# verify VM ARGS...: prints the exit code. The result goes to $TMP/result.
-verify() { local vm=$1 code=0; shift; DATABASE_URL=$(url $vm) bin/writer verify --log "$LOG" "$@" >"$TMP/result" 2>&1 || code=$?; echo $code; }
-result() { sed 's/^/      /' "$TMP/result"; }
-value() { grep "^$1  " "$TMP/result" | sed "s/^$1 *//"; }
-rows() { wc -l <"$LOG"; }
-reach() { local n=$1; until [[ $(rows) -ge $n ]]; do sleep 0.1; done; }
-
 stack_up
 put_lineage $LIN_A owner
 put_machine owner $LIN_A
@@ -21,8 +12,7 @@ add_pg owner $IMAGE
 within 40 started owner
 
 echo "--- the writer rides out a restart of Postgres"
-touch "$LOG"
-DATABASE_URL=$(url owner) bin/writer write --log "$LOG" --every 5ms >"$TMP/writer.out" 2>&1 & writer=$!
+start_writer 5ms
 reach 200
 docker restart -t 10 $P-owner >/dev/null
 N=$(rows); reach $((N + 100))
@@ -34,8 +24,7 @@ sleep 14 # longer than archive_timeout
 docker kill $P-owner >/dev/null
 sleep 1
 check "writer keeps trying" yes "$(kill -0 $writer 2>/dev/null && echo yes || echo no)"
-kill $writer; code=0; wait $writer || code=$?
-check "writer stops when asked" 0 $code
+stop_writer
 tail -2 "$TMP/writer.out" | cut -c1-150 | sed 's/^/      /'
 echo "      $(rows) rows confirmed"
 

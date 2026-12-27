@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev images test local local-r2
+.PHONY: build build-dev images test local local-r2 local-failure
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -35,3 +35,9 @@ local-r2: images build-dev
 	AKUDA_TEST_R2=1 test/local/backup.sh
 	AKUDA_TEST_R2=1 test/local/restore.sh
 	AKUDA_TEST_R2=1 test/local/measure.sh
+
+# F1, F4, F5, F6, F7 and F9 on this machine, at the same time, in about 7
+# minutes. Rehearsals: the results that count come from virtax. Set
+# AKUDA_TEST_R2=1 to use the real bucket.
+local-failure: images build-dev
+	test/local/failures.sh

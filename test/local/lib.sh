@@ -49,7 +49,7 @@ cleanup() {
     for key in $(keys "akuda/v1/machines/${M}_"); do
       lineages+=" $(operator GET "/$key" | grep -o '"own":"lin_[0-9A-Z]*"' | cut -d'"' -f4)"
     done
-    for prefix in $(printf 'akuda/v1/lineages/%s/ ' $(tr ' ' '\n' <<<"$lineages" | sort -u)) akuda/v1/databases/$DB.json akuda/v1/machines/${M}_; do
+    for prefix in $(printf 'akuda/v1/lineages/%s/ ' $(tr ' ' '\n' <<<"$lineages" | sort -u)) akuda/v1/databases/$DB akuda/v1/machines/${M}_; do
       for key in $(keys "$prefix"); do operator DELETE "/$key" >/dev/null && n=$((n + 1)); done
     done
     echo "removed the $n objects of this run from the bucket"
@@ -83,7 +83,11 @@ stack_up() {
   echo "--- bucket: $WHERE"
   # The VMs' network has no way out, like egress "none". The gateway runs on the
   # host and listens on the host's address in it, as a virtax host service does.
-  docker network create --internal --subnet $SUBNET.0/24 --gateway $SUBNET.1 $P-vms >/dev/null
+  # Another run can have the same subnet.
+  until docker network create --internal --subnet $SUBNET.0/24 --gateway $SUBNET.1 $P-vms >/dev/null 2>"$TMP/net.err"; do
+    grep -qi overlap "$TMP/net.err" || { cat "$TMP/net.err"; return 1; }
+    SUBNET=172.31.$((RANDOM % 200 + 20)); GW=http://$SUBNET.1:9000
+  done
   docker build -q -t $P-gw:dev --build-arg BINARY=akuda-gateway-dev -f images/gateway/Dockerfile . >/dev/null
   if [[ "${AKUDA_TEST_R2:-}" != 1 ]]; then
     docker run -d --name $P-s3 -p "${R2_ENDPOINT#http://}:9000" -e ROOT_ACCESS_KEY=$R2_KEY_ID -e ROOT_SECRET_KEY="$R2_SECRET" \
@@ -128,9 +132,10 @@ wal() { local name=$1 code=0; shift; docker exec -u postgres $P-$name akuda-wal 
 # put_lineage LINEAGE OWNER
 put_lineage() { operator PUT /akuda/v1/lineages/$1/meta.json --data-binary "{\"id\":\"$1\",\"owner_machine\":\"${M}_$2\"}"; }
 
-# put_database LINEAGE FROM: the record of the database "shop".
+# put_database LINEAGE FROM [ID]: the record of a database called "shop".
 put_database() {
-  operator PUT /akuda/v1/databases/$DB.json --data-binary "{\"id\":\"$DB\",\"name\":\"shop\",\"pg_major\":17,\"cpus\":1,\"memory\":\"1G\",\"data_disk\":\"20G\",\"current_lineage\":\"$1\",\"history\":[{\"lineage\":\"$1\",\"from\":\"$2\"}]}"
+  local id=${3:-$DB}
+  operator PUT /akuda/v1/databases/$id.json --data-binary "{\"id\":\"$id\",\"name\":\"shop\",\"pg_major\":17,\"cpus\":1,\"memory\":\"1G\",\"data_disk\":\"20G\",\"current_lineage\":\"$1\",\"history\":[{\"lineage\":\"$1\",\"from\":\"$2\"}]}"
 }
 
 # akuda ARGS...: the CLI as the operator runs it, with Docker for virtax.
@@ -150,4 +155,51 @@ put_machine() {
   local read=[] until=null
   if [[ $# -gt 2 ]]; then read="[\"$3\"]"; until="\"${4:-$(date -u -d '+6 hours' +%FT%TZ)}\""; fi
   operator PUT /akuda/v1/machines/${M}_$1.json --data-binary "{\"machine\":\"${M}_$1\",\"own\":\"$2\",\"read\":$read,\"read_until\":$until}"
+}
+
+# current [ID]: the lineage that the database record names.
+current() { operator GET /akuda/v1/databases/${1:-$DB}.json | grep -o '"current_lineage":"[^"]*"' | cut -d'"' -f4; }
+machines() { keys akuda/v1/machines/${M}_ | wc -l; }
+
+# shop_up DOCKER-ARGS...: the database "shop" on the machine owner, with a
+# finished first backup.
+shop_up() {
+  stack_up
+  put_lineage $LIN_A owner
+  put_machine owner $LIN_A
+  put_database $LIN_A "$(date -u +%FT%TZ)"
+  add_pg owner "$@" $IMAGE
+  within 60 started owner
+  sql "create extension pgcrypto; create table bulk (b bytea)" >/dev/null
+  check "first backup" 0 "$(wal owner backup)"
+}
+# segment MEGABYTES: writes that much random data, ends the segment and prints
+# its name.
+segment() {
+  sql "insert into bulk select gen_random_bytes(1024) from generate_series(1, $1 * 1000)" >/dev/null
+  local name; name=$(sql "select pg_walfile_name(pg_current_wal_lsn())")
+  sql "select pg_switch_wal()" >/dev/null
+  echo $name
+}
+gateway_log() { docker logs $P-gw 2>&1; }
+
+# The writer and its verifier.
+LOG=$TMP/rows.log
+url() { echo "postgres://postgres:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/postgres?sslmode=disable"; }
+start_writer() { # PAUSE
+  touch "$LOG"
+  DATABASE_URL=$(url owner) bin/writer write --log "$LOG" --every $1 >"$TMP/writer.out" 2>&1 & writer=$!
+}
+stop_writer() { local code=0; kill $writer; wait $writer || code=$?; check "writer stops when asked" 0 $code; }
+# verify VM ARGS...: prints the exit code. The result goes to $TMP/result.
+verify() { local vm=$1 code=0; shift; DATABASE_URL=$(url $vm) bin/writer verify --log "$LOG" "$@" >"$TMP/result" 2>&1 || code=$?; echo $code; }
+result() { sed 's/^/      /' "$TMP/result"; }
+value() { grep "^$1  " "$TMP/result" | sed "s/^$1 *//"; }
+rows() { wc -l <"$LOG"; }
+reach() { local n=$1; until [[ $(rows) -ge $n ]]; do sleep 0.1; done; }
+
+# finish: ends a test, with what is needed to see why it failed.
+finish() {
+  [[ $failed == 0 ]] || { echo "--- log"; tail -n 8 "$TMP"/*.err "$TMP"/writer.out 2>/dev/null; docker logs --tail 15 $P-owner 2>&1; gateway_log | grep -v '"INFO"' | tail -5 | cut -c1-400; }
+  exit $failed
 }
