@@ -54,6 +54,7 @@ for path in outputs:
         checked += 1
         holes += int(re.search(r"holes +(\d+)", result)[1]); changed += int(re.search(r"changed rows +(\d+)", result)[1])
     refused += len(re.findall(r"^ok +a direct PUT.*403 Forbidden$", body, re.M))
+if holes or changed: bad.append(f"a restored database has {holes} holes and {changed} changed rows")
 earlier = list(Path("evidence").glob("phase-*/earlier/*.txt"))
 tests = sorted(passed, key=lambda t: int(t[1:]))
 if tests != [f"F{n}" for n in range(1, 11)]: bad.append(f"not all of F1 to F10 have passed: {' '.join(tests)}")
