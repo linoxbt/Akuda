@@ -1,0 +1,73 @@
+test:         How long a fork takes, and how long its parent waits
+command:      test/bench/fork.sh
+directory:    the root of the repo
+commit:       6f828aac6af1c65eb4d1d76cbfdf8ac75df6f20d
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f22b956feb8, sha256 139d50f2b003fd62..., as it runs on the server
+akuda:        commit 1f22b956feb8, sha256 f24faff5f025254c...
+akuda-wal:    commit 1f22b956feb8, sha256 ea263958df3e39ab...
+akuda-guest:  commit 1f22b956feb8, sha256 67496662d8189abf...
+writer:       commit 1f22b956feb8, sha256 9b1a0f716bec4943...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T00:28:40.943Z
+=== output, stdout and stderr
+--- database fork-8889-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create fork-8889-shop --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAX0S9MY8RB7SENNXXXD9CB7, machine mch_6add8f60be0eeed8e00c, lineage lin_01MAX0S9T84QEF54VVTJ5QHHTP, 14.4 s
+ok    programs in the machine are those of this build: yes
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+--- light: a client commits 100 rows a second
+      run 1: akuda fork 13.8 s, first query answered after 13.9 s. Longest commit of the parent: 73 ms in the 15 s before (1465 commits), 365 ms during the fork (1399 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 2: akuda fork 9.9 s, first query answered after 10.0 s. Longest commit of the parent: 221 ms in the 15 s before (1499 commits), 257 ms during the fork (976 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 3: akuda fork 9.6 s, first query answered after 9.6 s. Longest commit of the parent: 228 ms in the 15 s before (1607 commits), 292 ms during the fork (934 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 4: akuda fork 9.4 s, first query answered after 9.4 s. Longest commit of the parent: 191 ms in the 15 s before (1498 commits), 287 ms during the fork (902 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 5: akuda fork 9.5 s, first query answered after 9.6 s. Longest commit of the parent: 210 ms in the 15 s before (1533 commits), 230 ms during the fork (968 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+RESULT  light load, akuda fork: median 9.6 s, from 9.4 to 13.8, 5 runs
+RESULT  light load, from the command to the fork's first answer: median 9.6 s, from 9.4 to 13.9, 5 runs
+RESULT  light load, longest commit of the parent during the fork: median 287 ms, from 230 to 365, 5 runs
+RESULT  light load, longest commit in the 15 s before: median 210 ms, from 73 to 228, 5 runs
+--- heavy: a client commits 100 rows a second, and 4 others run pgbench as fast as they can
+      run 1: akuda fork 15.6 s, first query answered after 15.7 s. Longest commit of the parent: 13 ms in the 15 s before (1448 commits), 247 ms during the fork (1550 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 2: akuda fork 16.1 s, first query answered after 16.2 s. Longest commit of the parent: 14 ms in the 15 s before (1552 commits), 491 ms during the fork (1575 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 3: akuda fork 16.5 s, first query answered after 16.5 s. Longest commit of the parent: 18 ms in the 15 s before (1506 commits), 574 ms during the fork (1649 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 4: akuda fork 16.2 s, first query answered after 16.3 s. Longest commit of the parent: 24 ms in the 15 s before (1522 commits), 1203 ms during the fork (1630 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 5: akuda fork 15.8 s, first query answered after 15.9 s. Longest commit of the parent: 10 ms in the 15 s before (1486 commits), 377 ms during the fork (1571 commits). 0 segments wait for the archive
+ok    archiving is off in the fork: true
+RESULT  heavy load, akuda fork: median 16.1 s, from 15.6 to 16.5, 5 runs
+RESULT  heavy load, from the command to the fork's first answer: median 16.2 s, from 15.7 to 16.5, 5 runs
+RESULT  heavy load, longest commit of the parent during the fork: median 491 ms, from 247 to 1203, 5 runs
+RESULT  heavy load, longest commit in the 15 s before: median 14 ms, from 10 to 24, 5 runs
+--- bulk: a client commits 100 rows a second, and another writes 20 MB of random data a second
+      run 1: akuda fork 21.7 s, first query answered after 21.8 s. Longest commit of the parent: 4637 ms in the 15 s before (1494 commits), 5633 ms during the fork (2194 commits). 28 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 2: akuda fork 21.8 s, first query answered after 22.0 s. Longest commit of the parent: 11022 ms in the 15 s before (615 commits), 11287 ms during the fork (3065 commits). 54 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 3: akuda fork 21.2 s, first query answered after 21.3 s. Longest commit of the parent: 3184 ms in the 15 s before (1467 commits), 6631 ms during the fork (2069 commits). 81 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 4: akuda fork 21.5 s, first query answered after 21.7 s. Longest commit of the parent: 5375 ms in the 15 s before (1192 commits), 6095 ms during the fork (2503 commits). 104 segments wait for the archive
+ok    archiving is off in the fork: true
+      run 5: akuda fork 19.7 s, first query answered after 19.8 s. Longest commit of the parent: 4896 ms in the 15 s before (1372 commits), 6158 ms during the fork (2258 commits). 121 segments wait for the archive
+ok    archiving is off in the fork: true
+RESULT  bulk load, akuda fork: median 21.5 s, from 19.7 to 21.8, 5 runs
+RESULT  bulk load, from the command to the fork's first answer: median 21.7 s, from 19.8 to 22.0, 5 runs
+RESULT  bulk load, longest commit of the parent during the fork: median 6158 ms, from 5633 to 11287, 5 runs
+RESULT  bulk load, longest commit in the 15 s before: median 4896 ms, from 3184 to 11022, 5 runs
+FORK PASS
+removed: 164 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T00:39:33.764Z
+exit code:    0

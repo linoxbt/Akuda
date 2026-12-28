@@ -1,0 +1,45 @@
+test:         pgbench with archiving on and off
+command:      test/bench/pgbench.sh
+directory:    the root of the repo
+commit:       6f828aac6af1c65eb4d1d76cbfdf8ac75df6f20d
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f22b956feb8, sha256 139d50f2b003fd62..., as it runs on the server
+akuda:        commit 1f22b956feb8, sha256 f24faff5f025254c...
+akuda-wal:    commit 1f22b956feb8, sha256 ea263958df3e39ab...
+akuda-guest:  commit 1f22b956feb8, sha256 67496662d8189abf...
+writer:       commit 1f22b956feb8, sha256 9b1a0f716bec4943...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T00:18:32.635Z
+=== output, stdout and stderr
+--- database pgbench-2284-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create pgbench-2284-shop --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAX06QK7ATEY6SAT9XR6SNTR, machine mch_a5b8fff400365f69e108, lineage lin_01MAX06QRC5MJ4XY7GC2TRB0CR, 14 s
+ok    programs in the machine are those of this build: yes
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+$ pgbench -i -s 50
+      done in 28.70 s (drop tables 0.00 s, create tables 0.01 s, client-side generate 19.72 s, vacuum 0.87 s, primary keys 8.10 s).
+ok    all WAL is archived: yes
+      size of the database: 792.0 MB, shared_buffers 128MB
+$ pgbench -c 8 -j 2 -T 60, after a restart, 20 s to warm up and a checkpoint
+      run 1, archiving on: 542.505517 tps, 14.746 ms on average, 0 failed, 326 MB of WAL, 1 segments still waiting at the end, archived 1.0 s later
+      run 2, archiving off: 590.860017 tps, 13.540 ms on average, 0 failed, 326 MB of WAL
+      run 3, archiving off: 605.375577 tps, 13.215 ms on average, 0 failed, 314 MB of WAL
+      run 4, archiving on: 563.839029 tps, 14.188 ms on average, 0 failed, 277 MB of WAL, 0 segments still waiting at the end, archived 0.9 s later
+      run 5, archiving on: 552.654479 tps, 14.476 ms on average, 0 failed, 260 MB of WAL, 1 segments still waiting at the end, archived 1.3 s later
+      run 6, archiving off: 536.795140 tps, 14.903 ms on average, 0 failed, 247 MB of WAL
+RESULT  archiving on: median 552.654479 tps, from 542.505517 to 563.839029, 3 runs
+RESULT  archiving off: median 590.860017 tps, from 536.795140 to 605.375577, 3 runs
+RESULT  average latency, archiving on: median 14.476 ms, from 14.188 to 14.746, 3 runs
+RESULT  average latency, archiving off: median 13.540 ms, from 13.215 to 14.903, 3 runs
+RESULT  segments that waited when an archiving run ended: median 1 segments, from 0 to 1, 3 runs
+RESULT  time until they were in the bucket: median 1.0 s, from 0.9 to 1.3, 3 runs
+PGBENCH PASS
+removed: 119 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T00:28:40.365Z
+exit code:    0

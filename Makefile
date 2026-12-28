@@ -76,7 +76,7 @@ failure: build
 	test/failure/all.sh
 
 # The benchmarks on a virtax server with the real bucket, one after another,
-# because each would disturb the others. About 2 hours. test/bench/port.sh needs a
+# because each would disturb the others. About 90 minutes. test/bench/port.sh needs a
 # second server and is not in here.
 bench: build
 	test/bench/size.sh 1

@@ -3,7 +3,7 @@
 Python and git: no keys, no server, no bucket.
 
 usage: scripts/evidence.py                  check, and print the counts
-       scripts/evidence.py --write-readme   also write the counts into README.md
+       scripts/evidence.py --write-readme   also write the counts into README.md and RESULTS.md
 
 For every recorded output it checks that the run ended with exit code 0, that no
 line says FAIL, and that the commit it names is in this repo. The commits of Phases 0
@@ -74,8 +74,19 @@ readme = Path("README.md").read_text()
 block = re.compile(r"(<!-- evidence:start -->\n).*?(<!-- evidence:end -->)", re.S)
 fresh = block.sub(lambda m: m[1] + table + m[2], readme)
 if sys.argv[1:] == ["--write-readme"]: Path("README.md").write_text(fresh); readme = fresh
+# RESULTS.md ends with every line that begins with RESULT.
+rows = "| Measured | Median | Smallest | Largest | Runs |\n| --- | --- | --- | --- | --- |\n"
+number = lambda v: f"{float(v):.1f}".removesuffix(".0")
+for path in outputs:
+    for what, mid, unit, low, high, runs in re.findall(r"^RESULT  (.*): median (\S+) (\S+), from (\S+) to (\S+), (\d+) runs$", path.read_text(), re.M):
+        rows += f"| [{what}]({path}) | {number(mid)} {unit} | {number(low)} | {number(high)} | {runs} |\n"
+results = Path("RESULTS.md").read_text()
+bench = re.compile(r"(<!-- bench:start -->\n).*?(<!-- bench:end -->)", re.S)
+measured = bench.sub(lambda m: m[1] + rows + m[2], results)
+if sys.argv[1:] == ["--write-readme"]: Path("RESULTS.md").write_text(measured); results = measured
+if not bench.search(results) or measured != results: bad.append("RESULTS.md does not show these measurements. Run scripts/evidence.py --write-readme")
 if not block.search(readme) or fresh != readme: bad.append("README.md does not show these counts. Run scripts/evidence.py --write-readme")
-for page in ("README.md", "evidence/README.md", "evidence/METHOD.md"):
+for page in ("README.md", "RESULTS.md", "evidence/README.md", "evidence/METHOD.md"):
     for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", Path(page).read_text()):
         if not (Path(page).parent / link).exists(): bad.append(f"{page}: no such file: {link}")
 

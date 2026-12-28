@@ -1,0 +1,52 @@
+test:         How long a backup and a restore of 5 GB take
+command:      test/bench/size.sh 5
+directory:    the root of the repo
+commit:       6f828aac6af1c65eb4d1d76cbfdf8ac75df6f20d
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f22b956feb8, sha256 139d50f2b003fd62..., as it runs on the server
+akuda:        commit 1f22b956feb8, sha256 f24faff5f025254c...
+akuda-wal:    commit 1f22b956feb8, sha256 ea263958df3e39ab...
+akuda-guest:  commit 1f22b956feb8, sha256 67496662d8189abf...
+writer:       commit 1f22b956feb8, sha256 9b1a0f716bec4943...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-27T23:56:46.133Z
+=== output, stdout and stderr
+--- database size-28031-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create size-28031-shop --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAWYYVQ9F4MMGJWY38T95Z7X, machine mch_5794fd15f5bc3ca0f8b5, lineage lin_01MAWYYVX4QD5RPVZ9Y3W8XTV1, 14.5 s
+ok    programs in the machine are those of this build: yes
+--- 5 GB of random rows
+      loaded in 275.7 s, 188 WAL segments wait for the archive
+ok    all WAL is archived: yes
+      543.7 s after the load began
+      size of the database: 5019.0 MB. WAL in the bucket: 4345.1 MB
+      4200000 rows, sum -4626295628799459296738
+--- akuda backup
+      run 1: 67.4 s, 4254.7 MB stored
+      run 2: 65.1 s, 4254.7 MB stored
+      run 3: 64.9 s, 4254.7 MB stored
+RESULT  5 GB, akuda backup: median 65.1 s, from 64.9 to 67.4, 3 runs
+--- the machine and its disks are removed, and akuda restore --latest. Each run restores what the one before made
+      run 1: {"recovery":83.945108076,"verify":14.929721568,"backup":65.632359639,"total":164.717300825}
+ok    every row is back, unchanged: 4200000 rows, sum -4626295628799459296738
+ok    its port leads to the new machine: mch_224143a4a0f929b908d5
+      run 2: {"recovery":67.24278526,"verify":12.626345539,"backup":65.461703688,"total":145.511231345}
+ok    every row is back, unchanged: 4200000 rows, sum -4626295628799459296738
+ok    its port leads to the new machine: mch_76c82a97b28343c0e6ac
+      run 3: {"recovery":66.265813604,"verify":23.82536179,"backup":59.496188683,"total":149.823429033}
+ok    every row is back, unchanged: 4200000 rows, sum -4626295628799459296738
+ok    its port leads to the new machine: mch_5f09e20a3e71d4edf379
+RESULT  5 GB, akuda restore, all of it: median 149.823429033 s, from 145.511231345 to 164.717300825, 3 runs
+RESULT  5 GB, of that: download and recovery: median 67.24278526 s, from 66.265813604 to 83.945108076, 3 runs
+RESULT  5 GB, of that: the check of every table and index: median 14.929721568 s, from 12.626345539 to 23.82536179, 3 runs
+RESULT  5 GB, of that: the first new backup: median 65.461703688 s, from 59.496188683 to 65.632359639, 3 runs
+SIZE PASS
+removed: 420 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T00:18:32.767Z
+exit code:    0

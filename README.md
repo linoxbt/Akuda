@@ -2,25 +2,27 @@
 
 **Lose the server. Keep the database.**
 
-Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It sends every change to your own Cloudflare R2 bucket, encrypted, at least every 10 seconds. When the server dies, **one command** brings the database back on another one: as it was at the last archived second, or at any time you choose. You can also fork a running database, memory and all, and the fork **cannot touch the original's backups**.
+Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It sends every change to your own Cloudflare R2 bucket, encrypted, normally within about 10 seconds. When the server dies, **one command** brings the database back on another one: as it was at the last archived second, or at any time you choose. You can also fork a running database, memory and all, and the fork **cannot touch the original's backups**.
 
 **What that looks like:** on 27 December 2026 we had Google Cloud delete a server, disk and all, while a client was writing to its database. Then we asked for a new, empty server and followed this README on it, word for word. **4 minutes and 41 seconds** later the database was back and checked: 9,889 of 10,067 confirmed rows, the last **1.45 seconds** lost, and **no holes** ([the loss](evidence/phase-5/f8-part-1.txt#L77), [the recovery](evidence/phase-5/f8-part-2.txt#L410)).
 
-**Every result:** [scorecard](evidence/README.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
+**Every result:** [scorecard](evidence/README.md) · **How fast it is:** [RESULTS.md](RESULTS.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
 
 ## What it has done so far
 
 | | |
 | --- | --- |
 | Failure tests passed, on real virtax servers and a real R2 bucket | **10 of 10** |
-| Writes lost when a database is destroyed under load | **1.5 to 7.6 s**, in 5 recorded runs |
+| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 5 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
 | Rows lost when restoring to a chosen time | **0**, in 4 of 4 runs |
 | Holes in restored data | **0**, in every restore we checked |
-| Time to restore a small database, with its first new backup | **20 to 33 s** |
+| Time to restore, with the first new backup | **20 to 33 s** for a few thousand rows, **55 s** for 1 GB, **2 min 30 s** for 5 GB |
+| Cost of archiving under `pgbench` | about **6%** of the throughput |
+| Time to fork a running database | **10 to 22 s**, by load |
 | From no server at all to a verified database | **281 s**, installation included |
 | Writes by a fork that reached its parent's backups | **0** |
 
-The databases in these tests were small, a few thousand rows. The counts behind this table are in [Record so far](#record-so-far).
+The failure tests used small databases, a few thousand rows. **[RESULTS.md](RESULTS.md)** has all benchmarks, slow results included, and [Record so far](#record-so-far) the counts.
 
 ![The recorded output of F8: the server is deleted, and the database is back on a new one with 1.45 s lost and 0 holes](docs/recovery.svg)
 
@@ -68,7 +70,7 @@ make evidence    # checks every recorded output, and that this README shows its 
 `make evidence` prints:
 
 ```
-recorded outputs:  41, from 9 commits
+recorded outputs:  48, from 11 commits
 failure tests:     F1 F2 F3 F4 F5 F6 F7 F8 F9 F10
 restores verified: 19, with 0 holes and 0 changed rows
 forbidden writes:  10 tried, all refused
@@ -80,7 +82,7 @@ It checks the recordings and cannot repeat them. To do that you need a server an
 ## How it works
 
 1. **Create.** `akuda create shop` starts Postgres in a virtax machine of its own, with no internet access. It writes a **recovery kit**, a small file with the encryption key, and asks you to save it elsewhere before it goes on.
-2. **Every change leaves the server.** Postgres hands its change log (WAL) to Akuda at least every 10 seconds. It is encrypted inside the machine and goes to the bucket through the **gateway**, the only program that has the bucket's keys.
+2. **Every change leaves the server.** Postgres hands its change log (WAL) to Akuda at least every 10 seconds. During a bulk load the uploads can fall minutes behind. It is encrypted inside the machine and goes to the bucket through the **gateway**, the only program that has the bucket's keys.
 3. **The server dies.** Nothing on it is needed any more. The bucket has the backups, and you have the kit.
 4. **Restore.** On any server with virtax and Akuda, `akuda restore shop --latest` or `--at TIME` builds a new machine, replays the changes and checks every table. It takes a first new backup, and only then opens the port.
 
@@ -248,12 +250,12 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 41, all with exit code 0 |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 48, all with exit code 0 |
 | Restored databases compared with the writer's own log, row by row | 19 times |
 | Holes found, and rows that had changed | 0 and 0 |
 | Direct writes tried by a machine that may not write there | 10, all refused with 403 |
 | Older and failed runs that are kept, with what fixed them | 30 |
-| Last recorded | 2026-12-27 |
+| Last recorded | 2026-12-28 |
 <!-- evidence:end -->
 
 Also in the record, as it happened:
@@ -286,16 +288,18 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 
 ## Limits and safety
 
-- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our runs.
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our runs, with small rows.
+- **During a bulk load it can be minutes.** After 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is.
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Connections have no TLS**, so do not send real data over a public network.
 - **A fork can read everything that its parent held at that moment**, including the encryption key and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
-- **A fork makes its parent wait.** Under heavy load, with two tests at once, one commit waited 5.9 s in [F2](evidence/phase-4/f2.txt) and 15.1 s in [F3](evidence/phase-4/f3.txt).
+- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. In [F3](evidence/phase-4/f3.txt), with two tests at once, it was 15.1 s.
+- **The bucket only grows.** Akuda does not delete old backups yet, and takes a full one every 6 hours.
 - **An old server that comes back runs its old database.** Its backups are kept apart, but a client that still connects there writes to the old copy. `akuda status` on that server also says LAGGING for the restored database, because it sees only its own machines.
 - **Whoever runs the server can do everything.** The `akuda` command has the bucket's keys. Akuda protects against machines and forks, not against its operator.
 
-**Not proven yet:** databases of 1 GB and more, how fast it is under `pgbench`, a disk that runs full, the public port from another computer, and servers other than Google Cloud `n2-standard-4`.
+**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-5/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
 
 **Not built yet:** removing a fork with one command, deleting old backups, resuming a restore that was killed, and public container images.
 
@@ -309,7 +313,7 @@ Go 1.27, one module. Third-party: virtax 0.1.23 runs the machines, Postgres 17.1
 | [internal/](internal) | What they are made of: the gateway's rules, create, fork, restore, status, and the bucket's records |
 | [images/](images), [deploy/](deploy) | The Postgres machine, and the cluster files that the quick start uses |
 | [tools/writer](tools/writer) | The client that logs each confirmed row, and the verifier |
-| [test/](test) | `failure/` has F1 to F10, `virtax/` the other tests on a server, `local/` rehearsals in Docker |
+| [test/](test) | `failure/` has F1 to F10, `bench/` the benchmarks, `virtax/` the other tests on a server, `local/` rehearsals in Docker |
 | [evidence/](evidence) | The scorecard and every recorded output, failed runs included |
 | [spike/](spike) | The first checks of what virtax can do |
 | [scripts/](scripts) | The check behind `make evidence`, and the pictures above, drawn from the recordings |

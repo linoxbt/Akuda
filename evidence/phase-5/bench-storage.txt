@@ -1,0 +1,72 @@
+test:         What the WAL takes in the bucket per hour
+command:      test/bench/storage.sh
+directory:    the root of the repo
+commit:       6f828aac6af1c65eb4d1d76cbfdf8ac75df6f20d
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 1f22b956feb8, sha256 139d50f2b003fd62..., as it runs on the server
+akuda:        commit 1f22b956feb8, sha256 f24faff5f025254c...
+akuda-wal:    commit 1f22b956feb8, sha256 ea263958df3e39ab...
+akuda-guest:  commit 1f22b956feb8, sha256 67496662d8189abf...
+writer:       commit 1f22b956feb8, sha256 9b1a0f716bec4943...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T00:39:34.401Z
+=== output, stdout and stderr
+      db_01MAX1D7SDZRP86A41AFH07X7Q, machine mch_d800db2a526bc6ddf848, lineage lin_01MAX1D7Z6MHDKVFMV96BZCYVR, 14.6 s
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+      db_01MAX1DPF865XP9XTGAXBRJHSQ, machine mch_23b7dcc4002c821f4784, lineage lin_01MAX1DPWRD3W47MFC6HRVXSYW, 15 s
+      db_01MAX1E5H08K9QGNJ91SX9XAF9, machine mch_9bf25ef8742d50926476, lineage lin_01MAX1E62E92VWYG6R6CQSSG28, 16 s
+      db_01MAX1ENMP8TBKC2FTG9GHXA7K, machine mch_edce77471ca03b8886dc, lineage lin_01MAX1EP8QX7F5F0V9232FM93Y, 14.2 s
+      db_01MAX1F40T8DRVR9HN9AMD8VJ4, machine mch_a24a0eac2a3657b1c7d9, lineage lin_01MAX1F4TS7AYYA48AM31AMDPP, 14.3 s
+      db_01MAX1FQ2WZS9QJ0E6Y4BS9CA7, machine mch_21803dd144489877d81c, lineage lin_01MAX1FQZ9D8ATN5NG1W0JMYM0, 14.8 s
+ok    idle-10: archive_timeout: 10s
+ok    idle-60: archive_timeout: 1min
+ok    row-10: archive_timeout: 10s
+ok    row-60: archive_timeout: 1min
+ok    tps50-10: archive_timeout: 10s
+ok    tps50-60: archive_timeout: 1min
+--- three periods of 10 minutes
+      period 1, idle-10: 2 objects and 0.00 MB, so 0.0 MB an hour
+      period 1, idle-60: 3 objects and 0.01 MB, so 0.1 MB an hour
+      period 1, row-10: 59 objects and 0.17 MB, so 1.0 MB an hour
+      period 1, row-60: 10 objects and 0.07 MB, so 0.4 MB an hour
+      period 1, tps50-10: 60 objects and 13.92 MB, so 83.5 MB an hour
+      period 1, tps50-60: 11 objects and 11.46 MB, so 68.8 MB an hour
+      period 2, idle-10: 0 objects and 0.00 MB, so 0.0 MB an hour
+      period 2, idle-60: 0 objects and 0.00 MB, so 0.0 MB an hour
+      period 2, row-10: 60 objects and 0.17 MB, so 1.0 MB an hour
+      period 2, row-60: 10 objects and 0.07 MB, so 0.4 MB an hour
+      period 2, tps50-10: 60 objects and 14.47 MB, so 86.8 MB an hour
+      period 2, tps50-60: 12 objects and 14.98 MB, so 89.9 MB an hour
+      period 3, idle-10: 0 objects and 0.00 MB, so 0.0 MB an hour
+      period 3, idle-60: 0 objects and 0.00 MB, so 0.0 MB an hour
+      period 3, row-10: 60 objects and 0.17 MB, so 1.0 MB an hour
+      period 3, row-60: 10 objects and 0.06 MB, so 0.4 MB an hour
+      period 3, tps50-10: 60 objects and 13.24 MB, so 79.4 MB an hour
+      period 3, tps50-60: 11 objects and 12.94 MB, so 77.6 MB an hour
+      row-10: tps = 1.030508 (without initial connection time), number of failed transactions: 0 (0.000%)
+      row-60: tps = 1.035005 (without initial connection time), number of failed transactions: 0 (0.000%)
+      tps50-10: tps = 49.891190 (without initial connection time), number of failed transactions: 0 (0.000%)
+      tps50-60: tps = 49.971849 (without initial connection time), number of failed transactions: 0 (0.000%)
+RESULT  idle-10 s, WAL stored per hour: median 0.0 MB, from 0.0 to 0.0, 3 runs
+RESULT  idle-10 s, objects per hour: median 0 objects, from 0 to 12, 3 runs
+RESULT  idle-60 s, WAL stored per hour: median 0.0 MB, from 0.0 to 0.1, 3 runs
+RESULT  idle-60 s, objects per hour: median 0 objects, from 0 to 18, 3 runs
+RESULT  row-10 s, WAL stored per hour: median 1.0 MB, from 1.0 to 1.0, 3 runs
+RESULT  row-10 s, objects per hour: median 360 objects, from 354 to 360, 3 runs
+RESULT  row-60 s, WAL stored per hour: median 0.4 MB, from 0.4 to 0.4, 3 runs
+RESULT  row-60 s, objects per hour: median 60 objects, from 60 to 60, 3 runs
+RESULT  tps50-10 s, WAL stored per hour: median 83.5 MB, from 79.4 to 86.8, 3 runs
+RESULT  tps50-10 s, objects per hour: median 360 objects, from 360 to 360, 3 runs
+RESULT  tps50-60 s, WAL stored per hour: median 77.6 MB, from 68.8 to 89.9, 3 runs
+RESULT  tps50-60 s, objects per hour: median 66 objects, from 66 to 72, 3 runs
+      a base backup of idle-10: 1.4 MB
+      a base backup of tps50-10: 1.4 MB
+STORAGE PASS
+removed: 544 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T01:12:37.108Z
+exit code:    0

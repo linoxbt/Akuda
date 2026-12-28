@@ -18,6 +18,7 @@ was rewritten.
 | 4 | `9201eb9` | `create` and F5 were recorded at `ba37c55`, which changes only the tests' cleanup and the spec |
 | 4, F10 | `316ed45` | Both servers ran this build |
 | 5, F8 | `38a896b`, then `837b570` | IDs of `main`. The lost server had the first, the new one the second. They differ only in the test script and in `evidence/` |
+| 5, benchmarks and port | `1f22b95` | Recorded at `6f828aa`, which differs only in the fork benchmark |
 
 ## Older runs
 
@@ -45,6 +46,10 @@ after `--at` is replaced. "gateway" in the header is the one on the server that 
 test, which F8 does not use. Google Cloud shuts a server down when it deletes it, so
 the writer could still commit for about 30 s after the order. F10 covers a sudden loss
 of power.
+
+The benchmarks had one round of short trials, which are not kept. The port and fork
+trials passed. The storage one stopped, because its script takes whole minutes only and
+was given half a minute. The fork benchmark then got its third load, the bulk one.
 
 In Phase 2, the output lines that begin with `$` shorten the paths of the program,
 the kit and the log.

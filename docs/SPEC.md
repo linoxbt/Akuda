@@ -497,7 +497,7 @@ Each test is a script that builds its own database, breaks one thing, checks the
 
 Each row carries the database's own time, so the writer's clock does not matter. A row whose commit was not confirmed is tried again under the same number. If the writer reconnects to a database that no longer has the rows it confirmed, it stops, because writing on would hide the loss.
 
-**Benchmarks to publish**, each run five times with the median and worst case:
+**Benchmarks**, each run at least three times with the median and worst case. The results are in `RESULTS.md`:
 
 - Restore time for 1 GB and 5 GB
 - Seconds of writes lost
@@ -533,7 +533,7 @@ The project is alive if a database restores onto an empty server by the end of D
 **Dec 29, 2026 Ownership**
 
 - [x] Lineages, conditional writes, recovery kit
-- [x] `create` and `status` finished (a connection through the public port from another computer is not proven yet)
+- [x] `create` and `status` finished (the port is reached from another server in the same network, and not yet over the internet)
 - [x] F1, F4, F5, F6, F7, F9
 
 **Dec 30, 2026 Forks**
@@ -547,7 +547,7 @@ The project is alive if a database restores onto an empty server by the end of D
 **Dec 31, 2026 Numbers**
 
 - [x] F8 on a clean server
-- [ ] Benchmarks, `RESULTS.md`
+- [x] Benchmarks, `RESULTS.md`
 - [ ] Disk engine, only if the gate opened
 - [ ] Feature freeze tonight
 

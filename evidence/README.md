@@ -11,12 +11,14 @@ alone? This page shows what has been tested, how it went and what is still open.
 | From a deleted server to a verified database on a brand-new one | **281 s**, installation included |
 | Rows lost when restoring to a chosen time | **0**, `--at` |
 | Time to restore a small test database | **26.3 s** `--latest`, **22.4 s** `--at` |
+| Time to restore 1 GB and 5 GB | **54.5 s** and **149.8 s**, medians of 3. The target for 1 GB was 5 minutes |
+| Throughput with archiving on, against off | **553** against **591** transactions/s, about 6% less |
 | Writes by a fork that reached its parent's archive | **0** |
 | Secrets in the files or the history | **0** |
 
 All passes are from real virtax machines, the real gateway and a real R2 bucket, on
-Google Cloud `n2-standard-4` servers, on 2026-12-27. F8 used new servers, F10 two, and the other
-tests one. Unit tests and rehearsals are marked. The times are from
+Google Cloud `n2-standard-4` servers, on 2026-12-27 and 28. F8 used new servers, F10 and the port
+test two, and the other tests one. Unit tests and rehearsals are marked. The times are from
 [this run](phase-4/phase2-again.txt). The loss was 7.56 s in [Phase 2](phase-2/phase2.txt),
 7.30 s in [Phase 3](phase-3/phase2-again.txt), 7.25 s in [Phase 4](phase-4/phase2-again.txt),
 2.97 s in [F10](phase-4/f10.txt) and 1.45 s in [F8](phase-5/f8-part-2.txt).
@@ -30,7 +32,7 @@ tests one. Unit tests and rehearsals are marked. The times are from
 | 2 | Data comes back | ✅ Complete |
 | 3 | Ownership: create, recovery kit, status | ✅ Complete |
 | 4 | Forks and drills | ✅ Complete |
-| 5 | Clean server, benchmarks | 🟨 Clean server done, benchmarks open |
+| 5 | Clean server, benchmarks | ✅ Complete |
 
 ## Failure tests
 
@@ -55,7 +57,22 @@ tests one. Unit tests and rehearsals are marked. The times are from
 | `akuda restore` | `--latest` and `--at` both work. A wrong key or a wrong time fails and changes nothing | ✅ Pass | [output](phase-4/phase2-again.txt) |
 | `akuda create`, kit, `status` | Goes on after two `kill -9`, never overwrites a kit, tells PROTECTED, LAGGING and UNPROTECTED apart | ✅ Pass | [output](phase-4/create-again.txt) |
 | `akuda drill`, `backup` | A drill restores, checks and removes itself, and can only read. Scheduled backups work | ✅ Pass | [output](phase-4/drill.txt) |
+| The database's port | A second server connects over the private network. When it is not on the list it gets no answer. No firewall rule was changed | ✅ Pass | [output](phase-5/port.txt) |
 | Unit tests | All packages, with vet and the race detector | ✅ Pass (unit test) | [output](phase-4/unit-tests.txt) |
+
+## Benchmarks
+
+[RESULTS.md](../RESULTS.md) explains them and has every measurement.
+
+| Benchmark | Result | Proof |
+| --- | --- | --- |
+| Restore, 1 GB | 54.5 s, slowest 55.0 s. Every row is back | [output](phase-5/bench-1gb.txt) |
+| Restore, 5 GB | 149.8 s, slowest 164.7 s. Every row is back | [output](phase-5/bench-5gb.txt) |
+| Archiving during a 5 GB bulk load | ⚠️ **Slow:** 188 segments behind at the end, and 268 s to catch up | [output](phase-5/bench-5gb.txt) |
+| `pgbench`, archiving on and off | 553 and 591 transactions/s. The runs overlap | [output](phase-5/bench-pgbench.txt) |
+| Fork | 9.6 s under light load, 16.1 s under `pgbench`, 21.5 s during a bulk load | [output](phase-5/bench-fork.txt) |
+| Longest commit of the parent during a fork | 0.3 s, 0.5 s, and ⚠️ **6.2 s** during a bulk load, where it was 4.9 s before the fork | [output](phase-5/bench-fork.txt) |
+| WAL stored per hour | 0 MB idle, 1.0 MB at 1 row/s, 83.5 MB at 50 transactions/s | [output](phase-5/bench-storage.txt) |
 
 ## Platform checks
 
@@ -73,17 +90,16 @@ tests one. Unit tests and rehearsals are marked. The times are from
 
 - **Other clouds and systems.** F8's new servers were all Google Cloud `n2-standard-4`
   with Ubuntu 26.04. A script pasted the README's commands, not a person new to Akuda.
-- **The public port.** It is set up and limited to one address, but nobody has
-  connected from another computer. Connections have no TLS.
-- **Large databases.** The restore times above are for a few thousand rows.
+- **The port over the internet.** The second server used the private address.
+  Connections have no TLS.
+- **Databases over 5 GB**, and a disk that runs full.
+- **A server lost during a bulk load.** Archiving was minutes behind then, so the loss
+  would be minutes too. That is worked out from the benchmark and was not tested.
 - **`akuda status` on a server that came back.** It says LAGGING for a database that
   is safe on another server, because it sees only its own machines.
-- **The cost of a fork.** virtax holds the parent while it copies its memory. With
-  F2 and F3 writing heavily at the same time, one commit waited up to 5.9 s and
-  15.1 s. Phase 5 measures this properly.
 
-Losing a few seconds with `--latest` is expected: WAL is sent at least every 10
-seconds, and what was not sent is gone with the server.
+Losing a few seconds with `--latest` is expected: Postgres hands over WAL at least every
+10 seconds, and what had not reached the bucket is gone with the server.
 
 ## Runs that failed
 
@@ -127,7 +143,7 @@ the bucket or let a machine do what it may not. Times are UTC.
 - **Phase 2:** [Phase 2](phase-2/phase2.txt), which lost 7.56 s with `--latest` and 0 rows with `--at`, with 0 holes in both
 - **Phase 3:** [create](phase-3/create.txt), [F1](phase-3/f1.txt), [F4](phase-3/f4.txt), [F5](phase-3/f5.txt), [F6](phase-3/f6.txt), [F7](phase-3/f7.txt), [F9](phase-3/f9.txt), [Phase 1 again](phase-3/phase1-again.txt), [Phase 2 again](phase-3/phase2-again.txt), [boot disk](phase-3/boot-disk.txt), [unit tests](phase-3/unit-tests.txt)
 - **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
-- **Phase 5:** F8, [part 1](phase-5/f8-part-1.txt) and [part 2](phase-5/f8-part-2.txt)
+- **Phase 5:** F8, [part 1](phase-5/f8-part-1.txt) and [part 2](phase-5/f8-part-2.txt), the benchmarks and the port test linked above, and the [boot disk](phase-5/boot-disk.txt)
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is
