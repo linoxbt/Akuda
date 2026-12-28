@@ -19,7 +19,7 @@ there=$("${SSH[@]}" mktemp -d)
 "${SSH[@]}" "cat >$there/writer && chmod 700 $there/writer" <bin/writer
 # rows_from_there PORT PASSWORD: rows that a client on the other server gets confirmed
 # in 5 s. The password goes through stdin.
-rows_from_there() { echo "postgres://postgres:$2@$ADDRESS:$1/postgres?sslmode=disable" | "${SSH[@]}" "read -r DATABASE_URL; export DATABASE_URL; rm -f $there/log; touch $there/log; timeout 20 $there/writer write --log $there/log --for 5s >$there/out 2>&1; wc -l <$there/log"; }
+rows_from_there() { echo "postgres://app:$2@$ADDRESS:$1/app?sslmode=disable" | "${SSH[@]}" "read -r DATABASE_URL; export DATABASE_URL; rm -f $there/log; touch $there/log; timeout 20 $there/writer write --log $there/log --for 5s >$there/out 2>&1; wc -l <$there/log"; }
 # knock PORT: what a plain TCP connection from there gets, within 6 s.
 knock() { "${SSH[@]}" "s=\$(date +%s%N); if timeout 6 bash -c 'exec 3<>/dev/tcp/$ADDRESS/$1' 2>$there/err; then r=connected; elif [ \$? = 124 ]; then r='no answer'; else r=\$(grep -o 'Connection refused\|No route.*' $there/err || echo failed); fi; echo \$r"; }
 allow() { vx port allow "$ID" --from "$1" >/dev/null; echo "\$ vx port allow PORT --from $1"; sleep 2; }

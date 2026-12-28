@@ -8,7 +8,7 @@ content() { on "$1" "select count(*) || ' rows, sum ' || sum(hashtextextended(md
 shop_up
 sql "create table data (n bigint primary key, b bytea not null);
   create procedure load(bytes bigint) language plpgsql as \$\$ declare i bigint := 0; begin
-    while pg_database_size('postgres') < bytes loop
+    while pg_database_size('app') < bytes loop
       insert into data select n, gen_random_bytes(1000) from generate_series(i + 1, i + 20000) n; i := i + 20000; commit; end loop; end \$\$" >/dev/null
 echo "--- $SIZE GB of random rows"
 t=$(now); sql "call load($SIZE * 1000000000::bigint)" >/dev/null
@@ -16,7 +16,7 @@ echo "      loaded in $(since "$t") s, $(waiting "$M") WAL segments wait for the
 check "all WAL is archived" yes "$(yes_no drained "$M")"
 echo "      $(since "$t") s after the load began"
 sql "vacuum (analyze) data" >/dev/null; drained "$M"
-echo "      size of the database: $(mb "$(sql "select pg_database_size('postgres')")") MB. WAL in the bucket: $(mb "$(stored "akuda/v1/lineages/$LIN/walg/wal_005/" | cut -d' ' -f2)") MB"
+echo "      size of the database: $(mb "$(sql "select pg_database_size('app')")") MB. WAL in the bucket: $(mb "$(stored "akuda/v1/lineages/$LIN/walg/wal_005/" | cut -d' ' -f2)") MB"
 before=$(content "$M"); echo "      $before"
 
 if [[ $SIZE == 1 ]]; then

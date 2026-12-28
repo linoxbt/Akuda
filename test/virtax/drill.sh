@@ -74,7 +74,7 @@ check "with a wrong key" 1 "$(drill wrong)"; cut -c1-200 "$TMP/wrong.err" | tail
 cp "$TMP/good.json" "$KIT"
 check "its record in the bucket" failed "$(operator GET "/$(drills | tail -1)" | jq -r .result)"
 check "and nothing of it is left" 5 "$(($(onserver | wc -l) - n))"
-check "of a database that does not exist, a fork" 3 "$(c=0; bin/akuda fork "$RUN-none" --name "$RUN-x" 2>"$TMP/none.err" >/dev/null || c=$?; echo $c)"; show "$TMP/none.err"
+check "of a database that does not exist, a fork" 3 "$(c=0; bin/akuda fork "$RUN-none" --name "$RUN-x" --from $ONLY_ME 2>"$TMP/none.err" >/dev/null || c=$?; echo $c)"; show "$TMP/none.err"
 check "the encryption key or the password in akuda's messages" 0 "$(cat "$TMP"/*.err | grep -cF -e "$(jq -r .key "$KIT")" -e "$PASSWORD" || true)"
 bin/akuda status "$NAME" | show
 finish

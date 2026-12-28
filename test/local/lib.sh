@@ -134,10 +134,10 @@ IMAGE=akuda-postgres:local
 echo "{\"id\":\"$DB\",\"name\":\"shop\",\"key\":\"$KEY\"}" >"$TMP/kit.json"
 add_pg() {
   local name=$1; shift
-  add_vm "$name" --init -e AKUDA_GATEWAY=$GW -e AKUDA_BUCKET=$BUCKET -e WALG_LIBSODIUM_KEY="${VMKEY-$KEY}" -e POSTGRES_PASSWORD=local "$@"
+  add_vm "$name" --init -e AKUDA_GATEWAY=$GW -e AKUDA_BUCKET=$BUCKET -e WALG_LIBSODIUM_KEY="${VMKEY-$KEY}" -e AKUDA_CLIENT_PASSWORD=local "$@"
 }
 started() { vm "$1" psql -h 127.0.0.1 -U postgres -c 'select 1'; }
-sql() { vm owner psql -U postgres -XAtc "$1"; }
+sql() { vm owner psql -U postgres -d app -XAtc "$1"; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 # wal VM ARGS...: runs akuda-wal as Postgres does, and prints its exit code.
 wal() { local name=$1 code=0; shift; docker exec -u postgres $P-$name akuda-wal "$@" >>"$TMP/wal.log" 2>&1 || code=$?; echo $code; }
@@ -159,7 +159,7 @@ akuda() {
 # restore MACHINE ARGS...: prints the exit code. The output goes to files.
 restore() {
   local name=$1 code=0; shift
-  akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$name" "$@" >"$TMP/$name.out" 2>"$TMP/$name.err" || code=$?
+  akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$name" --public "$@" >"$TMP/$name.out" 2>"$TMP/$name.err" || code=$?
   echo $code
 }
 
@@ -198,7 +198,7 @@ gateway_log() { docker logs $P-gw 2>&1; }
 
 # The writer and its verifier.
 LOG=$TMP/rows.log
-url() { echo "postgres://postgres:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/postgres?sslmode=disable"; }
+url() { echo "postgres://app:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/app?sslmode=disable"; }
 start_writer() { # PAUSE
   touch "$LOG"
   DATABASE_URL=$(url owner) bin/writer write --log "$LOG" --every $1 >"$TMP/writer.out" 2>&1 & writer=$!

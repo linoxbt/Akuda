@@ -71,8 +71,8 @@ check "key or password in what virtax shows, in the bucket's records or in akuda
   "$({ vx machine get "$M" --json; vx machine logs "$M" 2>&1; for o in "databases/$DB" "machines/$M" "lineages/$LIN/meta"; do operator GET "/akuda/v1/$o.json"; done; cat "$TMP"/*.err; } | grep -cF -e "$KEY" -e "$PASSWORD" || true)"
 
 echo "--- the name and the kit's file are taken"
-check "create again" 4 "$(create again $NAME --disk 5G --kit "$TMP/other.json" --kit-saved)"; show "$TMP/again.err"
-check "another database, the same kit file" 4 "$(create samekit "$RUN-other" --kit "$KIT" --kit-saved)"; sed "s|$TMP/||" "$TMP/samekit.err" | show
+check "create again" 4 "$(create again $NAME --disk 5G --from $ONLY_ME --kit "$TMP/other.json" --kit-saved)"; show "$TMP/again.err"
+check "another database, the same kit file" 4 "$(create samekit "$RUN-other" --from $ONLY_ME --kit "$KIT" --kit-saved)"; sed "s|$TMP/||" "$TMP/samekit.err" | show
 check "the kit is still the first one" yes "$(yes_no cmp "$KIT" "$TMP/first.json")"
 
 echo "--- akuda status, while everything is archived"
@@ -113,9 +113,19 @@ up() { [[ "$(sql "select count(*) from t")" == 0 ]]; }
 check "it is back with its table" yes "$(yes_no within 60 up)"
 check "state" PROTECTED "$(status | jq -r .state)"
 
-echo "--- restore moves the port, and status follows"
+echo "--- a restore while the original runs on this server"
 port=$(port_of "$DB" | jq -r '"\(.id) \(.port)"')
-check "akuda restore --latest" 0 "$(restore latest --latest)"; show "$TMP/latest.err" "$TMP/latest.out"
+sql "drop table akuda_writer" >/dev/null # of the logins above
+start_writer 5ms; reach 500
+onserver | sort >"$TMP/before"
+check "akuda restore --latest" 4 "$(restore beside --latest)"; show "$TMP/beside.err"
+check "what that made or removed on the server" 0 "$(onserver | sort | comm -3 "$TMP/before" - | wc -l)"
+check "the original still runs, and the port leads to it" "yes $M" "$(yes_no running "$M") $(port_to)"
+echo "--- the same with --replace, while a client writes to the original"
+check "akuda restore --latest --replace" 0 "$(restore latest --latest --replace)"; show "$TMP/latest.err" "$TMP/latest.out"
+check "the original is stopped, and its data disk is kept" "stopped 1" "$(vx machine get "$M" --json | jq -r .phase) $(vx disk list --json | jq --arg n "$NAME-data" '[.disks[] | select(.name == $n)] | length')"
+stop_writer; whole latest
+echo "--- the port has moved, and status follows"
 check "the same port" "$port" "$(port_of "$DB" | jq -r '"\(.id) \(.port)"')"
 check "leads to the new machine" "$(machine latest)" "$(port_to)"
 check "status names the new machine" "$(machine latest)" "$(status | jq -r .machine)"

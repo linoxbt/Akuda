@@ -17,17 +17,17 @@ port=$(port_to)
 
 # fetched NAME: how many segments a machine has got so far.
 fetched() { gateway_log "\"$(machine "$1")\"" | grep '"action":"get_object"' | grep '"status":200' | grep -o 'wal_005/[0-9A-F]*' | sort -u | wc -l; }
-# cut_during NAME: starts a restore, and stops the gateway once the machine
+# cut_during NAME ARGS...: starts a restore, and stops the gateway once the machine
 # fetches WAL.
 cut_during() {
-  restore "$1" --latest >"$TMP/$1.code" & job=$!
+  restore "$1" --latest "${@:2}" >"$TMP/$1.code" & job=$!
   until [[ -n "$(machine "$1")" && $(fetched "$1") -ge 2 ]]; do kill -0 $job; sleep 0.05; done
   gateway_stop; away=$(date +%s%N)
   echo "      stopped after $(fetched "$1") of the $total segments were fetched"
 }
 
-echo "--- the gateway stops during recovery"
-cut_during gone
+echo "--- the gateway stops during recovery. The original still ran, so --replace has stopped it"
+cut_during gone --replace
 within 120 bash -c "! kill -0 $job" || true
 wait $job || true
 echo "      the restore ended $((($(date +%s%N) - away) / 1000000000)) s after that"
@@ -37,6 +37,9 @@ check "promoted" no "$(promoted gone)"
 check "Postgres runs" no "$(yes_no running "$(machine gone)")"
 check "the record names" "$LIN" "$(current)"
 check "the port still leads to" "$port" "$(port_to)"
+check "akuda says that it read the record again" 1 "$(grep -c 'was read again and is unchanged' "$TMP/gone.err" || true)"
+answers() { [[ "$(sql "select count(*) >= 0 from akuda_writer")" == t ]]; }
+check "the original was started again and answers" yes "$(yes_no within 90 answers)"
 
 echo "--- the gateway is away for a short time only"
 lose_shop

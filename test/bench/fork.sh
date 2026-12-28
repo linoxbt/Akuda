@@ -5,7 +5,7 @@
 RUNS=${1:-5} DISK=20G
 shop_up; get_pgbench "$M"
 target "$M" "$PASSWORD"; pgb -i -q -s 10 >/dev/null 2>&1
-sql "create table probe (n bigserial primary key, at timestamptz default clock_timestamp())" >/dev/null
+sql "create table probe (n bigserial primary key, at timestamptz default clock_timestamp()); alter table probe owner to app" >/dev/null
 echo "insert into probe default values;" >"$TMP/probe.sql"; echo "select 1;" >"$TMP/one.sql"
 drained "$M"
 # longest FROM TO: the longest commit that ended in between, in ms, as the client saw

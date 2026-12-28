@@ -55,14 +55,14 @@ check "akuda create" 0 $code
 [[ $code == 0 ]] || { show "$TMP/create.err"; exit 1; }
 shop_is "$TMP/create.out"; OLD=$M OLDLIN=$LIN
 old "cat /tmp/$RUN/kit.json && rm -r /tmp/$RUN" >"$KIT" # the operator keeps it, away from the server
-sql "create extension pgcrypto; create table bulk (b bytea)" >/dev/null
+sql "create extension pgcrypto; create table bulk (b bytea); alter table bulk owner to app" >/dev/null
 # The writer runs on this server and reaches the old one through ssh.
 HOST=$(old "vx machine get $OLD --json" | jq -r '.shape.devices[] | select(.kind == "net").address')
 LOCAL=$((20000 + RANDOM % 10000))
 ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=5 -L "127.0.0.1:$LOCAL:$HOST:5432" "$F10_SERVER" & tunnel=$!
 within 10 bash -c "exec 3<>/dev/tcp/127.0.0.1/$LOCAL"
 touch "$LOG"
-DATABASE_URL="postgres://postgres:$PASSWORD@127.0.0.1:$LOCAL/postgres?sslmode=disable" bin/writer write --log "$LOG" --every 5ms >"$TMP/writer.out" 2>&1 & writer=$!
+DATABASE_URL="postgres://app:$PASSWORD@127.0.0.1:$LOCAL/app?sslmode=disable" bin/writer write --log "$LOG" --every 5ms >"$TMP/writer.out" 2>&1 & writer=$!
 reach 1000; S=$(segment 1); check "a segment is archived" yes "$(yes_no within 60 archived "$S")"
 sleep 12
 

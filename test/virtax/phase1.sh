@@ -46,11 +46,11 @@ machine() { # NAME [ARGS...]: like `akuda create` will do
   vx disk wait "$boot" >/dev/null 2>&1; vx disk wait "$data" >/dev/null 2>&1
   vx machine create "$boot" --name "$name" --memory 1G --net eth0="$NET" --egress eth0=none \
     --block data="$data:/var/lib/postgresql/data" --env PGDATA=$D --env AKUDA_GATEWAY=$GW --env AKUDA_BUCKET="$R2_BUCKET" \
-    --env-secret WALG_LIBSODIUM_KEY="$STORE/key" --env-secret POSTGRES_PASSWORD="$STORE/password" --wait --json "$@" 2>/dev/null | id
+    --env-secret WALG_LIBSODIUM_KEY="$STORE/key" --env-secret AKUDA_CLIENT_PASSWORD="$STORE/password" --wait --json "$@" 2>/dev/null | id
 }
 x() { vx machine exec "$M" "$@"; }
 logs() { vx machine logs "$M" 2>&1; } # what the machine wrote to stderr comes on stderr
-sql() { x -- psql -h /var/run/postgresql -U postgres -XAtc "$1"; }
+sql() { x -- psql -h /var/run/postgresql -U postgres -d app -XAtc "$1"; }
 started() { x -- psql -h 127.0.0.1 -U postgres -c 'select 1'; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 
@@ -61,7 +61,7 @@ STORE=$(vx secret store create --name "$RUN" --secret key="$TMP/key" --secret pa
 NET=$(vx network create --name "$RUN" --json | id)
 M=$(machine "$RUN-shop" --command akuda-entrypoint -- postgres); MACHINES+=("$M")
 vx machine get "$M" | grep -E ' ID|Memory|boot|data|eth0'
-check "programs on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
+check "programs and settings on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} /etc/akuda/pg_hba.conf /docker-entrypoint-initdb.d/client.sql | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh images/postgres/{pg_hba.conf,client.sql} | sha256sum)" ]] && echo yes || echo no)"
 waits() { logs | grep 'owns no lineage yet'; }
 within 20 waits || true
 echo "      its log: $(logs | tail -1)"

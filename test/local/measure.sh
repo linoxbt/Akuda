@@ -48,25 +48,25 @@ fi
 echo "--- restore --at the time of a row between backup and end"
 ROW=$(($(value 'newest restored' | sed 's/.*, \([0-9]*\) rows/\1/') - 100))
 T=$(sed -n "${ROW}p" "$LOG" | cut -d' ' -f2)
-check "akuda restore --at" 0 "$(restore at --at $T)"
+check "akuda restore --at" 0 "$(restore at --at $T --replace)"
 check "verify --at" 0 "$(verify at --at $T)"
 result
 
 echo "--- a commit whose confirmation never arrived"
 # The table has one row more than this log, as after a connection that broke
 # between the commit and the answer.
-HAS=$(vm at psql -U postgres -XAtc "select max(n) from akuda_writer")
+HAS=$(vm at psql -U postgres -d app -XAtc "select max(n) from akuda_writer")
 head -n $((HAS - 1)) "$LOG" >"$TMP/short.log"
 check "writer goes on" 0 "$(c=0; DATABASE_URL=$(url at) bin/writer write --log "$TMP/short.log" --every 5ms --for 1s >"$TMP/again.out" 2>&1 || c=$?; echo $c)"
 check "same line as before" "$(sed -n "${HAS}p" "$LOG")" "$(sed -n "${HAS}p" "$TMP/short.log")"
 check "verify" 0 "$(LOG=$TMP/short.log verify at)"
 echo "      $(value 'newest restored')"
-vm at psql -U postgres -Xqc "delete from akuda_writer where n > $HAS"
+vm at psql -U postgres -d app -Xqc "delete from akuda_writer where n > $HAS"
 
 echo "--- the verifier finds what is wrong"
 check "another time than the target" 1 "$(verify latest --at $T)"
 check "  rows after the target" yes "$([[ $(value 'after the target') -gt 0 ]] && echo yes || echo no)"
-vm at psql -U postgres -Xqc "delete from akuda_writer where n = 150; update akuda_writer set at = at + interval '1 us' where n = 151"
+vm at psql -U postgres -d app -Xqc "delete from akuda_writer where n = 150; update akuda_writer set at = at + interval '1 us' where n = 151"
 check "a deleted and a changed row" 1 "$(verify at)"
 check "  holes" 1 "$(value holes)"
 check "  changed rows" 1 "$(value 'changed rows')"

@@ -42,9 +42,10 @@ check "the record names" "$LIN" "$(current)"
 echo "\$ akuda status $NAME"; bin/akuda status "$NAME" | show
 check "status" LAGGING "$(status | jq -r .state)"
 
+lose_shop
 echo "--- a time of which only recovery can tell that it is in the gap"
 restore early --at "$EARLY" >"$TMP/early.code" & early=$! # the next step, at the same time
-check "akuda restore --at" 4 "$(restore unclear --at "$UNCLEAR")"; show "$TMP/unclear.err"
+check "akuda restore --at" 11 "$(restore unclear --at "$UNCLEAR")"; show "$TMP/unclear.err"
 check "names the segment" 1 "$(grep -c "^error: WAL segment $GONE is missing" "$TMP/unclear.err" || true)"
 check "promoted" no "$(promoted unclear)"
 check "Postgres runs there" no "$(yes_no running "$(machine unclear)")"

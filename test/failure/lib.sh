@@ -141,8 +141,8 @@ shop_up() {
   check "akuda create" 0 $code
   [[ $code == 0 ]] || { show "$TMP/create.err"; exit 1; }
   shop_is "$TMP/create.out"
-  check "programs in the machine are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,guest,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-{wal,guest} images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
-  sql "create extension pgcrypto; create table bulk (b bytea)" >/dev/null
+  check "programs and settings in the machine are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,guest,entrypoint,verify} /etc/akuda/{postgresql,pg_hba}.conf /docker-entrypoint-initdb.d/client.sql | sha256sum)" == "$(cat bin/akuda-{wal,guest} images/postgres/{entrypoint,verify}.sh images/postgres/{akuda,pg_hba}.conf images/postgres/client.sql | sha256sum)" ]] && echo yes || echo no)"
+  sql "create extension pgcrypto; create table bulk (b bytea); alter table bulk owner to app" >/dev/null
 }
 shop_is() { # FILE: the JSON that akuda create printed
   DB=$(jq -r .database "$1"); LIN=$(jq -r .lineage "$1"); M=$(jq -r .machine "$1"); PASSWORD=$(jq -r .password "$1")
@@ -157,8 +157,8 @@ lose_shop() {
 
 # in_machine MACHINE -- COMMAND...
 in_machine() { vx machine exec "$@"; }
-# on MACHINE STATEMENT
-on() { in_machine "$1" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
+# on MACHINE STATEMENT: as the superuser, inside the machine, in the clients' database.
+on() { in_machine "$1" -- psql -h /var/run/postgresql -U postgres -d app -XAtc "$2"; }
 sql() { on "$M" "$1"; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 # segment MEGABYTES: writes that much random data, ends the segment and prints its name.
@@ -213,7 +213,7 @@ start_writer() { # PAUSE
   DATABASE_URL=$(url "$M") bin/writer write --log "$LOG" --every "$1" >"$TMP/writer.out" 2>&1 & writer=$!
 }
 stop_writer() { local c=0; kill "$writer"; wait "$writer" || c=$?; writer=; check "the writer stops when asked" 0 $c; }
-url() { echo "postgres://postgres:$PASSWORD@$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/postgres?sslmode=disable"; }
+url() { echo "postgres://app:$PASSWORD@$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable"; }
 rows() { wc -l <"$LOG"; }
 reach() { local end=$((SECONDS + 60)); until [[ $(rows) -ge $1 ]]; do ((SECONDS < end)) || { echo "the writer is stuck:"; tail -3 "$TMP/writer.out"; exit 1; }; sleep 0.05; done; }
 # verify NAME ARGS...: prints the exit code. The result goes to $TMP/result.

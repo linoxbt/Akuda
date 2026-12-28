@@ -49,7 +49,7 @@ echo "--- refused before anything is made"
 check "time in the future" 2 "$(restore refused --at 2099-01-01T00:00:00Z)"; show refused
 check "time before the first backup" 2 "$(restore refused --at $BEFORE)"
 check "time without a zone" 2 "$(restore refused --at 2026-12-30T14:32:07)"
-check "another database's kit" 2 "$(c=0; akuda restore other --latest --kit "$TMP/kit.json" 2>/dev/null || c=$?; echo $c)"
+check "another database's kit" 2 "$(c=0; akuda restore other --latest --public --kit "$TMP/kit.json" 2>/dev/null || c=$?; echo $c)"
 check "machines made" 1 "$(keys akuda/v1/machines/${M}_ | wc -l)"
 
 echo "--- restore --latest"
@@ -69,7 +69,7 @@ check "database record names" "$LIN_NEW" "$(current)"
 check "amcheck left behind" 0 "$(on latest "select count(*) from pg_extension where extname = 'amcheck'")"
 
 echo "--- restore --at T, from the lineage that was current then"
-check "akuda restore --at" 0 "$(restore at --at $T --json)"
+check "akuda restore --at" 0 "$(restore at --at $T --replace --json)"
 show at
 check "from the first lineage" $LIN_A "$(field at from_lineage)"
 check "rows" "200 rows, 1 to 200" "$(rows at)"
@@ -79,7 +79,7 @@ echo "--- restore the restored database, which was restored to a time"
 add at 201 250
 archive_all at
 SUM_AGAIN=$(sum at 250)
-check "akuda restore --latest" 0 "$(restore again --latest)"
+check "akuda restore --latest" 0 "$(restore again --latest --replace)"
 show again
 check "rows" "250 rows, 1 to 250" "$(rows again)"
 check "their content" "$SUM_AGAIN" "$(sum again 250)"
@@ -88,7 +88,7 @@ echo "--- restores that fail"
 wait $badkey $idle
 check "wrong key" 1 "$(cat "$TMP/badkey.code")"
 show badkey | tail -4
-check "no commit after the target" 1 "$(cat "$TMP/idle.code")"
+check "no commit after the target" 11 "$(cat "$TMP/idle.code")"
 show idle | tail -4
 check "neither changed the database record" 0 "$(operator GET /akuda/v1/databases/$DB.json | grep -c -e "$(owned badkey)" -e "$(owned idle)" || true)"
 

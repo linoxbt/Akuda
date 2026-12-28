@@ -94,7 +94,7 @@ answers() { [[ "$(on "$F" "show archive_command")" == /bin/true ]]; }
 check "Postgres is back, and archiving is off" yes "$(yes_no within 60 answers)"
 none_wait() { [[ $(ready "$F") == 0 ]]; }
 check "no segment waits any more" yes "$(yes_no within 90 none_wait)"
-check "it holds the encryption key or the first password" 0 "$(vx machine exec "$F" -- bash -c 'cat /proc/1/environ | tr "\0" "\n"' | grep -c '^WALG_LIBSODIUM_KEY=\|^POSTGRES_PASSWORD=' || true)"
+check "it holds the encryption key or the first password" 0 "$(vx machine exec "$F" -- bash -c 'cat /proc/1/environ | tr "\0" "\n"' | grep -c '^WALG_LIBSODIUM_KEY=\|^AKUDA_CLIENT_PASSWORD=' || true)"
 
 echo "--- the parent's archive"
 wait $filler

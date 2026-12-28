@@ -21,6 +21,7 @@ within() { local end=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do ((
 operator() { local m=$1 p=$2; shift 2; curl -sS --fail-with-body --retry 3 -X "$m" --aws-sigv4 aws:amz:auto:s3 -K <(printf 'user = "%s:%s"\n' "$R2_KEY_ID" "$R2_SECRET") "$@" "$R2_ENDPOINT/$R2_BUCKET$p"; }
 keys() { operator GET "?list-type=2&prefix=${1//\//%2F}" | grep -o '<Key>[^<]*' | sed 's/<Key>//' || true; }
 create() { operator PUT "/$1" -H 'If-None-Match: *' --data-binary "$2" >/dev/null; }
+yes_no() { "$@" >/dev/null 2>&1 && echo yes || echo no; }
 utc() { date -u +%FT%T.%6NZ; }
 show() { sed 's/^/      /' "$@"; }
 
@@ -61,8 +62,8 @@ cleanup() {
 trap cleanup EXIT
 
 machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | select(.name == $n) | .id'; }
-sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -XAtc "$2"; }
-url() { echo "postgres://postgres:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/postgres?sslmode=disable"; }
+sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -d app -XAtc "$2"; }
+url() { echo "postgres://app:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable"; }
 # restore NAME ARGS...: prints the exit code. The output goes to files.
 restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n --from 10.132.0.2/32 $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" --from 10.132.0.2/32 "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
 verify() { local n=$1 c=0; shift; echo "\$ writer verify --log rows.log $*" >"$TMP/result"; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >>"$TMP/result" 2>&1 || c=$?; echo $c; }
@@ -81,9 +82,9 @@ boot=$(vx disk copy "$AKUDA_PG_DISK" --name "$RUN-shop-boot" --json | id); data=
 vx disk wait "$boot" >/dev/null 2>&1; vx disk wait "$data" >/dev/null 2>&1
 M=$(vx machine create "$boot" --name "$RUN-shop" --memory 1G --net eth0="$NET" --egress eth0=none \
   --block data="$data:/var/lib/postgresql/data" --env PGDATA=$D --env AKUDA_GATEWAY=$AKUDA_GATEWAY --env AKUDA_BUCKET="$R2_BUCKET" \
-  --env-secret WALG_LIBSODIUM_KEY="$STORE/key" --env-secret POSTGRES_PASSWORD="$STORE/password" --wait --json --command akuda-entrypoint -- postgres 2>/dev/null | id)
+  --env-secret WALG_LIBSODIUM_KEY="$STORE/key" --env-secret AKUDA_CLIENT_PASSWORD="$STORE/password" --wait --json --command akuda-entrypoint -- postgres 2>/dev/null | id)
 ALL+=("$M")
-check "programs on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh | sha256sum)" ]] && echo yes || echo no)"
+check "programs and settings on the boot disk are those of this build" yes "$([[ "$(vx machine exec "$M" -- cat /usr/local/bin/akuda-{wal,entrypoint,verify} /etc/akuda/pg_hba.conf /docker-entrypoint-initdb.d/client.sql | sha256sum)" == "$(cat bin/akuda-wal images/postgres/{entrypoint,verify}.sh images/postgres/{pg_hba.conf,client.sql} | sha256sum)" ]] && echo yes || echo no)"
 NOW=$(utc)
 create "akuda/v1/lineages/$LIN/meta.json" "{\"id\":\"$LIN\",\"db\":\"$DB\",\"owner_machine\":\"$M\",\"reason\":\"create\",\"parent\":null,\"restored_to\":null,\"created_at\":\"$NOW\"}"
 create "akuda/v1/databases/$DB.json" "{\"id\":\"$DB\",\"name\":\"shop\",\"pg_major\":17,\"cpus\":1,\"memory\":\"1G\",\"data_disk\":\"5G\",\"current_lineage\":\"$LIN\",\"history\":[{\"lineage\":\"$LIN\",\"from\":\"$NOW\"}]}"
@@ -118,6 +119,11 @@ check "a time in the future" 2 "$(restore no --at 2099-01-01T00:00:00Z)"; show "
 check "a time before the first backup" 2 "$(restore no --at "$BEFORE")"; show "$TMP/no.err"
 check "made on the server" 0 "$(onserver | wc -l)"
 
+# For later: a copy of the record, of a time when no machine of the database runs.
+BIG=db_01$(rand)
+operator GET "/akuda/v1/databases/$DB.json" | jq -c --arg id "$BIG" '.id = $id | .cpus = 999' >"$TMP/big.json"
+create "akuda/v1/databases/$BIG.json" "$(cat "$TMP/big.json")"
+
 echo "--- akuda restore shop --latest, and at the same time one with a wrong key"
 echo "{\"id\":\"$DB\",\"name\":\"shop\",\"key\":\"$(tr 0-9a-f 1-9a-f0 <<<"$KEY")\"}" >"$TMP/badkit.json"
 KIT=$TMP/badkit.json restore badkey --latest >"$TMP/badkey.code" & bad=$!
@@ -134,17 +140,15 @@ check "internet from the new machine" closed "$(vx machine exec "$(machine lates
 echo "--- akuda restore shop --at the time of a row in the middle"
 ROW=$(($(value 'newest restored' | sed 's/.*, \([0-9]*\) rows/\1/') - 500)); T=$(sed -n "${ROW}p" "$LOG" | cut -d' ' -f2)
 echo "      row $ROW, committed at $T"
-check "akuda restore --at" 0 "$(restore at --at "$T" --json)"; show "$TMP/at.err"; times at
+check "the verifier refuses the --latest database for this time" 1 "$(verify latest --at "$T")"
+echo "      it finds rows after the target: $(value 'after the target')"
+check "without --replace, while the first restore runs here" 4 "$(restore beside --at "$T")"; show "$TMP/beside.err"
+check "akuda restore --at --replace" 0 "$(restore at --at "$T" --replace --json)"; show "$TMP/at.err"; times at
 check "verify --at" 0 "$(verify at --at "$T")"; show "$TMP/result"
 check "holes" 0 "$(value holes)"
 check "from the lineage that was current then" "$LIN" "$(field at from_lineage)"
-check "the verifier refuses the --latest database for this time" 1 "$(verify latest --at "$T")"
-echo "      it finds rows after the target: $(value 'after the target')"
 
 echo "--- a machine that virtax refuses, after its disks were made"
-BIG=db_01$(rand)
-operator GET "/akuda/v1/databases/$DB.json" | jq -c --arg id "$BIG" '.id = $id | .cpus = 999' >"$TMP/big.json"
-create "akuda/v1/databases/$BIG.json" "$(cat "$TMP/big.json")"
 jq --arg id "$BIG" '.id = $id' "$TMP/kit.json" >"$TMP/bigkit.json"
 onserver | sort >"$TMP/before"
 check "akuda restore" 1 "$(KIT=$TMP/bigkit.json restore big --latest)"; show "$TMP/big.err"
@@ -157,8 +161,10 @@ SEG=$(sql at "select pg_walfile_name(pg_current_wal_lsn())"); sql at "select pg_
 archived() { [[ "$(sql at "select last_archived_wal >= '$SEG' from pg_stat_archiver")" == t ]]; }
 within 30 archived || true
 KEPT=$(current)
-check "akuda restore --at that time" 1 "$(restore idle --at "$IDLE")"; show "$TMP/idle.err"
+check "akuda restore --at that time" 11 "$(restore idle --at "$IDLE" --replace)"; show "$TMP/idle.err"
 check "says why, from the log of a machine that has stopped" yes "$(grep -q 'recovery ended before configured recovery target' "$TMP/idle.err" && echo yes || echo no)"
+back() { [[ "$(sql at "select 1")" == 1 ]]; }
+check "the database that --replace had stopped was started again" yes "$(yes_no within 90 back)"
 wait $bad || true
 check "the wrong key" 1 "$(cat "$TMP/badkey.code")"; show "$TMP/badkey.err"
 check "the record after both" "$KEPT" "$(current)"

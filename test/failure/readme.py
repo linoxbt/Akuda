@@ -33,7 +33,7 @@ def say(text):
     def hide(m):
         with open(os.open(log + ".passwords", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "w") as f: f.write(m[1] + "\n")
         return "postgres://[removed]@"
-    text = re.sub(r"postgres://postgres:([^@\s\[]+)@", hide, text)
+    text = re.sub(r"postgres://app:([^@\s\[]+)@", hide, text)
     for secret in ("R2_KEY_ID", "R2_SECRET"): text = text.replace(env[secret], "[removed]")
     text = text.replace(re.search(r"//([^.]*)", env["R2_ENDPOINT"])[1], "[removed]")
     print(text, flush=True); live.write(text + "\n")

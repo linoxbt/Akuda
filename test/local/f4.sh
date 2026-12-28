@@ -38,8 +38,9 @@ check "names the segment" 1 "$(grep -c "WAL segment $GONE is missing" "$TMP/late
 check "machines made" 0 "$(($(machines) - before))"
 check "database record names" $LIN_A "$(current)"
 
+docker kill $P-owner >/dev/null # a restore refuses while it runs
 echo "--- a time of which only recovery can tell that it is in the gap"
-check "restore --at" 4 "$(restore unclear --at $UNCLEAR)"
+check "restore --at" 11 "$(restore unclear --at $UNCLEAR)"
 grep '^error' "$TMP/unclear.err" | sed 's/^/      /' || true
 check "names the segment" 1 "$(grep -c "^error: WAL segment $GONE is missing" "$TMP/unclear.err" || true)"
 check "promoted" 0 "$(docker logs $P-unclear 2>&1 | grep -c 'selected new timeline\|archive recovery complete' || true)"

@@ -5,7 +5,7 @@ DISK=20G SCALE=50 CLIENTS=8 SECONDS_EACH=60
 shop_up; get_pgbench "$M"; target "$M" "$PASSWORD"
 echo "\$ pgbench -i -s $SCALE"; pgb -i -q -s $SCALE 2>&1 | tail -1 | show
 check "all WAL is archived" yes "$(yes_no drained "$M")"
-echo "      size of the database: $(mb "$(sql "select pg_database_size('postgres')")") MB, shared_buffers $(sql "show shared_buffers")"
+echo "      size of the database: $(mb "$(sql "select pg_database_size('app')")") MB, shared_buffers $(sql "show shared_buffers")"
 
 mode() { # on|off
   drained "$M" || true
