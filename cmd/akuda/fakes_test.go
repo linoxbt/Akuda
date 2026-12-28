@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,6 +33,8 @@ func TestMain(m *testing.M) {
 	if os.Getenv("FAKE_VX") != "" {
 		os.Exit(fakeVX(os.Getenv("FAKE_VX"), os.Args[1:]))
 	}
+	flag.Parse()
+	flag.Set("test.parallel", "24") // they mostly wait, so more than one for each CPU
 	dir, err := os.MkdirTemp("", "akuda-cli")
 	if err != nil {
 		panic(err)
@@ -257,6 +260,18 @@ type fakeBucket struct {
 	// put is asked before a PUT is done. It can answer in its place.
 	put func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) (answered bool)
 	get func(w http.ResponseWriter, key string) (answered bool)
+}
+
+func (b *fakeBucket) onPut(f func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.put = f
+}
+
+func (b *fakeBucket) onGet(f func(w http.ResponseWriter, key string) bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.get = f
 }
 
 type fakeObject struct {

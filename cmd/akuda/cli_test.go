@@ -9,6 +9,7 @@ import (
 
 // Without a choice, every address could reach the port.
 func TestWhoMayConnectMustBeSaid(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	for name, args := range map[string][]string{
@@ -31,6 +32,7 @@ func TestWhoMayConnectMustBeSaid(t *testing.T) {
 }
 
 func TestFromAppliesToAnExistingPort(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, says string
 		flags      []string
@@ -41,6 +43,7 @@ func TestFromAppliesToAnExistingPort(t *testing.T) {
 		{"everyone", "everyone", []string{"--public"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t)
 			r.stopped()
 			code, out, said := r.restore(append(c.flags, "--latest")...)
@@ -63,6 +66,7 @@ func TestFromAppliesToAnExistingPort(t *testing.T) {
 }
 
 func TestCallersThatDoNotChange(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	r.world(func(w *world) { w.IgnoreAllow = true })
@@ -79,6 +83,7 @@ func TestCallersThatDoNotChange(t *testing.T) {
 }
 
 func TestClientsAreNotSuperusers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	_, out, said := r.akuda("create", "other", "--kit", r.path("other.json"), "--kit-saved", "--from", onlyMe)
 	want(t, "create", out, "postgres://app:", "/app\n")
@@ -102,11 +107,12 @@ func lose(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool {
 }
 
 func TestWriteWhoseAnswerIsLost(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
-	r.bucket.put = func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool {
+	r.bucket.onPut(func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool {
 		return key == record && lose(b, w, key, body)
-	}
+	})
 	code, out, said := r.restore("--latest", "--from", onlyMe)
 	if r.current() == oldLin {
 		t.Fatal("the fake did not write")
@@ -126,16 +132,17 @@ func TestWriteWhoseAnswerIsLost(t *testing.T) {
 }
 
 func TestWriteThatFailsOnceIsTriedAgain(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	tries := map[string]int{}
-	r.bucket.put = func(_ *fakeBucket, w http.ResponseWriter, key string, _ []byte) bool {
+	r.bucket.onPut(func(_ *fakeBucket, w http.ResponseWriter, key string, _ []byte) bool {
 		if tries[key]++; tries[key] == 1 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return true
 		}
 		return false
-	}
+	})
 	code, _, said := r.restore("--latest", "--from", onlyMe)
 	if code != 0 || r.current() == oldLin {
 		t.Errorf("exit code %d, current %s: %s", code, r.current(), said)
@@ -143,22 +150,23 @@ func TestWriteThatFailsOnceIsTriedAgain(t *testing.T) {
 }
 
 func TestWriteThatNobodyCanCheck(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	away := false
-	r.bucket.put = func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool {
+	r.bucket.onPut(func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool {
 		if key != record {
 			return false
 		}
 		away = true
 		return lose(b, w, key, body)
-	}
-	r.bucket.get = func(w http.ResponseWriter, key string) bool {
+	})
+	r.bucket.onGet(func(w http.ResponseWriter, key string) bool {
 		if away {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}
 		return away
-	}
+	})
 	code, _, said := r.restore("--latest", "--from", onlyMe)
 	if code != exitUnavailable {
 		t.Errorf("exit code %d", code)
@@ -170,17 +178,18 @@ func TestWriteThatNobodyCanCheck(t *testing.T) {
 }
 
 func TestUnchangedIsCheckedFirst(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	r.world(func(w *world) { w.VerifyLost = true })
 	// Somebody else restores it meanwhile.
-	r.bucket.put = func(b *fakeBucket, _ http.ResponseWriter, key string, _ []byte) bool {
+	r.bucket.onPut(func(b *fakeBucket, _ http.ResponseWriter, key string, _ []byte) bool {
 		if strings.Contains(key, "/machines/") {
 			o := b.objects[record]
 			b.objects[record] = fakeObject{body: []byte(strings.Replace(string(o.body), `"current_lineage":"`+oldLin, `"current_lineage":"lin_01BBBBBBBBBBBBBBBBBBBBBBBB`, 1))}
 		}
 		return false
-	}
+	})
 	code, _, said := r.restore("--latest", "--from", onlyMe)
 	if code == 0 || strings.Contains(said, "unchanged") {
 		t.Errorf("exit code %d: %s", code, said)
@@ -189,6 +198,7 @@ func TestUnchangedIsCheckedFirst(t *testing.T) {
 }
 
 func TestRestoreBesideARunningOriginal(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"running", "paused"} {
 		r := newRig(t)
 		r.world(func(w *world) { w.Machines[ownerID].Phase = phase })
@@ -206,6 +216,7 @@ func TestRestoreBesideARunningOriginal(t *testing.T) {
 }
 
 func TestReplaceStopsTheOriginal(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	code, out, said := r.restore("--latest", "--from", onlyMe, "--replace")
 	if code != 0 {
@@ -228,6 +239,7 @@ func TestReplaceStopsTheOriginal(t *testing.T) {
 
 // Confirmed writes would be missing, although the original still has them.
 func TestReplaceNeedsAllWritesInTheBucket(t *testing.T) {
+	t.Parallel()
 	for name, lsn := range map[string]string{"a segment is missing": "0/7000028", "it was killed": ""} {
 		r := newRig(t)
 		r.world(func(w *world) { w.StopLSN = lsn })
@@ -244,6 +256,7 @@ func TestReplaceNeedsAllWritesInTheBucket(t *testing.T) {
 }
 
 func TestFailedReplaceStartsTheOriginalAgain(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.world(func(w *world) { w.VerifyLost = true })
 	code, _, said := r.restore("--latest", "--from", onlyMe, "--replace")
@@ -259,6 +272,7 @@ func TestFailedReplaceStartsTheOriginalAgain(t *testing.T) {
 }
 
 func TestOriginalThatComesBackDuringTheRestore(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.world(func(w *world) { w.Revive = true })
 	code, _, said := r.restore("--latest", "--from", onlyMe, "--replace")
@@ -268,6 +282,7 @@ func TestOriginalThatComesBackDuringTheRestore(t *testing.T) {
 }
 
 func TestTargetThatIsNotReachedHasItsOwnExitCode(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	r.world(func(w *world) { w.NotReached = true })
@@ -278,6 +293,7 @@ func TestTargetThatIsNotReachedHasItsOwnExitCode(t *testing.T) {
 }
 
 func TestCheckThatCouldNotRun(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.stopped()
 	r.world(func(w *world) { w.VerifyLost = true })
@@ -289,6 +305,7 @@ func TestCheckThatCouldNotRun(t *testing.T) {
 }
 
 func TestDryRunAsJSON(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	code, out, said := r.restore("--latest", "--dry-run", "--json")
 	var plan map[string]any

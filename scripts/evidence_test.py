@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that scripts/evidence.py notices bad results. Each case changes one recorded
-output in a copy of the repo, lets the check write its counts, and expects it to fail.
+"""Checks that scripts/evidence.py notices bad results. Each case changes one committed
+output in a clone of the repo, lets the check write its counts, and expects it to fail.
 """
 import re, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -13,9 +13,8 @@ def check(name, want, *change):
     global failed
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / "repo"
-        subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(root), str(copy)], check=True)
-        for part in ("evidence", "scripts"): shutil.copytree(root / part, copy / part, dirs_exist_ok=True)
-        for page in ("README.md", "RESULTS.md"): shutil.copy(root / page, copy / page)
+        subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "-q", "--no-hardlinks", str(root), str(copy)], check=True)
+        shutil.copytree(root / "scripts", copy / "scripts", dirs_exist_ok=True)
         if change:
             files = [p for p in sorted(copy.glob("evidence/phase-*/*.txt")) if re.search(change[0], p.read_text(), re.M)]
             files[-1].write_text(re.sub(change[0], change[1], files[-1].read_text(), count=1, flags=re.M))
