@@ -121,6 +121,7 @@ akuda/
   internal/store/         bucket records and conditional writes
   internal/policy/        pure allow/deny rules, no I/O
   internal/restore/       restore state machine
+  internal/client/        the role and database that clients get
   internal/create/        create, step by step, with a journal
   internal/status/        protection state and seconds at risk
   internal/fork/          fork
@@ -128,7 +129,7 @@ akuda/
   internal/identity/      who the gateway says a machine is
   internal/pending/       notes of unfinished forks and drills
   images/postgres/        Postgres 17, WAL-G, entrypoint
-  images/gateway/  images/guest/
+  images/gateway/
   deploy/cluster.toml.example
   test/failure/           F1 to F10
   test/virtax/            the phases' own tests
@@ -288,13 +289,15 @@ The gateway allows a write only when `machines/<id>.own` names the lineage **and
 3. Create the machine with egress `none`, the guest service attached, and the data disk mounted at `/var/lib/postgresql/data`. Use a subfolder as `PGDATA`.
 4. The entrypoint polls the gateway’s `/whoami` and waits. It has no role yet.
 5. Write `meta.json`, then `machines/<id>.json`, then the database record.
-6. The entrypoint sees its lineage, initialises Postgres and starts it.
+6. The entrypoint sees its lineage, initialises Postgres and starts it. It makes the role `app`, which owns the database `app`. The superuser gets a random password that nobody keeps, and `pg_hba.conf` refuses it from the network.
 7. The guest service takes the first base backup. Status stays `UNPROTECTED` until that finishes.
-8. Allocate a public port and print the connection string.
+8. Allocate a public port, set who may connect, and print both that and the connection string of `app`.
+
+**What a client can do.** The role `app` owns its database and is no superuser. It cannot run programs, read files or variables of the machine, or write files, so it can neither read the encryption key nor put a file into the archive. `test/virtax/client.sh` tries each of these, in the database, in a fork and after a restore.
 
 `create` and `restore` ask the guest service for that backup with `BackupNow`, wait for it, and only then open the port. If `akuda` is killed meanwhile, the backup goes on.
 
-Each step is noted in `~/.local/state/akuda/create-NAME.json`, which only the user can read and which is removed at the end. A rerun after a crash goes on from there and keeps the key and the kit. The kit is never overwritten. `--kit-saved` answers the question whether it was saved, for scripts. `--from` limits the port to one address range. `AKUDA_PUBLIC_ADDRESS` is the address in the connection string, because behind address translation the server does not know it.
+Each step is noted in `~/.local/state/akuda/create-NAME.json`, which only the user can read and which is removed at the end. A rerun after a crash goes on from there and keeps the key and the kit. The kit is never overwritten. `--kit-saved` answers the question whether it was saved, for scripts. `--from` limits the port to ranges of addresses and can be repeated, and `--public` lets in everyone. `create`, `fork` and `restore` want one of them. The list is set before the port leads anywhere, also on a port that exists, and read back. `AKUDA_PUBLIC_ADDRESS` is the address in the connection string, because behind address translation the server does not know it.
 
 Everything made for a machine carries the label `akuda-lineage`, and a port the label `akuda-db`. Cleaning up goes by label. Connections have no TLS yet.
 
@@ -314,7 +317,7 @@ If the gateway or R2 is down, the database keeps running and WAL builds up on th
 3. Start a new machine from the point on a separate network, with both disks attached under their original names.
 4. The copy wakes holding the parent’s lineage in memory and may try to archive. **The gateway refuses it**, because the caller’s machine ID is not the owner.
 5. The `after-start-from-point` hook asks `/whoami`, finds another machine ID than Postgres started with and no lineage, and sets `archive_command = '/bin/true'` so WAL does not fill the fork’s disk. It also ends each upload that the fork inherited from its parent: such an upload hangs on a connection that the fork never had, and Postgres looks at the new setting only once it ends.
-6. Set a new database password and print the fork’s connection string.
+6. Give the role `app` a new password, open a port and print the fork’s connection string.
 
 7. Give the fork variables of its own in place of the parent's secret store. The point is removed.
 
@@ -343,7 +346,11 @@ recovery_target_action = 'promote'
 
 7. Verify: recovery has ended, `pg_amcheck` passes, and the last commit time is not after the target.
 8. Take a base backup into the new lineage.
-9. Switch `current_lineage` with `If-Match`, route the port and print the measured times.
+9. Switch `current_lineage` with `If-Match`, set who may connect, route the port and print the measured times.
+
+**The original.** After step 3, Akuda looks for machines on this server that own a lineage of the database and are not stopped. If there is one, it refuses with exit code 4 and makes nothing. With `--replace` it shuts them down first: Postgres ends its last segment and archives it. For `--latest`, all of it must then be in the bucket, by the position in the log of the shutdown, or the restore stops. After any later failure the original is started again. Akuda looks once more just before step 9. It cannot see machines on other servers, and says so each time.
+
+**An unclear write.** If R2's answer to the write in step 9 is lost, the record may have changed or not. Akuda reads it back before it tries again or reports. After every failed restore it reads the record once more and says what it found: unchanged, changed, or not known.
 
 A restore has no journal yet. If it is killed, its machine stays, with its label, but no port leads to it and the database record is unchanged.
 
@@ -423,17 +430,17 @@ What virtax 0.1.23 does with it:
 
 | Command | Purpose |
 | --- | --- |
-| `akuda create shop --disk 20G` | New database and recovery kit |
+| `akuda create shop --disk 20G --from CIDR` | New database and recovery kit |
 | `akuda status shop` | Protection state, recovery window, seconds of data at risk |
 | `akuda backup shop` | Base backup now |
-| `akuda fork shop --name shop-test` | Safe writable copy |
-| `akuda restore shop --at "2026-12-30T14:32:07+01:00" --kit shop.recovery.json` | Rebuild at a time |
-| `akuda restore shop --latest --kit shop.recovery.json` | Rebuild as recent as possible |
+| `akuda fork shop --name shop-test --from CIDR` | Safe writable copy |
+| `akuda restore shop --at "2026-12-30T14:32:07+01:00" --from CIDR --kit shop.recovery.json` | Rebuild at a time. `--replace` stops an original on this server |
+| `akuda restore shop --latest --from CIDR --kit shop.recovery.json` | Rebuild as recent as possible |
 | `akuda drill shop --kit shop.recovery.json` | Test restore, then clean up |
-| `akuda prune shop --keep 7` | Delete old backups, dry run unless `--yes` |
-| `akuda doctor` | Check virtax, services, bucket and clock |
+| `akuda prune shop --keep 7` | Not built yet. Delete old backups, dry run unless `--yes` |
+| `akuda doctor` | Not built yet. Check virtax, services, bucket and clock |
 
-Every command supports `--json`. Exit codes follow `vx`: 0 success, 2 bad input, 3 not found, 4 not allowed now, 7 unavailable. Akuda adds 1 for any other failure and 10 for “restored but failed verification”.
+Every command supports `--json`. Exit codes follow `vx`: 0 success, 2 bad input, 3 not found, 4 not allowed now, 7 unavailable. Akuda adds 1 for any other failure, 10 for “restored, but the check found something wrong” and 11 for “the archive ends before the target”.
 
 `status` also warns, without changing the state, if less than 20% of the data disk is free, if the last backup failed, or if the guest service does not answer.
 

@@ -9,6 +9,11 @@ Each database had Akuda's default machine: **1 CPU and 1 GB of memory**. Measure
 and 28 December 2026, each benchmark alone on the server; only the port test ran beside
 the storage one.
 
+**An earlier build:** these runs used the build of commit `1f22b95`. Since then the role of
+clients, the callers of a port and the checks around a restore have changed, and the
+benchmarks were not run again. The port test was, see below. With today's build a
+restore beside a running original first stops it.
+
 ## In short
 
 | Question | Answer |

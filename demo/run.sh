@@ -23,7 +23,7 @@ show() {
   return $code
 }
 # psql3 MACHINE STATEMENT
-psql3() { show akuda-3 "vx machine exec $1 -- psql -h /var/run/postgresql -U postgres -Atc '$2'" || true; }
+psql3() { show akuda-3 "vx machine exec $1 -- psql -h /var/run/postgresql -U postgres -d app -Atc '$2'" || true; }
 confirmed() { rows | sed -E ':a; s/^([0-9]+)([0-9]{3})/\1,\2/; ta'; }
 # count SECONDS: the writer's rows, live. A row counts once the server confirmed it.
 count() { local end=$((SECONDS + $1)); while ((SECONDS < end)); do printf '\r  rows confirmed by the database: %s%s%s   ' "$G" "$(confirmed)" "$N"; sleep 0.1; done; }
@@ -76,7 +76,7 @@ sleep 2
 scene 7 "What did the crash cost?" "Every confirmed row is looked up in the restored database."
 printf '\n'
 R2=$(mine machine machines | head -1)
-DATABASE_URL="$(sed -E 's#(//[^@]*@).*#\1#' "$STATE/url")$(vx machine get "$R2" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/postgres?sslmode=disable" \
+DATABASE_URL="$(sed -E 's#(//[^@]*@).*#\1#' "$STATE/url")$(vx machine get "$R2" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable" \
   bin/writer verify --log "$LOG" >"$TMP/result" 2>&1 || true
 [[ $restored == 0 && -n "$(value holes)" ]] || { cat "$TMP/result"; exit 1; }
 printf '  Confirmed: %s. Restored: %s.\n\n' "$(value 'newest confirmed' | sed 's/.*, //')" "$(value 'newest restored' | sed 's/.*, //')"

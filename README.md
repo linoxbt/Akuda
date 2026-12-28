@@ -65,6 +65,7 @@ From a clone, with Go 1.27, a C compiler, Python 3 and git:
 git clone https://github.com/linoxbt/Akuda.git && cd Akuda
 make verify      # builds every program and runs the unit tests with the race detector
 make evidence    # checks every recorded output, and that this README shows its numbers
+make vuln        # looks for known vulnerabilities in the Go code. Needs the internet
 ```
 
 `make evidence` prints:
@@ -123,6 +124,8 @@ A fork is a copy of a running machine, memory included. It wakes up believing th
 The same rule covers an old server that comes back after its database was restored elsewhere. It goes on writing to its old archive and is refused at the new one ([F10](evidence/phase-4/f10.txt#L69)).
 
 **What a database machine can never do**, whatever runs in it: read or write an archive that it does not own or was not given, overwrite or delete a backup, its own included, or see the bucket's keys.
+
+**What a client of the database can never do** with the connection that Akuda prints: run programs in the machine, read the encryption key, or put files into the archive ([the test](test/virtax/client.sh)).
 
 ## How virtax is used
 
@@ -215,7 +218,9 @@ bin/akuda fork shop --name shop-test --from $IP/32
 bin/akuda drill shop --kit shop.recovery.json
 ```
 
-`--from` says who may connect to the database's port. Without it, every address may.
+`--from` says who may connect to the database's port, and can be given several times. Akuda does not guess: it wants `--from`, or `--public` for everyone who gets through the server's firewall, and prints who may connect.
+
+The connection is for the role `app`, which owns the database `app` and has no other right. The superuser stays inside the machine, for Akuda itself.
 
 **Copy `shop.recovery.json` off the server.** It holds the encryption key, and without
 it the backups cannot be read.
@@ -224,8 +229,12 @@ it the backups cannot be read.
 
 ```bash
 bin/akuda restore shop --latest --from $IP/32 --kit shop.recovery.json
-bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --kit shop.recovery.json   # or a chosen time
+bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --replace --kit shop.recovery.json   # or a chosen time
 ```
+
+The second command has `--replace` because after the first one `shop` runs on this server. Akuda refuses to restore beside a running original, because its clients would go on writing to a copy that is no longer the database. With `--replace` it shuts the original down first and keeps its disks. For `--latest` it also checks that every write of the original is in the bucket before it goes on. If the restore then fails, it starts the original again.
+
+**Akuda sees only the server it runs on.** If the original still runs on another one, Akuda cannot know. Stop it there yourself.
 
 [.env.example](.env.example) lists every setting that `akuda` reads.
 
@@ -238,9 +247,18 @@ bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --kit shop
 | `akuda backup NAME` | A full backup now. The guest service also takes them on a schedule |
 | `akuda fork NAME --name FORK` | A running copy with a password of its own and no access to the backups |
 | `akuda drill NAME --kit FILE` | A test restore that checks the data and removes itself |
-| `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--dry-run` only says what would be restored |
+| `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--replace` stops an original that still runs on this server. `--dry-run` only says what would be restored |
 
-`--from CIDR` limits who may connect to a port, and `--json` prints the result for a script. A restore that cannot reach its target fails and says why, with an exit code of its own, and leaves the database's record as it was.
+`create`, `fork` and `restore` want `--from CIDR` or `--public`, also for a port that exists already. `--json` prints the result for a script.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0, 1, 2 | Success, a failure without a code of its own, bad input |
+| 3, 4, 7 | Not found, not possible now, the bucket does not answer or its answer is unclear |
+| 10 | Restored, but the check found something wrong |
+| 11 | The archive ends before the time that was asked for |
+
+After a failed restore, Akuda reads the database's record again and says whether it is unchanged, has changed, or could not be read.
 
 ## Record so far
 
@@ -292,16 +310,24 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **During a bulk load it can be minutes.** After 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is.
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
+- **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
 - **Connections have no TLS**, so do not send real data over a public network.
-- **A fork can read everything that its parent held at that moment**, including the encryption key and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
-- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. In [F3](evidence/phase-4/f3.txt), with two tests at once, it was 15.1 s.
-- **The bucket only grows.** Akuda does not delete old backups yet, and takes a full one every 6 hours.
-- **An old server that comes back runs its old database.** Its backups are kept apart, but a client that still connects there writes to the old copy. `akuda status` on that server also says LAGGING for the restored database, because it sees only its own machines.
-- **Whoever runs the server can do everything.** The `akuda` command has the bucket's keys. Akuda protects against machines and forks, not against its operator.
+- **A fork can read everything that its parent held at that moment**, including the encryption key, the passwords of other roles and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
+- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. In [F3](evidence/phase-4/f3.txt), with two tests at once, it was 15.1 s. Akuda does not warn before it forks a busy database.
+- **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand.
+- **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys, and those keys can delete every backup. There is no lock on the bucket that would prevent it. Akuda protects against machines, forks and clients, not against its operator or a stolen key.
+- **The gateway sets no limits.** One machine can fill the bucket, or slow down the archiving of the others.
+- **The bucket only grows, and commands get slower with it.** Every backup is a full one, every 6 hours, and none is deleted. `status`, `create` and `restore` read the whole list of archived WAL. For a database that writes all the time that is, calculated and not measured, 14 requests after a day, 381 after 30 days and about 4,600 after a year. An idle database costs about 23,000 reads a day, also calculated.
+- **A restore that fails or is killed leaves its machine behind**, with the encryption key on it, and cannot go on. If it was killed after `--replace` had stopped the original, that stays stopped until you start it. Akuda prints the command for it first.
+- **If only the last step of a restore fails**, the port, no command can open the port later. Akuda says so, and the data is safe.
+- **`create` can get stuck for good** if its machine stops at a bad moment. The database's name is then taken.
+- **Some waits have no end**: for a recovery, for a first backup, and in the guest service for a scheduled backup that hangs, which holds up all later ones.
+- **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
+- **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
 
 **Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-5/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
 
-**Not built yet:** removing a fork with one command, deleting old backups, resuming a restore that was killed, and public container images.
+**Not built yet:** commands to list or delete a database or a fork, to delete old backups (`prune`), to check a server (`doctor`), and to change a port or a password. Alerts and drills on a schedule. Resuming a restore. TLS. A lock on the bucket. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
 
 ## Tech stack and layout
 

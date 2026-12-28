@@ -20,5 +20,5 @@ demo/run.sh
 
 Every command in it is real, and so is its output. Long lines are cut and passwords
 are hidden. The results differ from run to run, because the last seconds
-of writes are what a crash costs: two rehearsals on 28 December 2026 lost 4.10 s and
+of writes are what a crash costs: the first two rehearsals on 28 December 2026 lost 4.10 s and
 10.68 s, both with 0 holes. The recorded tests are in [`evidence/`](../evidence/).
