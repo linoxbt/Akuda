@@ -288,7 +288,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 
 ## Limits and safety
 
-- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our runs, with small rows.
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our recorded runs, with small rows, and 10.7 seconds in one rehearsal of the [demo](demo).
 - **During a bulk load it can be minutes.** After 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is.
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
@@ -318,6 +318,7 @@ Go 1.27, one module. Third-party: virtax 0.1.23 runs the machines, Postgres 17.1
 | [spike/](spike) | The first checks of what virtax can do |
 | [scripts/](scripts) | The check behind `make evidence`, and the pictures above, drawn from the recordings |
 | [docs/](docs) | The design, and the pictures |
+| [demo/](demo) | A real server deleted and its database restored, as one script to watch or record |
 
 ## Licence
 
