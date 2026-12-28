@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/create"
 	"github.com/linoxbt/akuda/internal/restore"
 	"github.com/linoxbt/akuda/internal/walg"
@@ -22,23 +23,31 @@ func runRestore(ctx context.Context, name string, args []string) {
 	machine := flags.String("name", "", "`name` of the new machine")
 	dryRun := flags.Bool("dry-run", false, "only check what would be restored")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
-	var from blocks
-	flags.Var(&from, "from", "let in only callers from this `CIDR`")
+	replace := flags.Bool("replace", false, "stop the original first, if it still runs on this server")
+	var who access
+	who.flags(flags)
 	parse(flags, args)
 	if *latest == (*at != "") || *kitFile == "" {
 		fail(exitBadInput, errors.New(usage))
+	}
+	if !*dryRun { // which opens no port
+		who.check()
 	}
 	options, err := readOptions(name, *kitFile, *at, *machine)
 	if err != nil {
 		fail(exitBadInput, err)
 	}
-	options.From = from
+	options.From, options.Replace = who.from, *replace
 	runner := restore.Runner{Bucket: openBucket(), Log: log}
 
 	if *dryRun {
 		plan, err := runner.Plan(ctx, options)
 		if err != nil {
 			fail(exitCode(err), err)
+		}
+		if *asJSON {
+			printPlan(options, plan)
+			return
 		}
 		fmt.Printf("%s can be restored to %s\nbackup %s, WAL up to %s\n", plan.Lineage, plan.Window, plan.Backup.Name, plan.Through)
 		return
@@ -49,7 +58,11 @@ func runRestore(ctx context.Context, name string, args []string) {
 		fail(exitCode(err), err)
 	}
 	if *asJSON {
-		printJSON(report)
+		printJSON(struct {
+			restore.Report
+			URL     string `json:"url"` // without the password, which Akuda does not know
+			Callers string `json:"callers"`
+		}{report, client.URL(address(report.Port), ""), report.Port.Callers()})
 		return
 	}
 	last := "none since the backup"
@@ -58,9 +71,31 @@ func runRestore(ctx context.Context, name string, args []string) {
 	}
 	fmt.Printf("restored %s on machine %s, lineage %s\nlast commit: %s\nrecovery %.1f s, verification %.1f s, first backup %.1f s, total %.1f s\n",
 		name, report.Machine, report.Lineage, last, report.Seconds.Recovery, report.Seconds.Verify, report.Seconds.Backup, report.Seconds.Total)
-	if where := address(report.Port); where != "" {
-		fmt.Printf("connection:  postgres://postgres@%s/postgres, with the password it had\n", where)
+	for _, id := range report.Stopped {
+		fmt.Printf("original:    machine %s is stopped, and its disks are kept\n", id)
 	}
+	if url := client.URL(address(report.Port), ""); url != "" {
+		fmt.Printf("callers:     %s\nconnection:  %s, with the password it had\n", report.Port.Callers(), url)
+	}
+}
+
+// printPlan prints what a restore would do.
+func printPlan(o restore.Options, p restore.Plan) {
+	var missing *string
+	if p.Gap != nil {
+		name := p.Gap.Missing.String()
+		missing = &name
+	}
+	printJSON(struct {
+		Database   string     `json:"database"`
+		From       string     `json:"from_lineage"`
+		Backup     string     `json:"backup"`
+		Through    string     `json:"through"` // the last WAL segment that recovery can reach
+		Missing    *string    `json:"missing"` // the segment after it, if later ones are there
+		WindowFrom time.Time  `json:"window_from"`
+		WindowTo   time.Time  `json:"window_to"`
+		Target     *time.Time `json:"target"`
+	}{o.DB, p.Lineage, p.Backup.Name, p.Through.String(), missing, p.Window.From, p.Window.To, o.Target})
 }
 
 func readOptions(name, kitFile, at, machine string) (restore.Options, error) {

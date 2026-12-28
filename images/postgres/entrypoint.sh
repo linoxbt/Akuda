@@ -27,6 +27,13 @@ if [[ ! -s "$PGDATA/PG_VERSION" ]]; then
   fi
 fi
 
+# The image wants a password for the superuser of a new database. Nobody needs it, and
+# pg_hba.conf keeps that role off the network, so it is thrown away.
+if [[ ! -s "$PGDATA/PG_VERSION" ]]; then
+  POSTGRES_PASSWORD=$(head -c 32 /dev/urandom | base64 -w 0); export POSTGRES_PASSWORD
+fi
+set -- "$@" -c hba_file=/etc/akuda/pg_hba.conf
+
 if [[ -e "$PGDATA/recovery.signal" ]]; then
   # On the command line and not in a file: files end up in the next base backup,
   # and a restore from that would stop at this target again.

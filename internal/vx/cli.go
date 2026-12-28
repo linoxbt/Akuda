@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +20,7 @@ const (
 	dataMount    = "/var/lib/postgresql/data"
 	startTimeout = time.Minute
 	undoTimeout  = time.Minute
+	shutdownTime = "180s"           // Postgres archives what is left before it ends
 	callPatience = 30 * time.Second // init starts a service that ended again within that
 	keptLogs     = 1 << 20          // bytes for each machine
 	notFound     = 3                // vx's exit code
@@ -381,6 +384,22 @@ func (c *cli) OpenPort(ctx context.Context, db, name, machine string, from []str
 			return Port{}, errors.Join(failed, err)
 		}
 	}
+	if !sameCallers(port.From, from) {
+		args := []string{"port", "allow", port.ID}
+		for _, block := range from {
+			args = append(args, "--from", block)
+		}
+		if _, err := c.run(ctx, "", args...); err != nil {
+			return Port{}, err
+		}
+		id := port.ID
+		if port, err = c.FindPort(ctx, db); err != nil {
+			return Port{}, err
+		}
+		if !sameCallers(port.From, from) {
+			return Port{}, fmt.Errorf("port %s lets in %s and not %s, although virtax was told to change that", id, port.Callers(), Port{From: from}.Callers())
+		}
+	}
 	if port.To == nil || port.To.Machine != machine {
 		if _, err := c.run(ctx, "", "port", "route", port.ID, "--to", to); err != nil {
 			return Port{}, err
@@ -393,6 +412,22 @@ func (c *cli) OpenPort(ctx context.Context, db, name, machine string, from []str
 		}
 	}
 	return port, nil
+}
+
+// sameCallers compares two lists of address blocks. The order does not matter.
+func sameCallers(a, b []string) bool {
+	set := func(blocks []string) []string {
+		var all []string
+		for _, text := range blocks {
+			if block, err := netip.ParsePrefix(text); err == nil {
+				text = block.Masked().String()
+			}
+			all = append(all, text)
+		}
+		slices.Sort(all)
+		return slices.Compact(all)
+	}
+	return slices.Equal(set(a), set(b))
 }
 
 // machineState is the part of vx machine get that Akuda uses.
@@ -442,6 +477,39 @@ func (c *cli) Running(ctx context.Context, id string) (bool, error) {
 		return false, nil
 	}
 	return s.Phase == "running", err
+}
+
+func (c *cli) Alive(ctx context.Context, id string) (bool, error) {
+	s, err := c.state(ctx, id)
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == notFound {
+		return false, nil
+	}
+	return s.Phase != "stopped" && s.Ended == nil, err
+}
+
+func (c *cli) Shutdown(ctx context.Context, id string) (string, error) {
+	// Before the stop, because virtax keeps no log of a machine that has stopped.
+	f, err := follow(id)
+	if err != nil {
+		return "", err
+	}
+	defer func() { f.cmd.Process.Kill(); <-f.done }()
+	if _, err := c.run(ctx, "", "machine", "stop", id, "--grace", shutdownTime, "--wait"); err != nil {
+		return "", err
+	}
+	if alive, err := c.Alive(ctx, id); err != nil || alive {
+		return "", errors.Join(fmt.Errorf("machine %s has not stopped", id), err)
+	}
+	select {
+	case <-f.done:
+	case <-time.After(5 * time.Second):
+	}
+	return f.text(), nil
+}
+
+func (c *cli) Start(ctx context.Context, id string) error {
+	_, err := c.run(ctx, "", "machine", "start", id, "--wait")
+	return err
 }
 
 func (c *cli) Exec(ctx context.Context, id, user string, command ...string) (string, int, error) {

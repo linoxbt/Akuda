@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/fork"
 	"github.com/linoxbt/akuda/internal/pending"
 	"github.com/linoxbt/akuda/internal/restore"
@@ -42,9 +43,10 @@ func runFork(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("fork", flag.ContinueOnError)
 	as := flags.String("name", "", "`name` of the fork")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
-	var from blocks
-	flags.Var(&from, "from", "let in only callers from this `CIDR`")
+	var who access
+	who.flags(flags)
 	parse(flags, args)
+	who.check()
 	if !databaseName.MatchString(*as) || *as == name {
 		fail(exitBadInput, errors.New("--name is the fork's name: up to 40 small letters, digits and dashes, beginning with a letter, and not the database's own"))
 	}
@@ -55,19 +57,17 @@ func runFork(ctx context.Context, name string, args []string) {
 		fail(exitFailed, err)
 	}
 	runner := fork.Runner{Bucket: bucket, Machines: machines, Gateway: gatewayURL(), Log: log}
-	report, err := runner.Run(ctx, id, name, *as, from, note.Made)
+	report, err := runner.Run(ctx, id, name, *as, who.from, note.Made)
 	if err != nil {
 		fail(exitCode(err), err) // the note stays, in case something is left
 	}
-	url := ""
-	if where := address(report.Port); where != "" {
-		url = fmt.Sprintf("postgres://postgres:%s@%s/postgres", report.Password, where)
-	}
+	url := client.URL(address(report.Port), report.Password)
 	if *asJSON {
 		printJSON(struct {
 			fork.Report
-			URL string `json:"url"`
-		}{report, url})
+			URL     string `json:"url"`
+			Callers string `json:"callers"`
+		}{report, url, report.Port.Callers()})
 	} else {
 		archiving := "off"
 		if !report.ArchivingOff {
@@ -76,7 +76,7 @@ func runFork(ctx context.Context, name string, args []string) {
 		fmt.Printf("forked %s as %s in %.1f s, machine %s\nIt owns no lineage: nothing it writes is backed up, and it cannot touch the backups of %s.\narchiving:         %s\n",
 			name, *as, report.Seconds.Total, report.Machine, name, archiving)
 		if url != "" {
-			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is new and is not shown again. Other roles keep theirs.\n", callers(report.Port), url)
+			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is new and is not shown again. Other roles keep theirs.\n", report.Port.Callers(), url)
 		}
 	}
 	if err := note.Done(); err != nil {

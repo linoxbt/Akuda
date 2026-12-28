@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/create"
 )
 
@@ -25,9 +26,10 @@ func runCreate(ctx context.Context, name string, args []string) {
 	kit := flags.String("kit", name+".recovery.json", "`file` to write the recovery kit to")
 	saved := flags.Bool("kit-saved", false, "say that you will keep a copy of the kit off this server, instead of being asked")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
-	var from blocks
-	flags.Var(&from, "from", "let in only callers from this `CIDR`")
+	var who access
+	who.flags(flags)
 	parse(flags, args)
+	who.check()
 	if !databaseName.MatchString(name) {
 		fail(exitBadInput, errors.New("a name has up to 40 small letters, digits and dashes, and begins with a letter"))
 	}
@@ -65,7 +67,7 @@ func runCreate(ctx context.Context, name string, args []string) {
 	default:
 		log("an earlier akuda create %s did not finish, going on with it", name)
 	}
-	j.CPUs, j.Memory, j.DataDisk, j.From = *cpus, *memory, *disk, from
+	j.CPUs, j.Memory, j.DataDisk, j.From = *cpus, *memory, *disk, who.from
 	if err := j.Save(); err != nil {
 		fail(exitFailed, err)
 	}
@@ -77,20 +79,18 @@ func runCreate(ctx context.Context, name string, args []string) {
 	if err != nil {
 		fail(exitCode(err), fmt.Errorf("%w\nRun the same command again to go on", err))
 	}
-	where, url := address(report.Port), ""
-	if where != "" {
-		url = fmt.Sprintf("postgres://postgres:%s@%s/postgres", report.Password, where)
-	}
+	url := client.URL(address(report.Port), report.Password)
 	if *asJSON {
 		printJSON(struct {
 			create.Report
-			Kit string `json:"kit"`
-			URL string `json:"url"`
-		}{report, j.Kit, url})
+			Kit     string `json:"kit"`
+			URL     string `json:"url"`
+			Callers string `json:"callers"`
+		}{report, j.Kit, url, report.Port.Callers()})
 	} else {
 		fmt.Printf("created %s in %.0f s on machine %s, lineage %s\nfirst base backup: done, so it can be restored\nrecovery kit:      %s\n", name, report.Seconds, report.Machine, report.Lineage, j.Kit)
 		if url != "" {
-			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is not shown again.\n", callers(report.Port), url)
+			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is not shown again.\n", report.Port.Callers(), url)
 		}
 	}
 	// Last, because it holds the password.

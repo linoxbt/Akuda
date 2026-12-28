@@ -31,7 +31,9 @@ type Options struct {
 	Key    string     // the encryption key from the recovery kit
 	Name   string     // of the new machine
 	Target *time.Time // nil for everything that the archive has
-	From   []string   // who may call, if the database has no public port here yet
+	From   []string   // who may call the public port, empty for everyone
+	// Replace allows to stop the original if it still runs on this server.
+	Replace bool
 }
 
 // Report is the result of a restore.
@@ -42,6 +44,7 @@ type Report struct {
 	Lineage    string     `json:"lineage"`
 	Machine    string     `json:"machine"`
 	Port       vx.Port    `json:"port"`
+	Stopped    []string   `json:"stopped_originals"` // with --replace
 	Target     *time.Time `json:"target"`
 	LastCommit *time.Time `json:"last_commit"`
 	Seconds    Timings    `json:"seconds"`
@@ -58,8 +61,8 @@ type Timings struct {
 // ErrVerify means that the database came up, but is not what was asked for.
 var ErrVerify = errors.New("restored, but the verification failed")
 
-// errNotReached means that the WAL ended before the target.
-var errNotReached = errors.New("the recovery failed")
+// ErrNotReached means that the WAL ended before the target.
+var ErrNotReached = errors.New("the recovery ended before the target")
 
 // Plan reads the archive and decides what to restore from. It changes nothing.
 func (r Runner) Plan(ctx context.Context, o Options) (Plan, error) {
@@ -93,9 +96,9 @@ func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) 
 }
 
 // Run restores a database onto a new machine and makes that the current one.
-// Until the last step the database record still names the old lineage, so a
-// failed restore changes nothing for the database. It leaves the new machine for
-// a look.
+// Until the last step the database record still names the old lineage. After a
+// failure Run reads the record again and says what it found, starts an original that
+// it had stopped, and leaves the new machine for a look.
 func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	start := time.Now()
 	db, version, err := r.Bucket.GetDatabase(ctx, o.DB)
@@ -111,18 +114,25 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	if plan.Gap != nil {
 		r.Log("WAL segment %s is missing after that. If the target lies in it, this restore will fail", plan.Gap.Missing)
 	}
-
-	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: store.NewLineageID(start), Target: o.Target}
-	defer r.Machines.Close()
-	spec := r.spec(db, plan, o, report.Lineage)
-	spec.Services = guest.For(r.Gateway, r.Bucket.Name())
-	report.Machine, err = r.Machines.Create(ctx, spec)
+	r.Log("Akuda sees only this server, not originals on other servers. If %s still runs on another one, stop it there: its clients would go on writing to the old copy", db.Name)
+	originals, err := r.living(ctx, db)
 	if err != nil {
-		return report, fmt.Errorf("create the machine: %w", err)
+		return Report{}, err
 	}
-	r.Log("machine %s will own %s", report.Machine, report.Lineage)
-	if err := r.finish(ctx, db, version, plan, start, &report); err != nil {
-		return report, fmt.Errorf("%w\nThe record of %s is unchanged, and no port leads to machine %s, which is left for a look", err, db.Name, report.Machine)
+	if len(originals) > 0 && !o.Replace {
+		return Report{}, fmt.Errorf("%w on this server: machine %s. Nothing was made or changed. --replace shuts it down first and restores then", ErrOriginalRuns, strings.Join(originals, ", "))
+	}
+
+	report := Report{Database: db.ID, From: plan.Lineage, Backup: plan.Backup.Name, Lineage: store.NewLineageID(start), Target: o.Target, Stopped: originals}
+	defer r.Machines.Close()
+	if len(originals) > 0 {
+		plan, err = r.replace(ctx, db, plan, o, originals)
+	}
+	if err == nil {
+		err = r.make(ctx, db, version, plan, o, start, &report)
+	}
+	if err != nil {
+		return report, fmt.Errorf("%w\n%s", err, r.after(ctx, db, version, report, originals))
 	}
 	// Only now, when the database is verified and backed up.
 	if report.Port, err = r.Machines.OpenPort(ctx, db.ID, db.Name, report.Machine, o.From); err != nil {
@@ -130,6 +140,17 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	}
 	report.Seconds.Total = time.Since(start).Seconds()
 	return report, nil
+}
+
+func (r Runner) make(ctx context.Context, db store.Database, version string, plan Plan, o Options, start time.Time, report *Report) (err error) {
+	report.Backup = plan.Backup.Name
+	spec := r.spec(db, plan, o, report.Lineage)
+	spec.Services = guest.For(r.Gateway, r.Bucket.Name())
+	if report.Machine, err = r.Machines.Create(ctx, spec); err != nil {
+		return fmt.Errorf("create the machine: %w", err)
+	}
+	r.Log("machine %s will own %s", report.Machine, report.Lineage)
+	return r.finish(ctx, db, version, plan, start, report)
 }
 
 // spec describes the machine to restore on.
@@ -171,6 +192,12 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	}
 	report.Seconds.Backup = time.Since(step).Seconds()
 
+	// Somebody can have started one since.
+	if originals, err := r.living(ctx, db); err != nil {
+		return err
+	} else if len(originals) > 0 {
+		return fmt.Errorf("%w again: machine %s", ErrOriginalRuns, strings.Join(originals, ", "))
+	}
 	db.CurrentLineage = report.Lineage
 	db.History = append(db.History, store.Tenure{Lineage: report.Lineage, From: time.Now().UTC()})
 	if err := r.Bucket.ReplaceDatabase(ctx, db, version); err != nil {
@@ -190,7 +217,7 @@ func (r Runner) recoverAndVerify(ctx context.Context, machine string, plan Plan,
 	step := time.Now()
 	out, code, err := r.Machines.Exec(ctx, machine, "postgres", "akuda-verify")
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrVerify, err)
+		return nil, fmt.Errorf("the check of the restored database could not be run: %w", err)
 	}
 	if code != 0 {
 		return nil, fmt.Errorf("%w: %s", ErrVerify, strings.TrimSpace(out))
@@ -223,7 +250,7 @@ func (r Runner) waitForRecovery(ctx context.Context, machine string) error {
 				logs = err.Error()
 			}
 			if strings.Contains(logs, "recovery ended before configured recovery target was reached") {
-				return fmt.Errorf("%w:\n%s", errNotReached, explain(logs))
+				return fmt.Errorf("%w:\n%s", ErrNotReached, explain(logs))
 			}
 			return fmt.Errorf("the recovery failed:\n%s", explain(logs))
 		}
@@ -238,10 +265,10 @@ func (r Runner) waitForRecovery(ctx context.Context, machine string) error {
 // notReached says why the WAL ended before the target, if that is what happened.
 func notReached(err error, plan Plan) error {
 	switch {
-	case !errors.Is(err, errNotReached):
+	case !errors.Is(err, ErrNotReached):
 		return err
 	case plan.Gap != nil:
-		return fmt.Errorf("%w: recovery ended there, before the target", plan.Gap)
+		return fmt.Errorf("%w: %w", plan.Gap, ErrNotReached)
 	}
 	return fmt.Errorf("%w\nNo commit after the target has been archived. If the database was idle then, --latest gives the same data", err)
 }

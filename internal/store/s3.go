@@ -115,6 +115,8 @@ var (
 	// ErrUnavailable means that the bucket gave no answer, or one that it may
 	// give differently a little later.
 	ErrUnavailable = errors.New("the bucket is not available")
+	// ErrUnclear means that a write may have happened, and that nobody could look.
+	ErrUnclear = errors.New("it is not known whether this was written")
 )
 
 // ErrorCode reads the code of an S3 error answer, such as NoSuchKey.
@@ -150,6 +152,62 @@ func (b *Bucket) getSmall(ctx context.Context, key string) (body []byte, etag st
 		return nil, "", ErrNotFound
 	}
 	return nil, "", answerError("get "+key, resp.StatusCode, body)
+}
+
+const (
+	writeTries  = 4
+	readTries   = 3
+	readTimeout = 30 * time.Second
+)
+
+// putRecord writes a record under a condition. After an answer that leaves open
+// whether it was written, it reads the record before it tries again or gives up:
+// no error of putRecord but ErrUnclear leaves the caller guessing.
+func (b *Bucket) putRecord(ctx context.Context, key string, body []byte, condition, value string) error {
+	unclear := false
+	for try := 1; ; try++ {
+		err := b.putSmall(ctx, key, body, condition, value)
+		switch {
+		case err == nil:
+			return nil
+		case errors.Is(err, ErrUnavailable):
+			unclear = true
+		case !errors.Is(err, ErrConflict) || !unclear:
+			return err
+		}
+		// A conflict after an unclear try can be with that try itself.
+		found, etag, readErr := b.readBack(ctx, key)
+		there := readErr == nil
+		if readErr != nil && !errors.Is(readErr, ErrNotFound) {
+			return fmt.Errorf("%w: %s: %w", ErrUnclear, key, errors.Join(err, readErr))
+		}
+		if there && bytes.Equal(found, body) {
+			return nil
+		}
+		if as := condition == "If-None-Match" && !there || condition == "If-Match" && there && etag == value; !as {
+			return ErrConflict // somebody else wrote it
+		}
+		if try == writeTries || ctx.Err() != nil {
+			return fmt.Errorf("read again, and not written: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Duration(try) * 500 * time.Millisecond):
+		}
+	}
+}
+
+// readBack also works after ctx has ended, because an interrupted write needs it too.
+func (b *Bucket) readBack(ctx context.Context, key string) (body []byte, etag string, err error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
+	defer cancel()
+	for try := 1; ; try++ {
+		body, etag, err = b.getSmall(ctx, key)
+		if err == nil || errors.Is(err, ErrNotFound) || try == readTries {
+			return body, etag, err
+		}
+		time.Sleep(time.Duration(try) * 500 * time.Millisecond)
+	}
 }
 
 func (b *Bucket) putSmall(ctx context.Context, key string, body []byte, condition, value string) error {

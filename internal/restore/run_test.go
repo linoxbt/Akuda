@@ -48,7 +48,7 @@ func TestExplain(t *testing.T) {
 
 func TestNotReached(t *testing.T) {
 	gap := &GapError{"lin_A", "b1", Segment{1, 7}}
-	short := fmt.Errorf("%w:\nFATAL", errNotReached)
+	short := fmt.Errorf("%w:\nFATAL", ErrNotReached)
 	other := errors.New("the recovery failed: no disk")
 	for _, c := range []struct {
 		name  string
@@ -77,6 +77,26 @@ func TestPlanNamesTheGapAfterIt(t *testing.T) {
 	for _, target := range []*time.Time{nil, at(15)} {
 		if plan, err = Choose(archive(1, 30, nil, b), target); err != nil || plan.Gap != nil {
 			t.Errorf("no gap: %+v, %v", plan, err)
+		}
+	}
+}
+
+func TestLastWritten(t *testing.T) {
+	const done = "LOG:  checkpoint complete: wrote 12 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added; write=0.1 s; distance=16384 kB, estimate=16384 kB; lsn=1/7000028, redo lsn=1/7000028\n"
+	const down = "LOG:  database system is shut down\n"
+	early := strings.ReplaceAll(done, "1/7000028", "0/2000028")
+	for _, c := range []struct {
+		name, logs string
+		number     uint64
+		ok         bool
+	}{
+		{"clean", early + "LOG:  shutting down\n" + done + down, 256 + 6, true},
+		{"killed", early + "LOG:  shutting down\n", 0, false},
+		{"stopped once before, and now killed", early + down + "LOG:  starting\n" + done, 0, false},
+		{"nothing", "", 0, false},
+	} {
+		if s, ok := lastWritten(c.logs); ok != c.ok || s.Number != c.number {
+			t.Errorf("%s: %d %v", c.name, s.Number, ok)
 		}
 	}
 }

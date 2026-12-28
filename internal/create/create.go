@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/restore"
 	"github.com/linoxbt/akuda/internal/store"
@@ -37,7 +38,7 @@ type Report struct {
 	Lineage  string  `json:"lineage"`
 	Machine  string  `json:"machine"`
 	Port     vx.Port `json:"port"`
-	Password string  `json:"password"`
+	Password string  `json:"password"` // of client.Role
 	Seconds  float64 `json:"seconds"`
 }
 
@@ -124,7 +125,7 @@ func (r Runner) machine(ctx context.Context, j *Journal) error {
 	id, err := r.Machines.Create(ctx, vx.MachineSpec{
 		Name: j.Name, Lineage: j.Lineage, CPUs: j.CPUs, Memory: j.Memory, DataDisk: j.DataDisk,
 		Env:      map[string]string{"AKUDA_GATEWAY": r.Gateway, "AKUDA_BUCKET": r.Bucket.Name()},
-		Secrets:  map[string]string{"WALG_LIBSODIUM_KEY": j.Key, "POSTGRES_PASSWORD": j.Password},
+		Secrets:  map[string]string{"WALG_LIBSODIUM_KEY": j.Key, client.PasswordEnv: j.Password},
 		Services: guest.For(r.Gateway, r.Bucket.Name()),
 	})
 	if err != nil {

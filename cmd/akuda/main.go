@@ -24,17 +24,18 @@ import (
 )
 
 const usage = `usage:
-  akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] [--from CIDR]... [--kit FILE] [--kit-saved] [--json]
+  akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
   akuda status NAME [--json]
   akuda backup NAME [--json]
-  akuda fork NAME --name FORK [--from CIDR]... [--json]
+  akuda fork NAME --name FORK (--from CIDR... | --public) [--json]
   akuda drill NAME --kit FILE [--at TIME] [--json]
-  akuda restore NAME --latest  --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
-  akuda restore NAME --at TIME --kit FILE [--name MACHINE] [--from CIDR]... [--dry-run] [--json]
+  akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
+  akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
 
-TIME is like 2026-12-30T14:32:07+01:00. --from limits who may call the public
-port, and without it everyone may who gets through the server's firewall. It
-applies when the port is allocated.
+TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
+database's port, and can be given several times. --public lets in everyone who gets
+through the server's firewall. A restore sets it anew, also on a port that exists.
+--replace lets a restore stop the original, if it still runs on this server.
 
 The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
 R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
@@ -49,7 +50,8 @@ const (
 	exitNotFound    = 3
 	exitNotNow      = 4
 	exitUnavailable = 7
-	exitUnverified  = 10
+	exitUnverified  = 10 // restored, and the check found something wrong
+	exitNotReached  = 11 // the archive ended before the time that was asked for
 )
 
 // machines is replaced in dev builds.
@@ -98,8 +100,25 @@ func (b *blocks) Set(value string) error {
 	if err != nil {
 		return errors.New("want a block of addresses, such as 203.0.113.7/32")
 	}
-	*b = append(*b, block.String())
+	*b = append(*b, block.Masked().String())
 	return nil
+}
+
+// access is --from and --public. One of them must be given.
+type access struct {
+	from   blocks
+	public bool
+}
+
+func (a *access) flags(flags *flag.FlagSet) {
+	flags.Var(&a.from, "from", "let in callers from this `CIDR`. Can be given several times")
+	flags.BoolVar(&a.public, "public", false, "let in everyone who gets through the server's firewall")
+}
+
+func (a *access) check() {
+	if (len(a.from) > 0) == a.public {
+		fail(exitBadInput, errors.New("say who may connect to the database: --from CIDR, such as --from 203.0.113.7/32, or --public for everyone who gets through the server's firewall"))
+	}
 }
 
 func log(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) }
@@ -140,14 +159,6 @@ func address(p vx.Port) string {
 	return fmt.Sprintf("%s:%d", host, p.Port)
 }
 
-// callers says who gets through a public port.
-func callers(p vx.Port) string {
-	if len(p.From) == 0 {
-		return "everyone that the server's firewall lets in"
-	}
-	return strings.Join(p.From, ", ")
-}
-
 func printJSON(value any) { json.NewEncoder(os.Stdout).Encode(value) }
 
 func exitCode(err error) int {
@@ -156,15 +167,17 @@ func exitCode(err error) int {
 	switch {
 	case errors.Is(err, restore.ErrVerify):
 		return exitUnverified
+	case errors.Is(err, restore.ErrNotReached):
+		return exitNotReached
 	case errors.As(err, &outside):
 		return exitBadInput
 	case errors.As(err, &gap), errors.Is(err, restore.ErrNoBackup), errors.Is(err, store.ErrConflict),
 		errors.Is(err, create.ErrExists), errors.Is(err, create.ErrBusy), errors.Is(err, pending.ErrBusy),
-		errors.Is(err, fork.ErrNotRunning):
+		errors.Is(err, fork.ErrNotRunning), errors.Is(err, restore.ErrOriginalRuns), errors.Is(err, restore.ErrNotArchived):
 		return exitNotNow
 	case errors.Is(err, store.ErrNotFound):
 		return exitNotFound
-	case errors.Is(err, store.ErrUnavailable):
+	case errors.Is(err, store.ErrUnavailable), errors.Is(err, store.ErrUnclear):
 		return exitUnavailable
 	}
 	return exitFailed

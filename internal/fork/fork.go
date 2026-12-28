@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -119,7 +120,7 @@ func (r Runner) finish(ctx context.Context, report *Report, from []string) error
 	}
 	// Only the verifier, because other users of this computer can read a command
 	// line, and Postgres can log a statement.
-	if out, err := r.psql(ctx, report.Machine, "alter role postgres password '"+verifier+"'"); err != nil {
+	if out, err := r.psql(ctx, report.Machine, "alter role "+client.Role+" password '"+verifier+"'"); err != nil {
 		return fmt.Errorf("set the fork's password: %w: %s", err, out)
 	}
 	// Only now, so that nobody gets in with the password of the original.

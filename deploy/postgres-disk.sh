@@ -24,6 +24,8 @@ put images/postgres/entrypoint.sh /usr/local/bin/akuda-entrypoint 755
 put images/postgres/verify.sh /usr/local/bin/akuda-verify 755
 vx machine exec "$m" -- mkdir -p /etc/akuda
 put images/postgres/akuda.conf /etc/akuda/postgresql.conf 644
+put images/postgres/pg_hba.conf /etc/akuda/pg_hba.conf 644
+put images/postgres/client.sql /docker-entrypoint-initdb.d/client.sql 644
 vx machine exec "$m" -- bash -ec "echo \"include '/etc/akuda/postgresql.conf'\" >>/usr/share/postgresql/postgresql.conf.sample
   install -d -o postgres -g postgres /run/akuda; wal-g --version; sync" >&2
 vx machine stop "$m" --wait >&2

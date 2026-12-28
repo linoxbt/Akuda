@@ -135,7 +135,7 @@ func (b *Bucket) createJSON(ctx context.Context, key string, record any) error {
 	if err != nil {
 		return err
 	}
-	return b.putSmall(ctx, key, raw, "If-None-Match", "*")
+	return b.putRecord(ctx, key, raw, "If-None-Match", "*")
 }
 
 // Database is databases/<db_id>.json.
@@ -232,7 +232,8 @@ func (b *Bucket) FindDatabase(ctx context.Context, name string) (Database, error
 }
 
 // ReplaceDatabase writes a database record over the version that was read. It
-// returns ErrConflict if the record has changed since.
+// returns ErrConflict if somebody else has changed it since, and ErrUnclear if
+// nobody can say whether it was written.
 func (b *Bucket) ReplaceDatabase(ctx context.Context, d Database, version string) error {
 	key, err := databaseKey(d.ID)
 	if err != nil {
@@ -242,5 +243,5 @@ func (b *Bucket) ReplaceDatabase(ctx context.Context, d Database, version string
 	if err != nil {
 		return err
 	}
-	return b.putSmall(ctx, key, raw, "If-Match", version)
+	return b.putRecord(ctx, key, raw, "If-Match", version)
 }

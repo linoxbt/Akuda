@@ -58,7 +58,7 @@ func runStatus(ctx context.Context, name string, args []string) {
 		if r.Port.To != nil {
 			to = r.Port.To.Machine
 		}
-		line("port", "%s, to %s, open to %s", address(*r.Port), to, callers(*r.Port))
+		line("port", "%s, to %s, open to %s", address(*r.Port), to, r.Port.Callers())
 	}
 	for _, w := range r.Warnings {
 		line("warning", "%s", w)

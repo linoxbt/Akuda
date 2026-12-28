@@ -3,6 +3,7 @@ package vx
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 // ErrNoGuestServices means that this kind of machine cannot have any.
@@ -39,6 +40,14 @@ type Port struct {
 	} `json:"to"`
 }
 
+// Callers says in words who gets through the port.
+func (p Port) Callers() string {
+	if len(p.From) == 0 {
+		return "everyone that the server's firewall lets in"
+	}
+	return strings.Join(p.From, ", ")
+}
+
 // Machines creates database machines and works in them.
 type Machines interface {
 	// Create starts a machine from the Postgres image on a private network, with
@@ -55,15 +64,24 @@ type Machines interface {
 	// Running says whether the machine's own command still runs. It does not if the
 	// machine is gone.
 	Running(ctx context.Context, id string) (bool, error)
+	// Alive says whether the machine is on this cluster and has not ended. One that is
+	// paused or starting is alive: it can go on at any moment.
+	Alive(ctx context.Context, id string) (bool, error)
+	// Shutdown asks the machine to shut down, waits until it has ended, and returns
+	// the last lines of its log. Its disks stay.
+	Shutdown(ctx context.Context, id string) (log string, err error)
+	// Start starts a machine that has ended.
+	Start(ctx context.Context, id string) error
 	// Logs returns the last lines that the machine's own command wrote, also once
 	// it has ended. It only knows machines that this value created.
 	Logs(ctx context.Context, id string, lines int) (string, error)
 	// Remove removes the machine that was made for a lineage, a fork or a drill, and
 	// all that was made with it, by their mark. It is not an error if there is nothing.
 	Remove(ctx context.Context, lineage string) error
-	// OpenPort sends a database's public port to a machine. It allocates one that
-	// lets in callers from these address blocks, or from everywhere if there are
-	// none, unless the database has a port already: that one stays as it is.
+	// OpenPort sends a database's public port to a machine, and allocates one if the
+	// database has none. The port lets in callers from these address blocks, or from
+	// everywhere if there are none, also if it existed before. A port that exists
+	// gets its callers before it leads to the machine.
 	OpenPort(ctx context.Context, db, name, machine string, from []string) (Port, error)
 	// FindPort returns the database's port. Its ID is empty if there is none.
 	FindPort(ctx context.Context, db string) (Port, error)

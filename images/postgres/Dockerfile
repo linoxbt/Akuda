@@ -10,6 +10,8 @@ RUN tar xzf /tmp/wal-g.tar.gz -C /tmp \
   && wal-g --version
 
 COPY images/postgres/akuda.conf /etc/akuda/postgresql.conf
+COPY images/postgres/pg_hba.conf /etc/akuda/pg_hba.conf
+COPY images/postgres/client.sql /docker-entrypoint-initdb.d/client.sql
 COPY images/postgres/entrypoint.sh /usr/local/bin/akuda-entrypoint
 COPY images/postgres/verify.sh /usr/local/bin/akuda-verify
 COPY bin/akuda-wal /usr/local/bin/akuda-wal

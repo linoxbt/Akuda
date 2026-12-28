@@ -107,6 +107,26 @@ func (d DockerMachines) Running(ctx context.Context, id string) (bool, error) {
 	return out == "true", err
 }
 
+func (d DockerMachines) Alive(ctx context.Context, id string) (bool, error) {
+	out, err := exec.CommandContext(ctx, "docker", "ps", "-aq", "--filter", "name=^"+d.container(id)+"$").Output()
+	if err != nil || len(out) == 0 {
+		return false, err
+	}
+	return d.Running(ctx, id)
+}
+
+func (d DockerMachines) Shutdown(ctx context.Context, id string) (string, error) {
+	if _, err := d.docker(ctx, "stop", "-t", "120", d.container(id)); err != nil {
+		return "", err
+	}
+	return d.Logs(ctx, id, 50)
+}
+
+func (d DockerMachines) Start(ctx context.Context, id string) error {
+	_, err := d.docker(ctx, "start", d.container(id))
+	return err
+}
+
 func (d DockerMachines) Logs(ctx context.Context, id string, lines int) (string, error) {
 	return d.docker(ctx, "logs", "--tail", strconv.Itoa(lines), d.container(id))
 }
