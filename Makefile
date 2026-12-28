@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev verify evidence pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill failure bench
+.PHONY: build build-dev verify evidence vuln pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill virtax-client failure bench
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -15,9 +15,15 @@ build-dev:
 # Needs no virtax, bucket or Docker.
 verify: build build-dev test
 
-# Checks the recorded outputs and the numbers in README.md. Needs only Python and git.
+# Checks the recorded outputs and the numbers in README.md, and then that this check
+# would notice bad ones. Needs only Python and git.
 evidence:
 	@python3 scripts/evidence.py
+	@python3 scripts/evidence_test.py
+
+# Looks for known vulnerabilities in the code and its modules. Needs the internet.
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 # Draws the pictures in docs/ again, from the recorded outputs.
 pictures:
@@ -69,6 +75,10 @@ virtax-create: build
 # akuda drill, akuda backup and backups by schedule there, in about 4 minutes.
 virtax-drill: build
 	test/virtax/drill.sh
+
+# What a client of a database can do there, and what not, in about 2 minutes.
+virtax-client: build
+	test/virtax/client.sh
 
 # The failure tests on a virtax server with the real bucket. Those that stop the
 # gateway for everyone run alone, at the end.
