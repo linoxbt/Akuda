@@ -1,0 +1,204 @@
+test:         Each new test fails on the build before the fixes and passes after them
+command:      test/before-fixes.sh
+directory:    the root of the repo
+commit:       724c49fa6e764fc80eac6b188022786ee23d7a7b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 724c49fa6e76, sha256 1dc7bcaf0dcec29a..., as it runs on the server
+akuda:        commit 724c49fa6e76, sha256 9c0c808f7265fbfa...
+akuda-wal:    commit 724c49fa6e76, sha256 a91119c6978ac767...
+akuda-guest:  commit 724c49fa6e76, sha256 6c363fa82574b721...
+writer:       commit 724c49fa6e76, sha256 a181b06e99b5e61a...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:17:01.107Z
+=== output, stdout and stderr
+--- the commands, with a virtax and a bucket that are fakes: before the fixes, 98f47b3, and now, 724c49f
+ok    TestWhoMayConnectMustBeSaid: FAIL, then PASS
+ok    TestFromAppliesToAnExistingPort: FAIL, then PASS
+ok    TestCallersThatDoNotChange: FAIL, then PASS
+ok    TestClientsAreNotSuperusers: FAIL, then PASS
+ok    TestWriteWhoseAnswerIsLost: FAIL, then PASS
+ok    TestWriteThatFailsOnceIsTriedAgain: FAIL, then PASS
+ok    TestWriteThatNobodyCanCheck: FAIL, then PASS
+ok    TestUnchangedIsCheckedFirst: FAIL, then PASS
+ok    TestRestoreBesideARunningOriginal: FAIL, then PASS
+ok    TestReplaceStopsTheOriginal: FAIL, then PASS
+ok    TestReplaceNeedsAllWritesInTheBucket: FAIL, then PASS
+ok    TestFailedReplaceStartsTheOriginalAgain: FAIL, then PASS
+ok    TestOriginalThatComesBackDuringTheRestore: FAIL, then PASS
+ok    TestTargetThatIsNotReachedHasItsOwnExitCode: FAIL, then PASS
+ok    TestCheckThatCouldNotRun: FAIL, then PASS
+ok    TestDryRunAsJSON: FAIL, then PASS
+--- why each failed before
+    cli_test.go:22: create: exit code 0
+    cli_test.go:24: create does not say "--from":
+    cli_test.go:24: create does not say "--public":
+    cli_test.go:22: fork: exit code 4
+    cli_test.go:24: fork does not say "--from":
+    cli_test.go:24: fork does not say "--public":
+    cli_test.go:22: restore: exit code 0
+    cli_test.go:24: restore does not say "--from":
+    cli_test.go:24: restore does not say "--public":
+    cli_test.go:24: both does not say "--public":
+    cli_test.go:28: it had called virtax: ["secret store create --name other --env-file /dev/stdin --label akuda-lineage=lin_01MAXZ0XV7VK50V22T6Z31JXP1" "network create --name other --label akuda-lineage=lin_01MAXZ0XV7VK50V22T6Z31
+    cli_test.go:52: the port lets in "203.0.113.7/32"
+    cli_test.go:57: the port was routed before its callers were set:
+    cli_test.go:60: restore does not say "callers:":
+    cli_test.go:60: restore does not say "198.51.100.9/32":
+    cli_test.go:52: the port lets in "203.0.113.7/32"
+    cli_test.go:57: the port was routed before its callers were set:
+    cli_test.go:60: restore does not say "callers:":
+    cli_test.go:60: restore does not say "198.51.100.0/24":
+    cli_test.go:48: exit code 2: flag provided but not defined: -public
+    cli_test.go:71: it reported success
+    cli_test.go:73: restore does not say "prt_shop":
+    cli_test.go:73: restore does not say "203.0.113.7/32":
+    cli_test.go:76: the port leads to the new database, with the wrong callers
+    cli_test.go:84: create does not say "postgres://app:":
+    cli_test.go:84: create does not say "/app\n":
+    cli_test.go:86: fork does not say "postgres://app:":
+    cli_test.go:86: fork does not say "/app\n":
+    cli_test.go:88: a connection is for the superuser
+    cli_test.go:93: the fork's new password is not that of its client role
+    cli_test.go:115: exit code 7: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:09Z to 2026-12-28T08:22:09Z
+    cli_test.go:118: it calls the record unchanged: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:09Z to 2026-12-28T08:22:09Z
+    cli_test.go:120: restore does not say "lin_01MAXZ0Z9BKX5KFVQMZMSQTQ1V":
+    cli_test.go:123: the port still leads to the old machine
+    cli_test.go:141: exit code 7, current lin_01AAAAAAAAAAAAAAAAAAAAAAAA: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:09Z to 2026-12-28T08:22:09Z
+    cli_test.go:167: it calls the record unchanged
+    cli_test.go:169: restore does not say "not known":
+    cli_test.go:169: restore does not say "akuda status shop":
+    cli_test.go:186: exit code 10: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:10Z to 2026-12-28T08:22:10Z
+    cli_test.go:188: restore does not say "lin_01BBBBBBBBBBBBBBBBBBBBBBBB":
+    cli_test.go:197: running: exit code 0: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:10Z to 2026-12-28T08:22:10Z
+    cli_test.go:199: running does not say "mch_owner":
+    cli_test.go:199: running does not say "--replace":
+    cli_test.go:199: running does not say "other servers":
+    cli_test.go:202: running: it made or stopped a machine
+    cli_test.go:197: paused: exit code 0: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:10Z to 2026-12-28T08:22:10Z
+    cli_test.go:199: paused does not say "mch_owner":
+    cli_test.go:199: paused does not say "--replace":
+    cli_test.go:199: paused does not say "other servers":
+    cli_test.go:202: paused: it made or stopped a machine
+    cli_test.go:212: exit code 2: flag provided but not defined: -replace
+    cli_test.go:236: a segment is missing: exit code 2: flag provided but not defined: -replace
+    cli_test.go:236: it was killed: exit code 2: flag provided but not defined: -replace
+    cli_test.go:253: restore does not say "unchanged":
+    cli_test.go:253: restore does not say "mch_owner":
+    cli_test.go:266: exit code 2, current lin_01AAAAAAAAAAAAAAAAAAAAAAAA: flag provided but not defined: -replace
+    cli_test.go:276: exit code 1: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:10Z to 2026-12-28T08:22:10Z
+    cli_test.go:286: exit code 10: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:11Z to 2026-12-28T08:22:11Z
+    cli_test.go:288: restore does not say "could not be run":
+    cli_test.go:296: exit code 0, invalid character 'l' looking for beginning of value: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:18:11Z to 2026-12-28T08:22:11Z
+--- make evidence, given bad recordings
+      before:
+Note: switching to '98f47b3adef11edd24b4d407770245b52eac1884'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Note: switching to '98f47b3adef11edd24b4d407770245b52eac1884'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Note: switching to '98f47b3adef11edd24b4d407770245b52eac1884'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Note: switching to '98f47b3adef11edd24b4d407770245b52eac1884'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Note: switching to '98f47b3adef11edd24b4d407770245b52eac1884'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+      as wanted:   the recorded outputs as they are
+      not noticed: a result with 3 holes
+      not noticed: a result with 2 changed rows
+      as wanted:   a line that says FAIL
+      as wanted:   an exit code that is not 0
+ok    exit code: 1
+      now:
+      not noticed: the recorded outputs as they are
+      as wanted:   a result with 3 holes
+      as wanted:   a result with 2 changed rows
+      not noticed: a line that says FAIL
+      as wanted:   an exit code that is not 0
+WRONG exit code: 1, and not 0
+--- known vulnerabilities, by govulncheck
+      golang.org/x/net v0.60.0
+ok    found: GO-2026-7051
+      golang.org/x/net v0.65.0
+ok    found: none
+BEFORE AND AFTER WRONG
+=== end of output
+ended:        2026-12-28T09:17:38.753Z
+exit code:    1

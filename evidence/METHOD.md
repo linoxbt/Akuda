@@ -19,6 +19,7 @@ was rewritten.
 | 4, F10 | `316ed45` | Both servers ran this build |
 | 5, F8 | `38a896b`, then `837b570` | IDs of `main`. The lost server had the first, the new one the second. They differ only in the test script and in `evidence/` |
 | 5, benchmarks and port | `1f22b95` | Recorded at `6f828aa`, which differs only in the fork benchmark |
+| 6, all tests | `99fd704` | On both servers. The benchmarks were not run again |
 
 ## Older runs
 
@@ -35,6 +36,15 @@ sees virtax's init as process 1, and four mistakes in the new tests.
 Before F10, two trials reset the second server instead of leaving it off. The first
 one stopped at its last step, because the script could not read the zero bytes that
 the loss of power had left in a log. The second one passed. Neither is kept.
+
+In Phase 6, most tests ran two to four at a time, F5, F6, F7, F10 and F8 alone. The port
+test ran beside Phase 2, F1 and F4. A script
+started the old server of F10 again, with `gcloud`, when the test asked for it. The client
+test was also run on the build before the fixes, in a second working tree of `1f22b95` with
+that build's programs and boot disk, and the gateway of `724c49f`: the programs in that
+file's header are not the ones it tested, its first lines name those. Three recordings
+at `724c49f` were stopped or replaced because the build changed after them. Before all
+this there was a round of trials, which are not kept.
 
 In F10, the old server's own kernel switches the power off at once, without a
 shutdown and without writing anything out. Somebody starts it again by hand.

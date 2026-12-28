@@ -1,0 +1,151 @@
+test:         What a client can and can't do in a database, a fork and a restored one
+command:      test/virtax/client.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:24:35.884Z
+=== output, stdout and stderr
+--- database client-27120-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create client-27120-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAXZEJZ54SF8P79RQPX3SBKW, machine mch_44c9db542188f0101d22, lineage lin_01MAXZEKG8XER1NY624NGNA08F, 18.5 s
+ok    programs and settings in the machine are those of this build: yes
+--- it is app in database app
+ok    is it a superuser: off
+ok    the database's owner: app
+ok    run a program: refused
+      ERROR:  permission denied to COPY to or from an external program
+ok    read the encryption key from the server's environment: refused
+      ERROR:  permission denied for function pg_read_binary_file
+ok    read it with copy: refused
+      ERROR:  permission denied to COPY from a file
+ok    write a WAL file: refused
+      ERROR:  permission denied to COPY to a file
+ok    tell the archiver that a file is ready: refused
+      ERROR:  permission denied to COPY to a file
+ok    write a file through a large object: refused
+      ERROR:  permission denied for function lo_export
+ok    load C code: refused
+      ERROR:  permission denied for language c
+ok    change the archive's command: refused
+      ERROR:  permission denied to set parameter "archive_command"
+ok    end a WAL segment: refused
+      ERROR:  permission denied for function pg_switch_wal
+ok    make itself a superuser: refused
+      ERROR:  permission denied to alter role
+ok    give itself the right to run programs: refused
+      ERROR:  permission denied to grant role "pg_execute_server_program"
+ok    make a role: refused
+      ERROR:  permission denied to create role
+ok    become the superuser: refused
+      ERROR:  permission denied to set role "postgres"
+ok    log in as the superuser: refused
+      psql: error: connection to server at "10.64.0.3", port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "10.64.0.3", user "postgres", data
+ok    log in to the superuser's database: refused
+      psql: error: connection to server at "10.64.0.3", port 5432 failed: FATAL:  permission denied for database "postgres"
+--- what a client needs works
+ok    tables, indexes, functions, schemas and extensions: 0
+--- the backups
+ok    a segment is archived: yes
+ok    the junk file in the bucket: 0
+ok    state: PROTECTED
+--- a fork
+ok    log in with the first password: refused
+      psql: error: connection to server at "10.64.0.6", port 5432 failed: FATAL:  password authentication failed for user "app"
+--- it is app in database app
+ok    is it a superuser: off
+ok    the database's owner: app
+ok    run a program: refused
+      ERROR:  permission denied to COPY to or from an external program
+ok    read the encryption key from the server's environment: refused
+      ERROR:  permission denied for function pg_read_binary_file
+ok    read it with copy: refused
+      ERROR:  permission denied to COPY from a file
+ok    write a WAL file: refused
+      ERROR:  permission denied to COPY to a file
+ok    tell the archiver that a file is ready: refused
+      ERROR:  permission denied to COPY to a file
+ok    write a file through a large object: refused
+      ERROR:  permission denied for function lo_export
+ok    load C code: refused
+      ERROR:  permission denied for language c
+ok    change the archive's command: refused
+      ERROR:  permission denied to set parameter "archive_command"
+ok    end a WAL segment: refused
+      ERROR:  permission denied for function pg_switch_wal
+ok    make itself a superuser: refused
+      ERROR:  permission denied to alter role
+ok    give itself the right to run programs: refused
+      ERROR:  permission denied to grant role "pg_execute_server_program"
+ok    make a role: refused
+      ERROR:  permission denied to create role
+ok    become the superuser: refused
+      ERROR:  permission denied to set role "postgres"
+ok    log in as the superuser: refused
+      psql: error: connection to server at "10.64.0.6", port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "10.64.0.6", user "postgres", data
+ok    log in to the superuser's database: refused
+      psql: error: connection to server at "10.64.0.6", port 5432 failed: FATAL:  permission denied for database "postgres"
+--- after a restore, with the password it had
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest: 0
+      $ akuda restore client-27120-shop --kit kit.json --name client-27120-latest --from 10.132.0.2/32 --latest
+      lin_01MAXZEKG8XER1NY624NGNA08F can be restored to 2026-12-28T09:24:54Z to 2026-12-28T09:25:08Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000006
+      Akuda sees only this server, not originals on other servers. If client-27120-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_90a7fa23cd58aeacafee will own lin_01MAXZFQCJSQ3FRQ75RXGW30W2
+      recovery has ended after 21 s, verifying
+      verified, taking the first base backup into lin_01MAXZFQCJSQ3FRQ75RXGW30W2
+      restored client-27120-shop on machine mch_90a7fa23cd58aeacafee, lineage lin_01MAXZFQCJSQ3FRQ75RXGW30W2
+      last commit: 2026-12-28T09:24:56.791826Z
+      recovery 21.4 s, verification 1.4 s, first backup 2.8 s, total 25.8 s
+      callers:     10.132.0.2/32
+      connection:  postgres://app@10.132.0.2:32718/app, with the password it had
+--- it is app in database app
+ok    is it a superuser: off
+ok    the database's owner: app
+ok    run a program: refused
+      ERROR:  permission denied to COPY to or from an external program
+ok    read the encryption key from the server's environment: refused
+      ERROR:  permission denied for function pg_read_binary_file
+ok    read it with copy: refused
+      ERROR:  permission denied to COPY from a file
+ok    write a WAL file: refused
+      ERROR:  permission denied to COPY to a file
+ok    tell the archiver that a file is ready: refused
+      ERROR:  permission denied to COPY to a file
+ok    write a file through a large object: refused
+      ERROR:  permission denied for function lo_export
+ok    load C code: refused
+      ERROR:  permission denied for language c
+ok    change the archive's command: refused
+      ERROR:  permission denied to set parameter "archive_command"
+ok    end a WAL segment: refused
+      ERROR:  permission denied for function pg_switch_wal
+ok    make itself a superuser: refused
+      ERROR:  permission denied to alter role
+ok    give itself the right to run programs: refused
+      ERROR:  permission denied to grant role "pg_execute_server_program"
+ok    make a role: refused
+      ERROR:  permission denied to create role
+ok    become the superuser: refused
+      ERROR:  permission denied to set role "postgres"
+ok    log in as the superuser: refused
+      psql: error: connection to server at "10.64.0.2", port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "10.64.0.2", user "postgres", data
+ok    log in to the superuser's database: refused
+      psql: error: connection to server at "10.64.0.2", port 5432 failed: FATAL:  permission denied for database "postgres"
+ok    write to it: 0
+CLIENT PASS
+removed: 29 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T09:25:45.369Z
+exit code:    0

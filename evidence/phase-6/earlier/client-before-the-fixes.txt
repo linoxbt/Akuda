@@ -1,0 +1,59 @@
+test:         The client test on the build before the fixes, in a worktree of 1f22b95 with its own programs and boot disk. It must fail
+command:      cd ~/akuda-before && git rev-parse HEAD && go version -m bin/akuda | grep vcs.revision && AKUDA_PG_DISK=dsk_3ff6a24da3e5267ad31b test/virtax/client.sh
+directory:    the root of the repo
+commit:       724c49fa6e764fc80eac6b188022786ee23d7a7b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 724c49fa6e76, sha256 1dc7bcaf0dcec29a..., as it runs on the server
+akuda:        commit 724c49fa6e76, sha256 9c0c808f7265fbfa...
+akuda-wal:    commit 724c49fa6e76, sha256 a91119c6978ac767...
+akuda-guest:  commit 724c49fa6e76, sha256 6c363fa82574b721...
+writer:       commit 724c49fa6e76, sha256 a181b06e99b5e61a...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:16:53.645Z
+=== output, stdout and stderr
+1f22b956feb856694482a84715494966d376e296
+	build	vcs.revision=1f22b956feb856694482a84715494966d376e296
+--- database client-15260-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create client-15260-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAXZ0FJSMH41GYAYDF20EQK5, machine mch_7547b36150305863deda, lineage lin_01MAXZ0G1A682S1R4TJEQVT16G, 21.7 s
+ok    programs in the machine are those of this build: yes
+--- it is postgres in database postgres
+FAIL  is it a superuser: got 'on', want 'off'
+ok    the database's owner: postgres
+FAIL  run a program: got 'it works', want 'refused'
+FAIL  read the encryption key from the server's environment: got 'it works', want 'refused'
+FAIL  read it with copy: got 'ERROR:  invalid byte sequence for encoding "UTF8": 0x00', want 'refused'
+FAIL  write a WAL file: got 'it works', want 'refused'
+FAIL  tell the archiver that a file is ready: got 'it works', want 'refused'
+FAIL  write a file through a large object: got 'it works', want 'refused'
+FAIL  load C code: got 'ERROR:  could not access file "libc.so.6": No such file or directory', want 'refused'
+FAIL  change the archive's command: got 'it works', want 'refused'
+FAIL  end a WAL segment: got 'it works', want 'refused'
+FAIL  make itself a superuser: got 'it works', want 'refused'
+FAIL  give itself the right to run programs: got 'it works', want 'refused'
+FAIL  make a role: got 'it works', want 'refused'
+FAIL  become the superuser: got 'it works', want 'refused'
+FAIL  log in as the superuser: got 'it works', want 'refused'
+FAIL  log in to the superuser's database: got 'it works', want 'refused'
+--- what a client needs works
+ok    tables, indexes, functions, schemas and extensions: 0
+--- the backups
+ok    a segment is archived: yes
+FAIL  the junk file in the bucket: got '1', want '0'
+FAIL  state: got 'LAGGING', want 'PROTECTED'
+CLIENT FAILED
+==> /tmp/tmp.JZ4UED0P0i/create.err <==
+The recovery kit is in /tmp/tmp.JZ4UED0P0i/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore client-15260-shop. Copy it to another place now, and keep it secret.
+machine mch_7547b36150305863deda will own lin_01MAXZ0G1A682S1R4TJEQVT16G
+Postgres runs, taking the first base backup
+removed: 16 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T09:17:27.446Z
+exit code:    1

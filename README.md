@@ -13,10 +13,10 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It s
 | | |
 | --- | --- |
 | Failure tests passed, on real virtax servers and a real R2 bucket | **10 of 10** |
-| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 5 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
-| Rows lost when restoring to a chosen time | **0**, in 4 of 4 runs |
+| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 8 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
+| Rows lost when restoring to a chosen time | **0**, in 6 of 6 runs |
 | Holes in restored data | **0**, in every restore we checked |
-| Time to restore, with the first new backup | **20 to 33 s** for a few thousand rows, **55 s** for 1 GB, **2 min 30 s** for 5 GB |
+| Time to restore, with the first new backup | **20 to 37 s** for a few thousand rows, **55 s** for 1 GB, **2 min 30 s** for 5 GB |
 | Cost of archiving under `pgbench` | about **6%** of the throughput |
 | Time to fork a running database | **10 to 22 s**, by load |
 | From no server at all to a verified database | **281 s**, installation included |
@@ -49,7 +49,7 @@ Every step is a line in a recorded output that you can open. All times are UTC, 
 
 The client keeps its own log of every row that the database confirmed. The verifier compares that log with the restored database, so Akuda is not marking its own work.
 
-We ran this twice. The first time the recovery went just as well, with 2.72 s lost, but our test left one object behind in the bucket, so [we do not count it](evidence/README.md#runs-that-failed).
+We did it again on 28 December with the present build: [the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt), 2.79 s lost, 0 holes, and 249 s from no server to a verified database. A run before these two recovered just as well, with 2.72 s lost, but our test left one object behind in the bucket, so [we do not count it](evidence/README.md#runs-that-failed).
 
 ## Who it is for
 
@@ -71,10 +71,10 @@ make vuln        # looks for known vulnerabilities in the Go code. Needs the int
 `make evidence` prints:
 
 ```
-recorded outputs:  48, from 11 commits
+recorded outputs:  67, from 12 commits
 failure tests:     F1 F2 F3 F4 F5 F6 F7 F8 F9 F10
-restores verified: 19, with 0 holes and 0 changed rows
-forbidden writes:  10 tried, all refused
+restores verified: 31, with 0 holes and 0 changed rows
+forbidden writes:  17 tried, all refused
 EVIDENCE OK
 ```
 
@@ -268,11 +268,11 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 48, all with exit code 0 |
-| Restored databases compared with the writer's own log, row by row | 19 times |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 67, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 31 times |
 | Holes found, and rows that had changed | 0 and 0 |
-| Direct writes tried by a machine that may not write there | 10, all refused with 403 |
-| Older and failed runs that are kept, with what fixed them | 30 |
+| Direct writes tried by a machine that may not write there | 17, all refused with 403 |
+| Older and failed runs that are kept, with what fixed them | 35 |
 | Last recorded | 2026-12-28 |
 <!-- evidence:end -->
 
@@ -289,18 +289,18 @@ On a server that is set up as above, after `. ~/akuda-env.sh`. The tests make th
 
 | Test | What we break | Result | Command |
 | --- | --- | --- | --- |
-| Restore | The database is destroyed, then restored both ways | [Pass](evidence/phase-4/phase2-again.txt) | `make virtax-phase2` |
-| F1 | The uploader is killed half way | [Pass](evidence/phase-4/f1-again.txt) | `test/failure/f1.sh` |
-| F2 | A database is forked under load | [Pass](evidence/phase-4/f2.txt) | `test/failure/f2.sh` |
-| F3 | The same, without the guest service | [Pass](evidence/phase-4/f3.txt) | `test/failure/f3.sh` |
-| F4 | A WAL segment is missing from the bucket | [Pass](evidence/phase-4/f4-again.txt): the restore stops and names it | `test/failure/f4.sh` |
-| F5 | A WAL segment is corrupted | [Pass](evidence/phase-4/f5-again.txt): the restore fails, and no port leads to it | `test/failure/f5.sh` |
-| F6 | The gateway is away for 5 minutes | [Pass](evidence/phase-4/f6.txt): 15,845 of 15,845 rows restored | `test/failure/f6.sh` |
-| F7 | The gateway stops during a restore | [Pass](evidence/phase-4/f7.txt): nothing is promoted early | `test/failure/f7.sh` |
-| F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-5/f8-part-1.txt), [the recovery](evidence/phase-5/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
-| F9 | A time outside the window is asked for | [Pass](evidence/phase-4/f9-again.txt): refused, with the window | `test/failure/f9.sh` |
-| F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-4/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
-| Drill | A test restore that removes itself | [Pass](evidence/phase-4/drill.txt) | `make virtax-drill` |
+| Restore | The database is destroyed, then restored both ways | [Pass](evidence/phase-6/phase2.txt) | `make virtax-phase2` |
+| F1 | The uploader is killed half way | [Pass](evidence/phase-6/f1.txt) | `test/failure/f1.sh` |
+| F2 | A database is forked under load | [Pass](evidence/phase-6/f2.txt) | `test/failure/f2.sh` |
+| F3 | The same, without the guest service | [Pass](evidence/phase-6/f3.txt) | `test/failure/f3.sh` |
+| F4 | A WAL segment is missing from the bucket | [Pass](evidence/phase-6/f4.txt): the restore stops and names it | `test/failure/f4.sh` |
+| F5 | A WAL segment is corrupted | [Pass](evidence/phase-6/f5.txt): the restore fails, and no port leads to it | `test/failure/f5.sh` |
+| F6 | The gateway is away for 5 minutes | [Pass](evidence/phase-6/f6.txt): 15,979 of 15,979 rows restored | `test/failure/f6.sh` |
+| F7 | The gateway stops during a restore | [Pass](evidence/phase-6/f7.txt): nothing is promoted early | `test/failure/f7.sh` |
+| F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
+| F9 | A time outside the window is asked for | [Pass](evidence/phase-6/f9.txt): refused, with the window | `test/failure/f9.sh` |
+| F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-6/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
+| Drill | A test restore that removes itself | [Pass](evidence/phase-6/drill.txt) | `make virtax-drill` |
 
 F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and somebody to start it again. The first lines of both scripts say what they expect. [How the evidence is recorded](evidence/METHOD.md) is written down too.
 
@@ -313,7 +313,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
 - **Connections have no TLS**, so do not send real data over a public network.
 - **A fork can read everything that its parent held at that moment**, including the encryption key, the passwords of other roles and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
-- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. In [F3](evidence/phase-4/f3.txt), with two tests at once, it was 15.1 s. Akuda does not warn before it forks a busy database.
+- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. With two tests at once it was 15.1 s in one run of F3 and [**28.6 s**](evidence/phase-6/f3.txt#L37) in the last one: long enough for a client to give up. Akuda does not warn before it forks a busy database.
 - **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand.
 - **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys, and those keys can delete every backup. There is no lock on the bucket that would prevent it. Akuda protects against machines, forks and clients, not against its operator or a stolen key.
 - **The gateway sets no limits.** One machine can fill the bucket, or slow down the archiving of the others.
@@ -325,7 +325,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
 - **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
 
-**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-5/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
+**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-6/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
 
 **Not built yet:** commands to list or delete a database or a fork, to delete old backups (`prune`), to check a server (`doctor`), and to change a port or a password. Alerts and drills on a schedule. Resuming a restore. TLS. A lock on the bucket. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
 

@@ -1,0 +1,92 @@
+test:         F4 on the build with the fixes
+command:      test/failure/f4.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:28:20.789Z
+=== output, stdout and stderr
+--- database f4-26972-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f4-26972-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAXZNEK8SAEVSPZHQST7TX5V, machine mch_c8a34fe787048e0c52ea, lineage lin_01MAXZNEZQ4H30Z1G3N57QZ569, 18.3 s
+ok    programs and settings in the machine are those of this build: yes
+ok    000000010000000000000007 archived, 3 s late: yes
+ok    the writer stops when asked: 0
+ok    000000010000000000000009 archived: yes
+--- delete 000000010000000000000008
+ok    akuda restore --latest: 4
+      $ akuda restore f4-26972-shop --kit kit.json --name f4-26972-latest --from 10.132.0.2/32 --latest
+      error: WAL segment 000000010000000000000008 is missing from lin_01MAXZNEZQ4H30Z1G3N57QZ569, and recovery from base_000000010000000000000004 needs it
+ok    names the segment: 1
+ok    akuda restore --at a time after it: 4
+      $ akuda restore f4-26972-shop --kit kit.json --name f4-26972-late --from 10.132.0.2/32 --at 2026-12-28T09:28:48.990432Z
+      error: WAL segment 000000010000000000000008 is missing from lin_01MAXZNEZQ4H30Z1G3N57QZ569, and recovery from base_000000010000000000000004 needs it
+ok    names the segment: 1
+ok    made on the server: 0
+ok    the record names: lin_01MAXZNEZQ4H30Z1G3N57QZ569
+$ akuda status f4-26972-shop
+      f4-26972-shop: LAGGING
+        reason    WAL segment 000000010000000000000008 is missing from lin_01MAXZNEZQ4H30Z1G3N57QZ569, and recovery from base_000000010000000000000004 needs it
+        at risk   11.0 s of writes
+        window    2026-12-28T09:28:39Z to 2026-12-28T09:28:46Z
+        backups   1, the last finished at 2026-12-28T09:28:38Z
+        machine   mch_c8a34fe787048e0c52ea, running
+        lineage   lin_01MAXZNEZQ4H30Z1G3N57QZ569
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.2:30050, to mch_c8a34fe787048e0c52ea, open to 10.132.0.2/32
+ok    status: LAGGING
+--- the machine is ended without a shutdown, and it and its disks are removed
+--- a time of which only recovery can tell that it is in the gap
+ok    akuda restore --at: 11
+      $ akuda restore f4-26972-shop --kit kit.json --name f4-26972-unclear --from 10.132.0.2/32 --at 2026-12-28T09:28:42.800695Z
+      lin_01MAXZNEZQ4H30Z1G3N57QZ569 can be restored to 2026-12-28T09:28:39Z to 2026-12-28T09:28:46Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+      WAL segment 000000010000000000000008 is missing after that. If the target lies in it, this restore will fail
+      Akuda sees only this server, not originals on other servers. If f4-26972-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_f32fc2bc61709dcd95e2 will own lin_01MAXZPGCJ1YWBSAV7D276SFZ0
+      error: WAL segment 000000010000000000000008 is missing from lin_01MAXZNEZQ4H30Z1G3N57QZ569, and recovery from base_000000010000000000000004 needs it: the recovery ended before the target
+      The record of f4-26972-shop was read again and is unchanged
+      No port leads to machine mch_f32fc2bc61709dcd95e2, which is left for a look
+ok    names the segment: 1
+ok    promoted: no
+ok    Postgres runs there: no
+--- a time before the gap can still be restored
+ok    akuda restore --at: 0
+      $ akuda restore f4-26972-shop --kit kit.json --name f4-26972-early --from 10.132.0.2/32 --at 2026-12-28T09:28:40.582532Z
+      lin_01MAXZNEZQ4H30Z1G3N57QZ569 can be restored to 2026-12-28T09:28:39Z to 2026-12-28T09:28:46Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+      WAL segment 000000010000000000000008 is missing after that. If the target lies in it, this restore will fail
+      Akuda sees only this server, not originals on other servers. If f4-26972-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_167868cbabfb980bc721 will own lin_01MAXZPGC8RWW0XWV9Y7C9XAQJ
+      recovery has ended after 30 s, verifying
+      verified, taking the first base backup into lin_01MAXZPGC8RWW0XWV9Y7C9XAQJ
+ok    verify: 0
+      $ writer verify --log rows.log --at 2026-12-28T09:28:40.582532Z
+      target             2026-12-28T09:28:40.582Z
+      newest confirmed   2026-12-28T09:28:40.576Z, 74 rows
+      newest restored    2026-12-28T09:28:40.576Z, 74 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      after the target   0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+ok    the port now leads to: mch_167868cbabfb980bc721
+F4 PASS
+removed: 32 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T09:29:38.126Z
+exit code:    0

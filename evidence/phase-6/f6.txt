@@ -1,0 +1,70 @@
+test:         F6 on the build with the fixes
+command:      test/failure/f6.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:36:10.551Z
+=== output, stdout and stderr
+--- database f6-444-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f6-444-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAY03SB00EVC0H9PZ19KQ6FB, machine mch_bd5d6a9ec74530de4990, lineage lin_01MAY03STCGG8RA01V9K72GY2A, 15.2 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL on disk: 48 MB, waiting: 0; status: PROTECTED, 5 s at risk
+--- the gateway is away for 300 s
+      60 s: 3043 rows confirmed, WAL on disk: 144 MB, waiting: 6; status: LAGGING, 71 s at risk
+      120 s: 5755 rows confirmed, WAL on disk: 256 MB, waiting: 13; status: LAGGING, 131 s at risk
+      180 s: 8492 rows confirmed, WAL on disk: 336 MB, waiting: 18; status: LAGGING, 191 s at risk
+      240 s: 11216 rows confirmed, WAL on disk: 432 MB, waiting: 24; status: LAGGING, 251 s at risk
+      300 s: 13944 rows confirmed, WAL on disk: 528 MB, waiting: 30; status: LAGGING, 311 s at risk
+ok    rows confirmed meanwhile, at least 10 a second: yes
+      13922 rows
+ok    times that the writer was held up: 0
+ok    failed attempts were counted: t
+ok    state: LAGGING
+--- it is back
+      asked 656 times over 311.0 s at each of its 2 addresses, at most 1.4 s apart
+ok    answers from the gateway while it was stopped: 0
+ok    it was asked often enough to notice (3 times or more, never over 3 s apart): yes
+      the gateway answers again 9376 ms after its program was put back
+ok    the archive caught up: yes
+      after 32 s, WAL on disk: 576 MB, waiting: 2; status: PROTECTED, 22 s at risk
+ok    state: PROTECTED
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest: 0
+      $ akuda restore f6-444-shop --kit kit.json --name f6-444-latest --from 10.132.0.2/32 --latest
+      lin_01MAY03STCGG8RA01V9K72GY2A can be restored to 2026-12-28T09:36:25Z to 2026-12-28T09:42:17Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000028
+      Akuda sees only this server, not originals on other servers. If f6-444-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_17aa3f639da9fd916d76 will own lin_01MAY0F0464JFAFBQSTJR650XS
+      recovery has ended after 32 s, verifying
+      verified, taking the first base backup into lin_01MAY0F0464JFAFBQSTJR650XS
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-28T09:42:16.538Z, 15979 rows
+      newest restored    2026-12-28T09:42:16.538Z, 15979 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+F6 PASS
+removed: 62 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T09:42:59.880Z
+exit code:    0

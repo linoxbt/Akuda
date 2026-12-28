@@ -1,0 +1,119 @@
+test:         Each new test fails on the build before the fixes and passes after them
+command:      test/before-fixes.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:23:53.740Z
+=== output, stdout and stderr
+--- the commands, with a virtax and a bucket that are fakes: before the fixes, 98f47b3, and now, 99fd704
+ok    TestWhoMayConnectMustBeSaid: FAIL, then PASS
+ok    TestFromAppliesToAnExistingPort: FAIL, then PASS
+ok    TestCallersThatDoNotChange: FAIL, then PASS
+ok    TestClientsAreNotSuperusers: FAIL, then PASS
+ok    TestWriteWhoseAnswerIsLost: FAIL, then PASS
+ok    TestWriteThatFailsOnceIsTriedAgain: FAIL, then PASS
+ok    TestWriteThatNobodyCanCheck: FAIL, then PASS
+ok    TestUnchangedIsCheckedFirst: FAIL, then PASS
+ok    TestRestoreBesideARunningOriginal: FAIL, then PASS
+ok    TestReplaceStopsTheOriginal: FAIL, then PASS
+ok    TestReplaceNeedsAllWritesInTheBucket: FAIL, then PASS
+ok    TestFailedReplaceStartsTheOriginalAgain: FAIL, then PASS
+ok    TestOriginalThatComesBackDuringTheRestore: FAIL, then PASS
+ok    TestTargetThatIsNotReachedHasItsOwnExitCode: FAIL, then PASS
+ok    TestCheckThatCouldNotRun: FAIL, then PASS
+ok    TestDryRunAsJSON: FAIL, then PASS
+--- why each failed before
+    cli_test.go:266: restore does not say "unchanged":
+    cli_test.go:266: restore does not say "mch_owner":
+    cli_test.go:280: exit code 2, current lin_01AAAAAAAAAAAAAAAAAAAAAAAA: flag provided but not defined: -replace
+    cli_test.go:248: a segment is missing: exit code 2: flag provided but not defined: -replace
+    cli_test.go:313: exit code 0, invalid character 'l' looking for beginning of value: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:248: it was killed: exit code 2: flag provided but not defined: -replace
+    cli_test.go:223: exit code 2: flag provided but not defined: -replace
+    cli_test.go:51: exit code 2: flag provided but not defined: -public
+    cli_test.go:195: exit code 10: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:197: restore does not say "lin_01BBBBBBBBBBBBBBBBBBBBBBBB":
+    cli_test.go:302: exit code 10: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:304: restore does not say "could not be run":
+    cli_test.go:148: exit code 7, current lin_01AAAAAAAAAAAAAAAAAAAAAAAA: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:291: exit code 1: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:175: it calls the record unchanged
+    cli_test.go:177: restore does not say "not known":
+    cli_test.go:177: restore does not say "akuda status shop":
+    cli_test.go:121: exit code 7: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:124: it calls the record unchanged: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:126: restore does not say "lin_01MAXZDETS5T4ANYBE7J181WHC":
+    cli_test.go:129: the port still leads to the old machine
+    cli_test.go:89: create does not say "postgres://app:":
+    cli_test.go:89: create does not say "/app\n":
+    cli_test.go:23: create: exit code 0
+    cli_test.go:25: create does not say "--from":
+    cli_test.go:25: create does not say "--public":
+    cli_test.go:55: the port lets in "203.0.113.7/32"
+    cli_test.go:60: the port was routed before its callers were set:
+    cli_test.go:63: restore does not say "callers:":
+    cli_test.go:63: restore does not say "198.51.100.0/24":
+    cli_test.go:75: it reported success
+    cli_test.go:77: restore does not say "prt_shop":
+    cli_test.go:77: restore does not say "203.0.113.7/32":
+    cli_test.go:80: the port leads to the new database, with the wrong callers
+    cli_test.go:207: running: exit code 0: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:58Z to 2026-12-28T08:28:58Z
+    cli_test.go:209: running does not say "mch_owner":
+    cli_test.go:209: running does not say "--replace":
+    cli_test.go:209: running does not say "other servers":
+    cli_test.go:212: running: it made or stopped a machine
+    cli_test.go:55: the port lets in "203.0.113.7/32"
+    cli_test.go:60: the port was routed before its callers were set:
+    cli_test.go:63: restore does not say "callers:":
+    cli_test.go:63: restore does not say "198.51.100.9/32":
+    cli_test.go:23: fork: exit code 4
+    cli_test.go:25: fork does not say "--from":
+    cli_test.go:25: fork does not say "--public":
+    cli_test.go:207: paused: exit code 0: lin_01AAAAAAAAAAAAAAAAAAAAAAAA can be restored to 2026-12-28T08:24:59Z to 2026-12-28T08:28:59Z
+    cli_test.go:209: paused does not say "mch_owner":
+    cli_test.go:209: paused does not say "--replace":
+    cli_test.go:209: paused does not say "other servers":
+    cli_test.go:212: paused: it made or stopped a machine
+    cli_test.go:23: restore: exit code 0
+    cli_test.go:25: restore does not say "--from":
+    cli_test.go:25: restore does not say "--public":
+    cli_test.go:91: fork does not say "postgres://app:":
+    cli_test.go:91: fork does not say "/app\n":
+    cli_test.go:93: a connection is for the superuser
+    cli_test.go:98: the fork's new password is not that of its client role
+    cli_test.go:25: both does not say "--public":
+    cli_test.go:29: it had called virtax: ["secret store create --name other --env-file /dev/stdin --label akuda-lineage=lin_01MAXZDERX1PMP07G7RF520MNC" "network create --name other --label akuda-lineage=lin_01MAXZDERX1PMP07G7RF52
+--- make evidence, given bad recordings
+      before:
+      as wanted:   the recorded outputs as they are
+      not noticed: a result with 3 holes
+      not noticed: a result with 2 changed rows
+      as wanted:   a line that says FAIL
+      as wanted:   an exit code that is not 0
+ok    exit code: 1
+      now:
+      as wanted:   the recorded outputs as they are
+      as wanted:   a result with 3 holes
+      as wanted:   a result with 2 changed rows
+      as wanted:   a line that says FAIL
+      as wanted:   an exit code that is not 0
+ok    exit code: 0
+--- known vulnerabilities, by govulncheck
+      golang.org/x/net v0.60.0
+ok    found: GO-2026-7051
+      golang.org/x/net v0.65.0
+ok    found: none
+BEFORE AND AFTER OK
+=== end of output
+ended:        2026-12-28T09:24:16.146Z
+exit code:    0

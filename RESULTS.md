@@ -19,7 +19,7 @@ restore beside a running original first stops it.
 | Question | Answer |
 | --- | --- |
 | How long does a restore take? | **55 s** for 1 GB and **2 min 30 s** for 5 GB, with every row compared afterwards. The target was under 5 minutes for 1 GB |
-| What is lost when a server dies? | **1.5 to 7.6 s** of writes, in 5 runs with small rows. **Much more during a bulk load**, see below |
+| What is lost when a server dies? | **1.5 to 7.6 s** of writes, in 8 runs with small rows. **Much more during a bulk load**, see below |
 | What does archiving cost? | About **6%** of `pgbench` throughput, but the runs overlap |
 | How long does a fork take? | **10 to 22 s**, by load |
 | How long does its parent wait? | Its longest commit took **0.3 s** under light load, **0.5 s** (1.2 s at worst) under `pgbench`, and **6 s** (11 s at worst) during a bulk load, where it was already 5 s without a fork |
@@ -87,8 +87,9 @@ the fastest and the slowest:
 | Bulk: and 20 MB a second of random data | 21.5 s (19.7 to 21.8) | 6,158 ms (5,633 to 11,287) | 4,896 ms (3,184 to 11,022) |
 
 The fork's first query was answered within 0.2 s after the command ended.
-[Proof](evidence/phase-5/bench-fork.txt). In [F3](evidence/phase-4/f3.txt), with two tests
-writing at once, one commit waited 15.1 s.
+[Proof](evidence/phase-5/bench-fork.txt). In F3, with two tests
+writing at once, one commit waited [15.1 s](evidence/phase-4/f3.txt) and, with the present
+build, [28.6 s](evidence/phase-6/f3.txt#L37).
 
 ## Storage per hour
 
@@ -107,12 +108,12 @@ only grows. [Proof](evidence/phase-5/bench-storage.txt).
 
 ## The database's port, from another server
 
-[The test](evidence/phase-5/port.txt) used a second server in the same private network,
+[The test](evidence/phase-6/port.txt), run again with the present build, used a second server in the same private network,
 and no firewall rule was changed.
 
 | The second server is | What it gets |
 | --- | --- |
-| On the list (`--from`) | A connection, and 94 rows confirmed in 5 s |
+| On the list (`--from`) | A connection, and 91 rows confirmed in 5 s |
 | On the list, with a wrong password | Refused by Postgres |
 | Not on the list | No answer at all, in 4 of 4 tries on 2 ports, even with the right password |
 

@@ -1,0 +1,308 @@
+test:         Everything builds from the commit and all unit tests pass
+command:      make verify
+directory:    the root of the repo
+commit:       724c49fa6e764fc80eac6b188022786ee23d7a7b
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 724c49fa6e76, sha256 1dc7bcaf0dcec29a..., as it runs on the server
+akuda:        commit 724c49fa6e76, sha256 9c0c808f7265fbfa...
+akuda-wal:    commit 724c49fa6e76, sha256 a91119c6978ac767...
+akuda-guest:  commit 724c49fa6e76, sha256 6c363fa82574b721...
+writer:       commit 724c49fa6e76, sha256 a181b06e99b5e61a...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:12:48.898Z
+=== output, stdout and stderr
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-gateway-dev ./cmd/akuda-gateway
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-dev ./cmd/akuda
+go vet ./... && go vet -tags dev ./...
+go test -race ./...
+==================
+WARNING: DATA RACE
+Read at 0x00c0001a6410 by goroutine 114:
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:310 +0xba4
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c0001a6410 by goroutine 109:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteWhoseAnswerIsLost()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:107 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 114 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 109 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+--- FAIL: TestWriteWhoseAnswerIsLost (16.41s)
+    testing.go:1867: race detected during execution of test
+==================
+WARNING: DATA RACE
+Read at 0x00c0001a65f0 by goroutine 131:
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:310 +0xba4
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c0001a65f0 by goroutine 126:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteThatFailsOnceIsTriedAgain()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:132 +0xe4
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 131 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 126 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+--- FAIL: TestWriteThatFailsOnceIsTriedAgain (17.92s)
+    testing.go:1867: race detected during execution of test
+==================
+WARNING: DATA RACE
+Read at 0x00c0001a67f8 by goroutine 152:
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:295 +0x3d7
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c0001a67f8 by goroutine 147:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteThatNobodyCanCheck()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:156 +0x1c9
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 152 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 147 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c0001ad62f by goroutine 152:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteThatNobodyCanCheck.func2()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:157 +0x34
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:295 +0x435
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c0001ad62f by goroutine 147:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteThatNobodyCanCheck()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:148 +0x66
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 152 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 147 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c0001a67f0 by goroutine 152:
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:310 +0xba4
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c0001a67f0 by goroutine 147:
+  github.com/linoxbt/akuda/cmd/akuda.TestWriteThatNobodyCanCheck()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:149 +0x10b
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 152 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 147 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+--- FAIL: TestWriteThatNobodyCanCheck (14.83s)
+    testing.go:1867: race detected during execution of test
+==================
+WARNING: DATA RACE
+Read at 0x00c000398550 by goroutine 172:
+  github.com/linoxbt/akuda/cmd/akuda.(*fakeBucket).ServeHTTP()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:310 +0xba4
+  net/http.serverHandler.ServeHTTP()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3440 +0x2a1
+  net/http.(*conn).serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:2161 +0xeda
+  net/http.(*Server).Serve.gowrap3()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x46
+
+Previous write at 0x00c000398550 by goroutine 167:
+  github.com/linoxbt/akuda/cmd/akuda.TestUnchangedIsCheckedFirst()
+      /home/g0xlinofx/akuda/cmd/akuda/cli_test.go:177 +0x87
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.(*T).Run.gowrap1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0x38
+
+Goroutine 172 (running) created at:
+  net/http.(*Server).Serve()
+      /home/g0xlinofx/.local/go/src/net/http/server.go:3608 +0x929
+  net/http/httptest.(*Server).goServe.func1()
+      /home/g0xlinofx/.local/go/src/net/http/httptest/server.go:586 +0xac
+
+Goroutine 167 (running) created at:
+  testing.(*T).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2260 +0xb12
+  testing.runTests.func1()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2744 +0x84
+  testing.tRunner()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2195 +0x21c
+  testing.runTests()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2742 +0x9e9
+  testing.(*M).Run()
+      /home/g0xlinofx/.local/go/src/testing/testing.go:2602 +0xf44
+  github.com/linoxbt/akuda/cmd/akuda.TestMain()
+      /home/g0xlinofx/akuda/cmd/akuda/fakes_test.go:43 +0x2c4
+  main.main()
+      _testmain.go:78 +0x171
+==================
+--- FAIL: TestUnchangedIsCheckedFirst (10.28s)
+    testing.go:1867: race detected during execution of test
+FAIL
+FAIL	github.com/linoxbt/akuda/cmd/akuda	246.605s
+?   	github.com/linoxbt/akuda/cmd/akuda-gateway	[no test files]
+ok  	github.com/linoxbt/akuda/cmd/akuda-guest	(cached)
+ok  	github.com/linoxbt/akuda/cmd/akuda-wal	(cached)
+?   	github.com/linoxbt/akuda/internal/client	[no test files]
+ok  	github.com/linoxbt/akuda/internal/create	(cached)
+ok  	github.com/linoxbt/akuda/internal/fork	(cached)
+ok  	github.com/linoxbt/akuda/internal/gateway	(cached)
+?   	github.com/linoxbt/akuda/internal/guest	[no test files]
+?   	github.com/linoxbt/akuda/internal/identity	[no test files]
+ok  	github.com/linoxbt/akuda/internal/pending	(cached)
+ok  	github.com/linoxbt/akuda/internal/policy	(cached)
+ok  	github.com/linoxbt/akuda/internal/restore	(cached)
+ok  	github.com/linoxbt/akuda/internal/status	(cached)
+ok  	github.com/linoxbt/akuda/internal/store	(cached)
+ok  	github.com/linoxbt/akuda/internal/vx	(cached)
+ok  	github.com/linoxbt/akuda/internal/walg	(cached)
+ok  	github.com/linoxbt/akuda/tools/writer	(cached)
+FAIL
+make: *** [Makefile:38: test] Error 1
+=== end of output
+ended:        2026-12-28T09:17:00.187Z
+exit code:    2

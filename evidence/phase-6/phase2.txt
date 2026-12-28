@@ -1,0 +1,169 @@
+test:         Restore to the latest state and to a chosen time
+command:      test/virtax/phase2.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:28:20.637Z
+=== output, stdout and stderr
+--- database shop: vx 0.1.23, bucket on cloudflarestorage.com
+ok    programs and settings on the boot disk are those of this build: yes
+      machine mch_d0253cad7412792c45cb, lineage lin_016GTP9Z73XEJK3HF9YCKRDMP7
+--- a writer on the server, outside the machine, and a base backup under it
+ok    akuda-wal backup: 0
+      INFO: 2026/12/28 09:28:31.250847 Backup will be pushed to storage: default
+      INFO: 2026/12/28 09:28:31.292932 Calling pg_start_backup()
+      INFO: 2026/12/28 09:28:31.379319 Started backup with name base_000000010000000000000004 at LSN 0/4000108
+      INFO: 2026/12/28 09:28:31.379611 Initializing the PG alive checker (interval=1m0s)...
+      INFO: 2026/12/28 09:28:31.760897 Starting a new tar bundle
+      INFO: 2026/12/28 09:28:31.761747 Walking ...
+      INFO: 2026/12/28 09:28:31.765897 Starting part 1 of backup base_000000010000000000000004 ...
+      INFO: 2026/12/28 09:28:33.429936 Packing ...
+      INFO: 2026/12/28 09:28:33.431278 Finished writing part 1 of backup base_000000010000000000000004.
+      INFO: 2026/12/28 09:28:33.685479 Starting part 2 of backup base_000000010000000000000004 ...
+      INFO: 2026/12/28 09:28:33.685511 /global/pg_control
+      INFO: 2026/12/28 09:28:33.685789 Finished writing part 2 of backup base_000000010000000000000004.
+      INFO: 2026/12/28 09:28:33.685798 Calling pg_stop_backup()
+      INFO: 2026/12/28 09:28:35.798200 Starting part 3 of backup base_000000010000000000000004 ...
+      INFO: 2026/12/28 09:28:35.798402 backup_label
+      INFO: 2026/12/28 09:28:35.798421 tablespace_map
+      INFO: 2026/12/28 09:28:35.798570 Finished writing part 3 of backup base_000000010000000000000004.
+      INFO: 2026/12/28 09:28:35.957231 Querying pg_database
+      {base_000000010000000000000004 default}
+      INFO: 2026/12/28 09:28:36.502206 Wrote backup with name base_000000010000000000000004 to storage default
+      INFO: 2026/12/28 09:28:36.502460 WAL journal counting mode is disabled: option is disabled
+--- the machine is ended at once, without a shutdown, and all it had is removed
+      last archived by then: 000000010000000000000005, 00:00:06.415332 ago
+ok    the writer was still trying: yes
+ok    machines, disks, networks and secret stores of shop on the server: 0
+      2863 rows confirmed, the last at 2026-12-28T09:28:50.640574Z
+--- refused before anything is made
+ok    a time in the future: 2
+      $ akuda restore shop --kit kit.json --name p2-19366-no --from 10.132.0.2/32 --at 2099-01-01T00:00:00Z
+      error: 2099-01-01T00:00:00Z is outside the window of lin_016GTP9Z73XEJK3HF9YCKRDMP7, which is 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+ok    a time before the first backup: 2
+      $ akuda restore shop --kit kit.json --name p2-19366-no --from 10.132.0.2/32 --at 2026-12-28T09:28:30.986198Z
+      error: 2026-12-28T09:28:30Z is outside the window of lin_016GTP9Z73XEJK3HF9YCKRDMP7, which is 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+ok    made on the server: 0
+--- akuda restore shop --latest, and at the same time one with a wrong key
+ok    akuda restore --latest: 0
+      $ akuda restore shop --kit kit.json --name p2-19366-latest --from 10.132.0.2/32 --latest --json
+      lin_016GTP9Z73XEJK3HF9YCKRDMP7 can be restored to 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_d73c3cfeaade68314ed4 will own lin_01MAXZPPT2W3MPW71E8SYGV1RW
+      recovery has ended after 30 s, verifying
+      verified, taking the first base backup into lin_01MAXZPPT2W3MPW71E8SYGV1RW
+      {"database":"db_01E6TE5MDNMVDQ8T2AB34XXBEN","from_lineage":"lin_016GTP9Z73XEJK3HF9YCKRDMP7","backup":"base_000000010000000000000004","lineage":"lin_01MAXZPPT2W3MPW71E8SYGV1RW","machine":"mch_d73c3cfeaade68314ed4","port":{"id":"prt_8453322a965e658999d5","address":"10.132.0.2","port":32508,"from":["10.132.0.2/32"],"to":{"machine":"mch_d73c3cfeaade68314ed4"}},"stopped_originals":null,"target":null,"last_commit":"2026-12-28T09:28:43.386993Z","seconds":{"recovery":30.335101164,"verify":1.004183442,"backup":5.200126381,"total":36.828395695},"url":"postgres://app@10.132.0.2:32508/app","callers":"10.132.0.2/32"}
+      last commit 2026-12-28T09:28:43.386993Z; seconds: {"recovery":30.3,"verify":1,"backup":5.2,"total":36.8}
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-28T09:28:50.640Z, 2863 rows
+      newest restored    2026-12-28T09:28:43.386Z, 1843 rows
+      rows lost          1020
+      seconds lost       7.25
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    holes: 0
+ok    seconds lost, at most 15: yes
+      from the loss to a verified, backed up database: 47832 ms
+ok    the record names the new lineage: lin_01MAXZPPT2W3MPW71E8SYGV1RW
+ok    takes writes: INSERT 0 1
+ok    internet from the new machine: closed
+--- akuda restore shop --at the time of a row in the middle
+      row 1343, committed at 2026-12-28T09:28:39.651105Z
+ok    the verifier refuses the --latest database for this time: 1
+      it finds rows after the target: 500
+ok    without --replace, while the first restore runs here: 4
+      $ akuda restore shop --kit kit.json --name p2-19366-beside --from 10.132.0.2/32 --at 2026-12-28T09:28:39.651105Z
+      lin_016GTP9Z73XEJK3HF9YCKRDMP7 can be restored to 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      error: the original still runs on this server: machine mch_d73c3cfeaade68314ed4. Nothing was made or changed. --replace shuts it down first and restores then
+ok    akuda restore --at --replace: 0
+      $ akuda restore shop --kit kit.json --name p2-19366-at --from 10.132.0.2/32 --at 2026-12-28T09:28:39.651105Z --replace --json
+      lin_016GTP9Z73XEJK3HF9YCKRDMP7 can be restored to 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_d73c3cfeaade68314ed4. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_d73c3cfeaade68314ed4
+      machine mch_e6c4c4d00a97ef6d0cd3 will own lin_01MAXZQZB9DMWVW7846Z4Z1KP3
+      recovery has ended after 19 s, verifying
+      verified, taking the first base backup into lin_01MAXZQZB9DMWVW7846Z4Z1KP3
+      {"database":"db_01E6TE5MDNMVDQ8T2AB34XXBEN","from_lineage":"lin_016GTP9Z73XEJK3HF9YCKRDMP7","backup":"base_000000010000000000000004","lineage":"lin_01MAXZQZB9DMWVW7846Z4Z1KP3","machine":"mch_e6c4c4d00a97ef6d0cd3","port":{"id":"prt_8453322a965e658999d5","address":"10.132.0.2","port":32508,"from":["10.132.0.2/32"],"to":{"machine":"mch_e6c4c4d00a97ef6d0cd3"}},"stopped_originals":["mch_d73c3cfeaade68314ed4"],"target":"2026-12-28T09:28:39.651105Z","last_commit":"2026-12-28T09:28:39.642555Z","seconds":{"recovery":18.768634861,"verify":0.697664907,"backup":4.456457972,"total":24.272111228},"url":"postgres://app@10.132.0.2:32508/app","callers":"10.132.0.2/32"}
+      last commit 2026-12-28T09:28:39.642555Z; seconds: {"recovery":18.8,"verify":0.7,"backup":4.5,"total":24.3}
+ok    verify --at: 0
+      $ writer verify --log rows.log --at 2026-12-28T09:28:39.651105Z
+      target             2026-12-28T09:28:39.651Z
+      newest confirmed   2026-12-28T09:28:39.642Z, 1342 rows
+      newest restored    2026-12-28T09:28:39.642Z, 1342 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      after the target   0
+      unconfirmed rows   0
+      result             ok
+ok    holes: 0
+ok    from the lineage that was current then: lin_016GTP9Z73XEJK3HF9YCKRDMP7
+--- a machine that virtax refuses, after its disks were made
+ok    akuda restore: 1
+      $ akuda restore shop --kit bigkit.json --name p2-19366-big --from 10.132.0.2/32 --latest
+      lin_016GTP9Z73XEJK3HF9YCKRDMP7 can be restored to 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      error: create the machine: vx machine --json create: exit status 5: {"failure":"exhausted","reason":"no worker has room for the machine"}
+      The record of shop was read again and is unchanged
+ok    things it left on the server: 0
+--- restore the restored database, to a time after which nothing was committed
+ok    akuda restore --at that time: 11
+      $ akuda restore shop --kit kit.json --name p2-19366-idle --from 10.132.0.2/32 --at 2026-12-28T09:30:10.762224Z --replace
+      lin_01MAXZQZB9DMWVW7846Z4Z1KP3 can be restored to 2026-12-28T09:30:07Z to 2026-12-28T09:30:13Z
+      using base_000000020000000000000006 and the WAL up to 000000020000000000000007
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_e6c4c4d00a97ef6d0cd3. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_e6c4c4d00a97ef6d0cd3
+      machine mch_94d5cc066050600fce7b will own lin_01MAXZRXBEC5VA6DZY2M9ZXYGK
+      error: the recovery ended before the target:
+      akuda-wal: waiting: machine mch_94d5cc066050600fce7b owns no lineage yet
+      akuda-wal: machine mch_94d5cc066050600fce7b owns lineage lin_01MAXZRXBEC5VA6DZY2M9ZXYGK
+      2026-12-28 09:30:33.134 UTC [61] FATAL:  recovery ended before configured recovery target was reached
+      No commit after the target has been archived. If the database was idle then, --latest gives the same data
+      The record of shop was read again and is unchanged
+      No port leads to machine mch_94d5cc066050600fce7b, which is left for a look
+      The original, machine mch_e6c4c4d00a97ef6d0cd3, was started again
+ok    says why, from the log of a machine that has stopped: yes
+ok    the database that --replace had stopped was started again: yes
+ok    the wrong key: 1
+      $ akuda restore shop --kit badkit.json --name p2-19366-badkey --from 10.132.0.2/32 --latest
+      lin_016GTP9Z73XEJK3HF9YCKRDMP7 can be restored to 2026-12-28T09:28:37Z to 2026-12-28T09:28:44Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000005
+      Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_c7b2637f7c84dafd243d will own lin_01MAXZPPSSPZGRDJA62CS898JB
+      error: the recovery failed:
+      akuda-wal: machine mch_c7b2637f7c84dafd243d owns lineage lin_01MAXZPPSSPZGRDJA62CS898JB
+      ERROR: 2026/12/28 09:29:15.081146 Extraction error in part_001.tar.zst: extractOne: tar extract failed: corrupted chunk
+      ERROR: 2026/12/28 09:30:15.469633 Extraction error in part_001.tar.zst: extractOne: tar extract failed: corrupted chunk
+      ERROR: 2026/12/28 09:30:15.470328 Failed to fetch backup: failed to extract files:
+      akuda-wal: wal-g returned 1
+      The record of shop has been changed by somebody else meanwhile, and now names lin_01MAXZQZB9DMWVW7846Z4Z1KP3
+      No port leads to machine mch_c7b2637f7c84dafd243d, which is left for a look
+ok    the record after both: lin_01MAXZQZB9DMWVW7846Z4Z1KP3
+ok    keys in the output of akuda: 0
+ok    vx log followers left running: 0
+PHASE 2 PASS
+removed the 48 objects of this run from the bucket
+=== end of output
+ended:        2026-12-28T09:30:48.393Z
+exit code:    0

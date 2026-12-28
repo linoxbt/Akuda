@@ -1,0 +1,56 @@
+test:         F9 on the build with the fixes
+command:      test/failure/f9.sh
+directory:    the root of the repo
+commit:       99fd704e19c0a6f9ef388d2eab42006a74f28b04
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 99fd704e19c0, sha256 f8e15104d8c97424...
+akuda-wal:    commit 99fd704e19c0, sha256 d435f17cc4cd2e51...
+akuda-guest:  commit 99fd704e19c0, sha256 98598292276da37d...
+writer:       commit 99fd704e19c0, sha256 a1813fa2e56c0b8c...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-28T09:24:35.869Z
+=== output, stdout and stderr
+--- database f9-24441-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f9-24441-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MAXZEJYSFMD0GA5EM3TYPAF9, machine mch_1cc19cecfdc30116c7a8, lineage lin_01MAXZEKGWGHHCBR9FTSG78S8T, 18.8 s
+ok    programs and settings in the machine are those of this build: yes
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- times outside the window
+ok    far in the future: 2
+      $ akuda restore f9-24441-shop --kit kit.json --name f9-24441-future --from 10.132.0.2/32 --at 2099-01-01T00:00:00Z
+      error: 2099-01-01T00:00:00Z is outside the window of lin_01MAXZEKGWGHHCBR9FTSG78S8T, which is 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+ok    the window is printed: yes
+ok    one second after the window: 2
+      $ akuda restore f9-24441-shop --kit kit.json --name f9-24441-after --from 10.132.0.2/32 --at 2026-12-28T09:25:02Z
+      error: 2026-12-28T09:25:02Z is outside the window of lin_01MAXZEKGWGHHCBR9FTSG78S8T, which is 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+ok    the window is printed: 1
+ok    one second before the window: 2
+      $ akuda restore f9-24441-shop --kit kit.json --name f9-24441-before --from 10.132.0.2/32 --at 2026-12-28T09:24:54Z
+      error: 2026-12-28T09:24:54Z is outside the window of lin_01MAXZEKGWGHHCBR9FTSG78S8T, which is 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+ok    the window is printed: 1
+ok    before the database existed: 2
+      $ akuda restore f9-24441-shop --kit kit.json --name f9-24441-never --from 10.132.0.2/32 --at 2020-01-01T00:00:00Z
+      error: 2020-01-01T00:00:00Z is outside the window of lin_01MAXZEKGWGHHCBR9FTSG78S8T, which is 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+ok    the window is printed: 1
+ok    what the refusals made or removed on the server: 0
+ok    the record names: lin_01MAXZEKGWGHHCBR9FTSG78S8T
+ok    the port leads to: mch_1cc19cecfdc30116c7a8
+--- its first and last second
+ok    first second, --dry-run: 0
+      lin_01MAXZEKGWGHHCBR9FTSG78S8T can be restored to 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+ok    last second, --dry-run: 0
+      lin_01MAXZEKGWGHHCBR9FTSG78S8T can be restored to 2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+F9 PASS
+removed: 15 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-28T09:25:11.867Z
+exit code:    0
