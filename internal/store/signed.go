@@ -124,7 +124,7 @@ func (b *Bucket) LoadDatabase(ctx context.Context, id string, s Signer) (d Datab
 	if len(became) == 0 {
 		switch {
 		case version == "":
-			return d, "", nil, fmt.Errorf("database %s: %w", id, ErrNotFound)
+			return d, "", nil, ErrNotFound
 		case !readable:
 			return d, "", nil, fmt.Errorf("%s is damaged, and there are no signed records to use in its place", key)
 		}

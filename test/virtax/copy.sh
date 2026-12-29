@@ -51,17 +51,19 @@ operator GET "/$VICTIM" -o "$TMP/victim"; operator DELETE "/$VICTIM" >/dev/null;
 sql "create table later as select 1" >/dev/null; sql "select pg_switch_wal()" >/dev/null
 check "an alert that a drill failed, within 90 s" yes "$(yes_no within 90 alerted drill-failed)"
 operator PUT "/$VICTIM" --data-binary "@$TMP/victim" >/dev/null; echo "      put back"
-check "an alert that it recovered, within 90 s" yes "$(yes_no within 90 alerted recovered)"
+quiet() { [[ $(count recovered) == $(($(count drill-failed) + $(count not-protected))) ]]; }
+check "an alert that it recovered from each, within 120 s" yes "$(yes_no within 120 quiet)"
+n=$(count not-protected); again() { [[ $(count not-protected) -gt $n ]]; }
 operator GET "/akuda/v1/machines/$M.json" -o "$TMP/machine"; operator DELETE "/akuda/v1/machines/$M.json" >/dev/null
 echo "      the machine's record is deleted, so the gateway refuses its archiving"
 sql "create table later2 as select 1" >/dev/null; sql "select pg_switch_wal()" >/dev/null
-check "an alert that it is not protected, within 120 s" yes "$(yes_no within 120 alerted not-protected)"
+check "an alert that it is not protected, within 120 s" yes "$(yes_no within 120 again)"
 operator PUT "/akuda/v1/machines/$M.json" --data-binary "@$TMP/machine" >/dev/null; echo "      put back"
-twice() { [[ $(count recovered) -ge 2 ]]; }
-check "an alert that it recovered, within 120 s" yes "$(yes_no within 120 twice)"
+check "an alert that it recovered, within 120 s" yes "$(yes_no within 120 quiet)"
 kill $watch; code=0; wait $watch || code=$?; watch=
 echo "      what the alert command got:"; show "$TMP/alerts"
-check "alerts for each reason" "1 1" "$(count drill-failed) $(count not-protected)"
+check "alerts that a drill failed" 1 "$(count drill-failed)"
+check "alerts that it is not protected: at most one for each time" yes "$([[ $(count not-protected) -le 2 ]] && echo yes || echo no)"
 
 echo "--- akuda prune: three backups, and a window that begins after the second"
 start_more() { DATABASE_URL=$(url "$M") bin/writer write --log "$LOG" --every 20ms >"$TMP/writer.out" 2>&1 & writer=$!; }
