@@ -1,0 +1,76 @@
+test:         A client on akuda-3 connects over the internet to a database on akuda-1, through one temporary firewall rule
+command:      test/virtax/internet.sh
+directory:    the root of the repo
+commit:       7ada9788dbb8909f2e6a5169e7f619109102fda9
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:02:10.537Z
+=== output, stdout and stderr
+      server akuda-1, public address 35.233.52.45. Client akuda-3, public address 34.78.231.153, psql (PostgreSQL) 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+$ AKUDA_PUBLIC_ADDRESS=35.233.52.45 akuda create internet-24230-shop --from 34.78.231.153/32
+      flag provided but not defined: -cert
+      Usage of create:
+        -cpus int
+          	 (default 1)
+        -disk size
+          	size of the data disk (default "20G")
+        -from CIDR
+          	let in callers from this CIDR. Can be given several times
+        -json
+          	print the result as JSON
+        -kit file
+          	file to write the recovery kit to (default "internet-24230-shop.recovery.json")
+        -kit-saved
+          	say that you will keep a copy of the kit off this server, instead of being asked
+        -memory string
+          	 (default "1G")
+        -public
+          	let in everyone who gets through the server's firewall
+      error: usage:
+        akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
+        akuda status NAME [--json]
+        akuda backup NAME [--json]
+        akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
+        akuda drill NAME --kit FILE [--at TIME] [--from-copy] [--json]
+        akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
+        akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
+        akuda restore ... [--from-copy] [--stored-before TIME]
+        akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]
+        akuda prune NAME --kit FILE --keep 7d [--copy] [--yes] [--json]
+        akuda lock-check [--json]
+      
+      TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
+      database's port, and can be given several times. --public lets in everyone who gets
+      through the server's firewall. A restore sets it anew, also on a port that exists.
+      --replace lets a restore stop the original, if it still runs on this server.
+      --from-copy reads the backups from the second bucket. --stored-before, with --at, leaves
+      out what the bucket got after that time, for when somebody else had the bucket's keys.
+      
+      watch runs until it is stopped, and runs COMMAND in a shell when the database is not
+      PROTECTED or a drill fails. prune only lists what it would delete, until you give --yes.
+      lock-check tells whether a bucket lock keeps backups from being deleted.
+      
+      The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+      R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+      The second bucket, if there is one, comes from R2_COPY_BUCKET,
+      R2_COPY_KEY_ID, R2_COPY_SECRET and, if it is elsewhere, R2_COPY_ENDPOINT.
+      AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
+      cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
+      address in connection strings and certificates, if callers use another one than virtax
+      knows.
+      
+      A connection string names a file NAME.crt, which create, restore and fork write. Clients
+      need a copy of it to check that they have reached the right database.
+removed: 0 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T22:02:20.153Z
+exit code:    1

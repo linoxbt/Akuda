@@ -1,0 +1,35 @@
+test:         A client on akuda-3 connects over the internet to a database on akuda-1, through one temporary firewall rule
+command:      test/virtax/internet.sh
+directory:    the root of the repo
+commit:       711a0abc544fb0137826ea40dae8864cfcc13d21
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:02:44.508Z
+=== output, stdout and stderr
+      server akuda-1, public address 35.233.52.45. Client akuda-3, public address 34.78.231.153, psql (PostgreSQL) 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+$ AKUDA_PUBLIC_ADDRESS=35.233.52.45 akuda create internet-4084-shop --from 34.78.231.153/32
+      db_01MB1X7S719TJD2AWFWE60T2VZ, machine mch_3424bdfe743905b15dea, lineage lin_01MB1X7SH6TTVX94Y532NEV00C, 29.5 s
+      the line that akuda printed: postgres://app:[removed]@35.233.52.45:30561/app?sslmode=verify-full&sslrootcert=internet-4084-shop.crt
+--- before the rule
+ok    psql from akuda-3 gets no answer: yes
+      psql: error: connection to server at "35.233.52.45", port 30561 failed: timeout expired
+--- one rule: TCP, only from 34.78.231.153/32, only to 10.132.0.2/32, only port 30561
+$ gcloud compute firewall-rules create internet-4084 --direction=INGRESS --action=ALLOW --rules=tcp:30561 --source-ranges=34.78.231.153/32 --destination-ranges=10.132.0.2/32
+      Creating firewall...
+      failed.
+      ERROR: (gcloud.compute.firewall-rules.create) Could not fetch resource:
+       - Required 'compute.firewalls.create' permission for 'projects/[removed]/global/firewalls/internet-4084'
+      
+removed: 14 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T22:03:38.138Z
+exit code:    1

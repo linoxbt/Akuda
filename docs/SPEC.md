@@ -325,7 +325,7 @@ If the gateway or R2 is down, the database keeps running and WAL builds up on th
 
 The true owner must never stop archiving. So the guest service only acts if the machine ID has changed. A record that cannot be found is not enough.
 
-The parent stands still while virtax copies its memory: 0.3 to 0.4 seconds on a quiet server, 2.8 seconds under heavy writes, and 5 to 16 seconds when it writes heavily and other tests use the same disk. There is no command to remove a fork yet. `vx machine remove FORK --disks all` does it, and its port, network and record stay.
+The parent stands still for a moment while virtax copies its memory, and then shares the server's disk with that copy: 1 GB, on a disk that manages about 180 MB/s. That sharing, and not the stop, caused waits of 8 to 41 seconds, because Postgres filled each new WAL file with zeros first and so wrote everything twice. With `wal_init_zero = off` it writes once. The longest commit in F3 is now 0.5 to 1.2 seconds, and up to 2.5 seconds when two databases are forked at once. The setting does not weaken a commit: Postgres still flushes the WAL before it confirms, and a flush of a growing file also saves its size. There is no command to remove a fork yet. `vx machine remove FORK --disks all` does it, and its port, network and record stay.
 
 Step 4 is the safety guarantee. Step 5 is housekeeping. The system must stay safe when step 5 never runs, and test F3 proves it.
 
@@ -553,6 +553,13 @@ A database from before this has no signed records. Its record is used as it is, 
 | a drill that must fail, and a database whose archiving stops | the alert command runs, once for each, and again after recovery |
 | `prune` with backups older than the window | the old ones are gone, the start of the window and the latest state restore, and a time before it is refused |
 | `prune` on a locked bucket | nothing is deleted, and it says so |
+
+Both scripts pass on virtax and R2, and fail on the build before. What they found on the way:
+
+- The gateway remembers a machine's ownership until it restarts, so a deleted record alone does not stop archiving at once.
+- A database that is idle has nothing to recover to after its last commit. `--at` a later time then fails, and Akuda says so.
+- `akuda status` believed the names in the bucket. A false object under the next segment's name hid that Postgres still held that segment, and an idle database could stay PROTECTED for as long as nobody wrote to it. Now every segment that Postgres has not handed over counts, whatever the bucket shows, and the alert comes within 90 seconds.
+- Without the guest service, an upload that a fork inherited can hang for 10 minutes. It writes nothing.
 
 ## Failure tests and benchmarks
 

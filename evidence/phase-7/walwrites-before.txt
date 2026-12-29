@@ -1,0 +1,41 @@
+test:         The same test on the build before the fix
+command:      BEFORE_DISK=dsk_0a94a50538b8cce09b5b test/virtax/before.sh c6bdb04 test/virtax/walwrites.sh 'less than 1000 MB'
+directory:    the root of the repo
+commit:       7ada9788dbb8909f2e6a5169e7f619109102fda9
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:01:30.670Z
+=== output, stdout and stderr
+--- test/virtax/walwrites.sh on the build before, c6bdb04, 2026-12-29
+      | --- database walwrites-6390-shop: vx 0.1.23, bucket on cloudflarestorage.com
+      | $ akuda create walwrites-6390-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+      | ok    akuda create: 0
+      |       db_01MB1X59KJ57YB5KCY558S9V56, machine mch_90b429f465b85da394f0, lineage lin_01MB1X59SEFZ62CN3BEV1M6RCW, 15 s
+      | FAIL  programs and settings in the machine are those of this build: got 'no', want 'yes'
+      |       wal_init_zero = on
+      |       40 segments are 671 MB. The database wrote 1304 MB to its disks in 17976 ms
+      | FAIL  that is less than 1000 MB: got 'no', want 'yes'
+      | WALWRITES FAILED
+      | ==> /tmp/tmp.cb3kAbPEAH/create.err <==
+      | The recovery kit is in /tmp/tmp.cb3kAbPEAH/kit.json.
+      | It holds the only key to the backups. If the server is lost and you have no copy,
+      | nobody can restore walwrites-6390-shop. Copy it to another place now, and keep it secret.
+      | machine mch_90b429f465b85da394f0 will own lin_01MB1X59SEFZ62CN3BEV1M6RCW
+      | Postgres runs, taking the first base backup
+      | removed: 32 objects. Left in the bucket: 0, and on the server: 0
+--- what must have failed
+ok    its exit code: 1
+ok    failed: that is less than 1000 MB: got 'no', want 'yes'
+BEFORE OK
+=== end of output
+ended:        2026-12-29T22:02:09.521Z
+exit code:    0

@@ -1,0 +1,105 @@
+test:         The stolen-key test with the akuda command from before the signed records, on akuda-3
+command:      ssh akuda-3 'cd akuda && . ~/akuda-env.sh && BEFORE_DISK=$(cat ~/virtax/disk.old) test/virtax/before.sh 880a8c5 test/virtax/lock.sh "akuda lock-check|akuda restore --latest:"'
+directory:    the root of the repo
+commit:       1d23eda0b91e796dec313358c796835beca2d2b1
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:08:21.402Z
+=== output, stdout and stderr
+--- test/virtax/lock.sh on the build before, 880a8c5, 2026-12-29
+      |       server akuda-3, commit 880a8c5abc0061103cabe1cea4cd2697843a2682, gateway 1d23eda0b91e
+      | $ akuda lock-check
+      | FAIL  akuda lock-check: got '2', want '0'
+      |       error: usage:
+      |         akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
+      |         akuda status NAME [--json]
+      |         akuda backup NAME [--json]
+      |         akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
+      |         akuda drill NAME --kit FILE [--at TIME] [--json]
+      |         akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
+      |         akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
+      |       
+      |       TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
+      |       database's port, and can be given several times. --public lets in everyone who gets
+      |       through the server's firewall. A restore sets it anew, also on a port that exists.
+      |       --replace lets a restore stop the original, if it still runs on this server.
+      |       
+      |       The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+      |       R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+      |       AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
+      |       cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
+      |       address in connection strings and certificates, if callers use another one than virtax
+      |       knows.
+      |       
+      |       A connection string names a file NAME.crt, which create, restore and fork write. Clients
+      |       need a copy of it to check that they have reached the right database.
+      | --- database lock-12321-shop: vx 0.1.23, bucket on cloudflarestorage.com
+      | $ akuda create lock-12321-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+      | ok    akuda create: 0
+      |       db_01MB1XHTYR7HXFA3R7VJ7K9QWK, machine mch_e7137360999d60a88d0c, lineage lin_01MB1XHV4C01GC6THJ9GJX3F8Y, 14.7 s
+      | ok    programs and settings in the machine are those of this build: yes
+      | ok    the writer stops when asked: 0
+      | --- with the bucket's real key: delete and overwrite everything that was stored
+      |       objects of lock-12321-shop under the lock: 13
+      | ok    delete each: 13 409 ObjectLockedByBucketPolicy
+      | ok    overwrite each: 13 409 ObjectLockedByBucketPolicy
+      | ok    objects that changed: 0
+      | --- the server is lost, and the thief deletes the database's record, which is not locked
+      | --- the machine is ended without a shutdown, and it and its disks are removed
+      | ok    delete databases/db_01MB1XHTYR7HXFA3R7VJ7K9QWK.json: 204
+      | FAIL  akuda restore --latest: got '3', want '0'
+      |       $ akuda restore lock-12321-shop --kit kit.json --name lock-12321-latest --from 10.132.0.2/32 --latest
+      |       error: database db_01MB1XHTYR7HXFA3R7VJ7K9QWK: object does not exist
+      | {"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+      | FAIL  verify: got '1', want '0'
+      |       $ writer verify --log rows.log 
+      |       error: failed to connect to `user=app database=app`: /tmp/.s.PGSQL.5432 (/tmp): dial error: dial unix /tmp/.s.PGSQL.5432: connect: no such file or directory
+      | FAIL  rows lost: got '', want '0'
+      | FAIL  holes: got '', want '0'
+      | curl: (22) The requested URL returned error: 404
+      | jq: parse error: Invalid numeric literal at line 1, column 6
+      | curl: (22) The requested URL returned error: 409
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004/tar_partitions/pg_control.tar.zst
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004/tar_partitions/backup_label.tar.zst
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004_backup_stop_sentinel.json
+      | curl: (22) The requested URL returned error: 409
+      | curl: (22) The requested URL returned error: 409
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004/metadata.json
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/backup_reservations/basebackups_005/base_000000010000000000000004.json
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004/files_metadata.json
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/basebackups_005/base_000000010000000000000004/tar_partitions/part_001.tar.zst
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/meta.json
+      | curl: (22) The requested URL returned error: 409
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/wal_005/000000010000000000000004.zst
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/wal_005/000000010000000000000005.zst
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/wal_005/000000010000000000000003.zst
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/wal_005/000000010000000000000004.00000028.backup.zst
+      | curl: (22) The requested URL returned error: 409
+      | left: akuda/v1/lineages/lin_01MB1XHV4C01GC6THJ9GJX3F8Y/walg/wal_005/000000010000000000000006.zst
+      | removed: 14 objects. Left in the bucket: 13, and on the server: 0
+      | CLEANUP FAILED
+--- what must have failed
+ok    its exit code: 5
+ok    failed: akuda lock-check: got '2', want '0'
+ok    failed: akuda restore --latest: got '3', want '0'
+BEFORE OK
+=== end of output
+ended:        2026-12-29T22:08:58.936Z
+exit code:    0

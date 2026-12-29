@@ -176,7 +176,7 @@ callers:           10.132.0.10/32
 connection:        postgres://app:PASSWORD@10.132.0.10:32072/app?sslmode=verify-full&amp;sslrootcert=shop-test.crt
 The password is new and is not shown again. Other roles keep theirs.
 root certificate:  /home/you/akuda/shop-test.crt, for this fork only</pre></div>
-<div class="tip bad"><p>A fork makes the original wait for a moment, and longer when it is busy: up to 40.6 seconds in one test. A fork also holds everything the original held in memory, secrets included. Treat it with the same care.</p></div></section><section id="recover"><h2>Recover a database</h2>
+<div class="tip bad"><p>A fork makes the original wait for a moment, and longer when it is busy: up to 2.5 seconds in our tests, with two forks at once. A fork also holds everything the original held in memory, secrets included. Treat it with the same care.</p></div></section><section id="recover"><h2>Recover a database</h2>
 <h3>The server is gone</h3>
 <ol class="num1"><li>Make a new server, and do <a href="#setup">all four setup steps</a> on it, with the <strong>same bucket</strong>.</li><li>Copy your recovery kit to <code>~/akuda/</code> on it.</li><li>Load the settings, look at what can be restored, and restore:</li></ol>
 <div class="box"><div>On your computer, or in Cloud Shell<button type="button" data-copy>Copy</button></div><pre>gcloud compute scp shop.recovery.json akuda-2:akuda/ --zone europe-west1-b</pre></div>
@@ -202,25 +202,28 @@ bin/akuda restore shop --at &quot;2026-12-30T14:32:07+01:00&quot; --from $IP/32 
 psql &quot;$TEST_DATABASE_URL&quot; -v ON_ERROR_STOP=1 -f migration.sql   # the fork&#x27;s own connection line
 bin/akuda backup shop
 psql &quot;$DATABASE_URL&quot; -v ON_ERROR_STOP=1 -f migration.sql</pre></div>
-<h3>Get a warning when a database is not protected</h3>
-<p><code>akuda status</code> ends with code 0 whenever it could look, also for a database that is LAGGING, so the script reads the state. Replace the <code>echo</code> with your own mail or chat command.</p>
-<div class="box"><div>~/check-shop.sh<button type="button" data-copy>Copy</button></div><pre>#!/bin/bash
-. ~/akuda-env.sh; cd ~/akuda
-report=$(bin/akuda status shop --json) || report=&#x27;{&quot;state&quot;:&quot;UNKNOWN&quot;,&quot;reason&quot;:&quot;akuda status failed&quot;}&#x27;
-state=$(jq -r .state &lt;&lt;&lt;&quot;$report&quot;)
-[ &quot;$state&quot; = PROTECTED ] || echo &quot;shop is $state: $(jq -r &#x27;.reason // &quot;no reason given&quot;&#x27; &lt;&lt;&lt;&quot;$report&quot;)&quot;</pre></div>
-<div class="box"><div>Run it every 5 minutes<button type="button" data-copy>Copy</button></div><pre>chmod +x ~/check-shop.sh
-(crontab -l 2&gt;/dev/null; echo &#x27;*/5 * * * * ~/check-shop.sh &gt;&gt;~/check-shop.log 2&gt;&amp;1&#x27;) | crontab -</pre></div>
-<h3>Rehearse every Sunday</h3>
-<p>Akuda has no schedule for drills of its own. Cron can do it:</p>
-<div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>(crontab -l 2&gt;/dev/null; echo &#x27;0 4 * * 0 bash -c &quot;. ~/akuda-env.sh; cd ~/akuda; bin/akuda drill shop --kit shop.recovery.json&quot; &gt;&gt;~/drill.log 2&gt;&amp;1&#x27;) | crontab -</pre></div>
+<h3>Get an alert, and rehearse every day</h3>
+<p><code>akuda watch</code> looks every minute and does a drill every day. It runs your command when the database is not PROTECTED, when a drill fails, and when it is well again. The message is on the command&rsquo;s input. Replace the address with your own webhook.</p>
+<div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>bin/akuda watch shop --kit shop.recovery.json \
+  --alert &#x27;curl -fsS --data-binary @- https://YOUR-WEBHOOK&#x27;</pre></div>
+<p>It runs until you stop it. <a href="https://github.com/linoxbt/Akuda/blob/main/deploy/akuda-watch.service">This systemd unit</a> keeps it running. Put it on another server than the database&rsquo;s, because a dead server alerts nobody.</p>
+<h3>Lock the backups</h3>
+<p>In Cloudflare, open the bucket&rsquo;s settings and add a bucket lock rule: prefix <code>akuda/v1/lineages/</code>, 8 days or more. Then nobody with only the bucket&rsquo;s keys can delete or change a stored backup before its lock ends. Check that it works:</p>
+<div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>bin/akuda lock-check</pre></div>
+<h3>Delete old backups</h3>
+<p>The first command only lists. The second one deletes. Every moment of the last 7 days that can be restored now stays restorable.</p>
+<div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>bin/akuda prune shop --kit shop.recovery.json --keep 7d
+bin/akuda prune shop --kit shop.recovery.json --keep 7d --yes</pre></div>
+<h3>Restore from the second bucket</h3>
+<p>If the gateway keeps <a href="https://github.com/linoxbt/Akuda/blob/main/deploy/cluster.toml.example">a second copy</a> and the first bucket has lost your backups:</p>
+<div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>bin/akuda restore shop --latest --from-copy --from $IP/32 --kit shop.recovery.json</pre></div>
 <h3>Create a database from a script</h3>
 <p>Without a terminal, Akuda cannot ask whether you saved the kit. <code>--kit-saved</code> is your promise that you will.</p>
 <div class="box"><div>On the server<button type="button" data-copy>Copy</button></div><pre>umask 077
 bin/akuda create blog --from $IP/32 --kit blog.recovery.json --kit-saved --json &gt;blog.json
 jq -r .url blog.json   # the connection line, with the password</pre></div>
-<p class="fine">The two cron lines and the warning script are examples. We tested their shell code, and not a cron run on a server.</p></section><section id="commands"><h2>Commands and settings</h2>
-<table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>akuda create NAME</code></td><td>A new database, its recovery kit and its first backup. If it was interrupted, run it again and it goes on</td></tr><tr><td><code>akuda status NAME</code></td><td>Protected or not, the seconds at risk, and the times you can restore to</td></tr><tr><td><code>akuda backup NAME</code></td><td>A full backup now</td></tr><tr><td><code>akuda fork NAME --name FORK</code></td><td>A running copy that cannot touch the backups</td></tr><tr><td><code>akuda drill NAME --kit FILE</code></td><td>A test restore that removes itself. Also with <code>--at TIME</code></td></tr><tr><td><code>akuda restore NAME --latest</code> or <code>--at TIME</code></td><td>The database again, on a new machine. Needs <code>--kit FILE</code></td></tr></tbody></table>
+<p class="fine">We tested the commands on a server, and not the systemd unit or a webhook.</p></section><section id="commands"><h2>Commands and settings</h2>
+<table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>akuda create NAME</code></td><td>A new database, its recovery kit and its first backup. If it was interrupted, run it again and it goes on</td></tr><tr><td><code>akuda status NAME</code></td><td>Protected or not, the seconds at risk, and the times you can restore to</td></tr><tr><td><code>akuda backup NAME</code></td><td>A full backup now</td></tr><tr><td><code>akuda fork NAME --name FORK</code></td><td>A running copy that cannot touch the backups</td></tr><tr><td><code>akuda drill NAME --kit FILE</code></td><td>A test restore that removes itself. Also with <code>--at TIME</code></td></tr><tr><td><code>akuda watch NAME --kit FILE --alert COMMAND</code></td><td>Alerts, and a drill every day. Runs until you stop it</td></tr><tr><td><code>akuda prune NAME --kit FILE --keep 7d</code></td><td>Lists the backups that are no longer needed. Deletes them with <code>--yes</code></td></tr><tr><td><code>akuda lock-check</code></td><td>Whether the bucket&rsquo;s lock works</td></tr><tr><td><code>akuda restore NAME --latest</code> or <code>--at TIME</code></td><td>The database again, on a new machine. Needs <code>--kit FILE</code></td></tr></tbody></table>
 <p><code>create</code>, <code>fork</code> and <code>restore</code> need <code>--from CIDR</code> or <code>--public</code>. Every command has <code>--json</code>. Names have up to 40 small letters, digits and dashes, and begin with a letter.</p>
 <h3>Exit codes</h3>
 <table class="stack"><thead><tr><th>Code</th><th>What it means</th></tr></thead><tbody><tr><td>0</td><td>It worked</td></tr><tr><td>1</td><td>It failed, for a reason without a code of its own</td></tr><tr><td>2</td><td>Something in the command is wrong, or the time is outside the window</td></tr><tr><td>3</td><td>There is no such database</td></tr><tr><td>4</td><td>Not possible now, such as a name that is taken or an original that still runs</td></tr><tr><td>7</td><td>The bucket does not answer, or its answer is not clear</td></tr><tr><td>10</td><td>Restored, but the check found something wrong</td></tr><tr><td>11</td><td>The backups end before the time you asked for</td></tr></tbody></table>

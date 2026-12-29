@@ -87,9 +87,30 @@ the fastest and the slowest:
 | Bulk: and 20 MB a second of random data | 21.5 s (19.7 to 21.8) | 6,158 ms (5,633 to 11,287) | 4,896 ms (3,184 to 11,022) |
 
 The fork's first query was answered within 0.2 s after the command ended.
-[Proof](evidence/phase-5/bench-fork.txt). In F3, with two tests
-writing at once, one commit waited [15.1 s](evidence/phase-4/f3.txt) and, with the present
-build, [28.6 s](evidence/phase-6/f3.txt#L37).
+[Proof](evidence/phase-5/bench-fork.txt). 
+
+### The long waits in F3, and what caused them
+
+In F3 one commit waited [15.1 s](evidence/phase-4/f3.txt), then
+[28.6 s](evidence/phase-6/f3.txt#L37), then
+[40.6 s](evidence/phase-7/earlier/f3-40-seconds.txt#L37). It did not grow with each build.
+The same build, run six times on the same server, gave 7.8 to 37.1 s.
+
+virtax saves the machine's 1 GB of memory to disk, and the server's disk is then at its
+limit of about 180 MB/s. Postgres filled each new WAL file with zeros before it used it, so
+it wrote everything twice: [1,304 MB](evidence/phase-7/walwrites-before.txt) for 671 MB of
+WAL. A commit had to wait behind all of that. Akuda now sets `wal_init_zero = off`, and the
+same work writes [684 MB](evidence/phase-7/walwrites.txt).
+
+| F3, longest commit during the fork | Before | After |
+| --- | --- | --- |
+| Alone, 3 runs | [8.18](evidence/phase-7/earlier/f3-alone-1.txt), [9.37](evidence/phase-7/earlier/f3-alone-2.txt), [7.80 s](evidence/phase-7/earlier/f3-alone-3.txt) | [0.47](evidence/phase-7/f3-alone-1.txt), [0.58](evidence/phase-7/f3-alone-2.txt), [1.17 s](evidence/phase-7/f3-alone-3.txt) |
+| At the same time as F2, 3 runs | [9.28](evidence/phase-7/earlier/f3-with-f2.txt), [25.67](evidence/phase-7/earlier/f3-with-f2-2.txt), [37.12 s](evidence/phase-7/earlier/f3-with-f2-3.txt) | [2.04](evidence/phase-7/f3.txt), [1.62](evidence/phase-7/f3-with-f2-2.txt), [0.98 s](evidence/phase-7/f3-with-f2-3.txt) |
+| F2 in those runs | [6.54](evidence/phase-7/earlier/f2-with-f3.txt), [9.54](evidence/phase-7/earlier/f2-with-f3-2.txt), [8.14 s](evidence/phase-7/earlier/f2-with-f3-3.txt) | [2.34](evidence/phase-7/f2.txt), [0.94](evidence/phase-7/f2-with-f3-2.txt), [2.50 s](evidence/phase-7/f2-with-f3-3.txt) |
+
+The recordings of the older build end with exit code 1, because the programs were newer than
+the boot disk under test. The table of light, heavy and bulk load above was not measured
+again.
 
 ## Storage per hour
 

@@ -1,0 +1,119 @@
+test:         F2 at the same time as F3, run 2
+command:      test/failure/f2.sh
+directory:    the root of the repo
+commit:       7ada9788dbb8909f2e6a5169e7f619109102fda9
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:02:11.692Z
+=== output, stdout and stderr
+--- database f2-16147-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f2-16147-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB1X6FSJJQ2C8WVVSNARCM5K, machine mch_7e0f06c07b8cc037b2d7, lineage lin_01MB1X6FYQ4SSH94T3X4YZC63H, 16.6 s
+ok    programs and settings in the machine are those of this build: yes
+--- the fork, while a client commits rows and WAL segments wait for the archive
+      objects in the parent's archive: 14, segments waiting: 15
+$ akuda fork f2-16147-shop --name f2-16147-fork --from 10.132.0.2/32 --json
+ok    akuda fork: 0
+      machine mch_76d1ad69c69ca94ee99a is a copy of mch_7e0f06c07b8cc037b2d7 and runs
+      {"fork":"frk_01MB1X78HQD7Y07EWXPMANTKQZ","name":"f2-16147-fork","of_machine":"mch_7e0f06c07b8cc037b2d7","of_lineage":"lin_01MB1X6FYQ4SSH94T3X4YZC63H","machine":"mch_76d1ad69c69ca94ee99a","port":{"id":"prt_8a189414255ccc8cc28a","address":"10.132.0.2","port":30654,"from":["10.132.0.2/32"],"to":{"machine":"mch_76d1ad69c69ca94ee99a"}},"archiving_off":true,"seconds":{"running":34.68051429,"total":36.398696198},"callers":"10.132.0.2/32","root_certificate":"/tmp/tmp.rpanigqd7w/fork.crt"}
+ok    the guest service switched archiving off: true
+      before-capture: ok, 660 ms
+      after-start-from-point: a copy of mch_7e0f06c07b8cc037b2d7, now mch_76d1ad69c69ca94ee99a: archiving is off, uploads ended: 1, 2776 ms
+ok    the fork's archive_command: /bin/true
+ok    no segment waits in the fork, within 15 s: yes
+      longest wait of the parent's client for a commit: 0.37 s in the 4 s before, 0.94 s during the fork
+      steps of the fork, in seconds from its start:
+           0.4 to    1.0    0.6 s   network --json create
+           1.0 to    2.1    1.1 s   machine --json capture
+           2.1 to   26.3   24.2 s   point wait pnt_d03bb891dd340049258a
+          34.8 to   35.1    0.3 s   machine exec mch_76d1ad69c69ca94ee99a
+          35.2 to   35.6    0.5 s   machine exec mch_76d1ad69c69ca94ee99a
+      commits that took longer than 1 s:
+      what the writer's session waited for, times seen from start to end:
+        37 Client:ClientRead
+        20 IO:WalSync
+        12 LWLock:WALInsert
+        4 LWLock:WALWrite
+      the server's disk, average of each 5 s: MB/s read, MB/s written, ms per write, ms per flush, % busy
+          -5 s:    0.0  182.0    81.1     0.1    96
+           0 s:    0.0  181.7    65.7     0.3    94
+           5 s:    0.8  181.9    85.4     3.5    94
+          10 s:   18.6  181.7    72.8     2.7    96
+          15 s:   18.1  182.1    88.4     0.1    94
+          20 s:    7.4  182.0    97.1     2.8    97
+          25 s:    1.1   63.5    20.8     0.1    40
+          30 s:   14.2  103.9     6.0     0.1    39
+          35 s:   26.8   95.2     4.0     0.1    42
+--- the fork is a database of its own
+ok    it has the rows from before the fork, 300 or more: yes
+ok    rows written to it with the parent's password: 0
+ok    refused because of the password: yes
+ok    its table is dropped, and the parent's is still there: f t
+ok    rows can be written to it with its own password: yes
+ok    its port leads to it, and lets in: mch_76d1ad69c69ca94ee99a 10.132.0.2/32
+--- the fork tries to write to the parent's archive
+$ akuda-wal push pg_wal/00000001000000000000002E, in the fork, with the parent's identity file
+ok    exit code: 1
+      ERROR: 2026/12/29 22:03:23.739060 Couldn't check whether there is an overwrite attempt due to inner error: read object from "default": failed to read object: 'akuda/v1/lineages/lin_01MB1X6FYQ4SSH94T3X4YZC63H/walg/wal_005
+      akuda-wal: push of pg_wal/00000001000000000000002E failed: wal-g returned 1, error <nil>. Postgres will try again
+ok    a direct PUT of a new object: HTTP/1.1 403 Forbidden
+ok    a direct PUT over an existing object: HTTP/1.1 403 Forbidden
+      what the gateway logged for the fork:
+            1 get_object, none, refuse, 403, may not read lineage
+            2 put_object, none, refuse, 403, does not own lineage
+            4 whoami, none, allow, 200, own identity
+ok    writes from the fork that the gateway let through: 0
+ok    its refusals all have status 403: 403
+--- the fork's WAL folder
+      after 12 more segments: 49 files, 0 waiting. After another 12: 49 files, 0 waiting
+ok    segments that wait for the archive: 0
+ok    the folder has stopped growing: yes
+--- the fork is stopped and started again
+ok    Postgres is back, and archiving is off: yes
+ok    no segment waits any more: yes
+ok    it holds the encryption key or the first password: 0
+--- the parent's archive
+ok    the writer stops when asked: 0
+ok    the parent's last segment is archived: yes
+ok    objects from before the fork that are gone or differ: 0
+      objects now: 58
+ok    machines that wrote to it, by the gateway's log: mch_7e0f06c07b8cc037b2d7
+ok    state of the parent: PROTECTED
+ok    writes from the fork that the gateway let through, in all: 0
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest, of the parent: 0
+      $ akuda restore f2-16147-shop --kit kit.json --name f2-16147-latest --from 10.132.0.2/32 --latest
+      lin_01MB1X6FYQ4SSH94T3X4YZC63H can be restored to 2026-12-29T22:02:27Z to 2026-12-29T22:03:38Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000032
+      Akuda sees only this server, not originals on other servers. If f2-16147-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_f64d5a49c2c036169141 will own lin_01MB1X96HJG696E9XDESDYF04Q
+      recovery has ended after 39 s, verifying
+      verified, taking the first base backup into lin_01MB1X96HJG696E9XDESDYF04Q
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-29T22:03:37.095Z, 6457 rows
+      newest restored    2026-12-29T22:03:37.095Z, 6457 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+ok    the fork still runs: yes
+F2 PASS
+removed: 75 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T22:04:32.988Z
+exit code:    0

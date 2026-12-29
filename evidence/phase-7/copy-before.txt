@@ -1,0 +1,104 @@
+test:         The second-bucket test with the akuda command from before it, on akuda-3
+command:      ssh akuda-3 'cd akuda && . ~/akuda-env.sh && BEFORE_DISK=$(cat ~/virtax/disk.old) test/virtax/before.sh 880a8c5 test/virtax/copy.sh "from-copy"'
+directory:    the root of the repo
+commit:       1d23eda0b91e796dec313358c796835beca2d2b1
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:06:37.285Z
+=== output, stdout and stderr
+--- test/virtax/copy.sh on the build before, 880a8c5, 2026-12-29
+      |       server akuda-3, commit 880a8c5abc0061103cabe1cea4cd2697843a2682, gateway 7ada9788dbb8
+      | --- database copy-2544-shop: vx 0.1.23, bucket on cloudflarestorage.com
+      | $ akuda create copy-2544-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+      | ok    akuda create: 0
+      |       db_01MB1XEN7DHVXNNATVB2T6H4BN, machine mch_deb69b5ac938267aed93, lineage lin_01MB1XENC0KQTS7M5F8Q0HHXFZ, 15.1 s
+      | ok    programs and settings in the machine are those of this build: yes
+      | --- the gateway copies each object to the second bucket by itself
+      | ok    the second bucket has all that the first has, within 60 s: yes
+      |       objects in each: 14
+      | $ akuda status copy-2544-shop
+      |       copy-2544-shop: PROTECTED
+      |         at risk   7.4 s of writes
+      |         window    2026-12-29T22:06:54Z to 2026-12-29T22:07:12Z
+      |         backups   1, the last finished at 2026-12-29T22:06:53Z
+      |         machine   mch_deb69b5ac938267aed93, running
+      |         lineage   lin_01MB1XENC0KQTS7M5F8Q0HHXFZ
+      |         disk      4.7 of 4.9 GiB free
+      |         port      10.132.0.16:31672, to mch_deb69b5ac938267aed93, open to 10.132.0.2/32
+      | --- the server's database is lost, and all of it in the first bucket is deleted, while a client writes
+      | --- the machine is ended without a shutdown, and it and its disks are removed
+      |       rows that the client was told are saved: 1147
+      | ok    objects of copy-2544-shop left in the first bucket: 0
+      | ok    akuda restore --latest: 3
+      |       $ akuda restore copy-2544-shop --kit kit.json --name copy-2544-none --from 10.132.0.2/32 --latest
+      |       error: database db_01MB1XEN7DHVXNNATVB2T6H4BN: object does not exist
+      | FAIL  akuda restore --latest --from-copy: got '2', want '0'
+      |       $ akuda restore copy-2544-shop --kit kit.json --name copy-2544-latest --from 10.132.0.2/32 --latest --from-copy
+      |       flag provided but not defined: -from-copy
+      |       Usage of restore:
+      |         -at time
+      |           	restore to this time
+      |         -dry-run
+      |           	only check what would be restored
+      |         -from CIDR
+      |           	let in callers from this CIDR. Can be given several times
+      |         -json
+      |           	print the result as JSON
+      |         -kit file
+      |           	recovery kit file
+      |         -latest
+      |           	restore everything that was archived
+      |         -name name
+      |           	name of the new machine
+      |         -public
+      |           	let in everyone who gets through the server's firewall
+      |         -replace
+      |           	stop the original first, if it still runs on this server
+      |       error: usage:
+      |         akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
+      |         akuda status NAME [--json]
+      |         akuda backup NAME [--json]
+      |         akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
+      |         akuda drill NAME --kit FILE [--at TIME] [--json]
+      |         akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
+      |         akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
+      |       
+      |       TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
+      |       database's port, and can be given several times. --public lets in everyone who gets
+      |       through the server's firewall. A restore sets it anew, also on a port that exists.
+      |       --replace lets a restore stop the original, if it still runs on this server.
+      |       
+      |       The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+      |       R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+      |       AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
+      |       cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
+      |       address in connection strings and certificates, if callers use another one than virtax
+      |       knows.
+      |       
+      |       A connection string names a file NAME.crt, which create, restore and fork write. Clients
+      |       need a copy of it to check that they have reached the right database.
+      | {"failure":"invalid","field":"machine","reason":"the request leaves out a field"}
+      | FAIL  verify: got '1', want '0'
+      |       $ writer verify --log rows.log 
+      |       error: failed to connect to `user=app database=app`: /tmp/.s.PGSQL.5432 (/tmp): dial error: dial unix /tmp/.s.PGSQL.5432: connect: no such file or directory
+      | FAIL  holes: got '', want '0'
+      | curl: (22) The requested URL returned error: 404
+      | jq: parse error: Invalid numeric literal at line 1, column 6
+      | second bucket: 16 objects, of which 14 are locked and stay until their lock ends
+      | removed: 0 objects. Left in the bucket: 0, and on the server: 0
+--- what must have failed
+ok    its exit code: 5
+ok    failed: akuda restore --latest --from-copy: got '2', want '0'
+BEFORE OK
+=== end of output
+ended:        2026-12-29T22:07:38.586Z
+exit code:    0

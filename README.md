@@ -238,6 +238,12 @@ The second command has `--replace` because after the first one `shop` runs on th
 
 **Akuda sees only the server it runs on.** If the original still runs on another one, Akuda cannot know. Stop it there yourself.
 
+**7. Before it holds data that matters**
+
+- **Lock the backups.** In Cloudflare, open the bucket's settings, add a bucket lock rule for the prefix `akuda/v1/lineages/`, and keep objects for 8 days or more. Then `bin/akuda lock-check` must say `locked`. Use no prefix above it: Akuda has to change the records next to it.
+- **Keep a second copy.** Make another bucket with a key of its own, and use the two lines for it in [deploy/cluster.toml.example](deploy/cluster.toml.example). `akuda status` says whether the copy is complete.
+- **Get alerts.** [deploy/akuda-watch.service](deploy/akuda-watch.service) runs `akuda watch`. Run it on another server than the database's: a dead server alerts nobody.
+
 [.env.example](.env.example) lists every setting that `akuda` reads.
 
 ## Commands
@@ -249,9 +255,12 @@ The second command has `--replace` because after the first one `shop` runs on th
 | `akuda backup NAME` | A full backup now. The guest service also takes them on a schedule |
 | `akuda fork NAME --name FORK` | A running copy with a password of its own and no access to the backups |
 | `akuda drill NAME --kit FILE` | A test restore that checks the data and removes itself |
+| `akuda watch NAME --kit FILE --alert COMMAND` | Runs until you stop it. Does a drill every day, and runs your command when the database is not PROTECTED, when a drill fails, and when it is well again |
+| `akuda prune NAME --kit FILE --keep 7d` | Lists the backups that no restore within the last 7 days needs, and deletes them with `--yes` |
+| `akuda lock-check` | Tries to delete a small new object among the backups, to show whether the bucket's lock works |
 | `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--replace` stops an original that still runs on this server. `--dry-run` only says what would be restored |
 
-`create`, `fork` and `restore` want `--from CIDR` or `--public`, also for a port that exists already. `--json` prints the result for a script.
+`create`, `fork` and `restore` want `--from CIDR` or `--public`, also for a port that exists already. `--json` prints the result for a script. `restore` and `drill` take `--from-copy`, to read from the second bucket. `restore --at` takes `--stored-before TIME`, to leave out what somebody added to the bucket later.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -270,11 +279,11 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 77, all with exit code 0 |
-| Restored databases compared with the writer's own log, row by row | 36 times |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 92, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 50 times |
 | Holes found, and rows that had changed | 0 and 0 |
-| Direct writes tried by a machine that may not write there | 22, all refused with 403 |
-| Older and failed runs that are kept, with what fixed them | 37 |
+| Direct writes tried by a machine that may not write there | 37, all refused with 403 |
+| Older and failed runs that are kept, with what fixed them | 56 |
 | Last recorded | 2026-12-29 |
 <!-- evidence:end -->
 
@@ -302,6 +311,8 @@ On a server that is set up as above, after `. ~/akuda-env.sh`. The tests make th
 | F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
 | F9 | A time outside the window is asked for | [Pass](evidence/phase-6/f9.txt): refused, with the window | `test/failure/f9.sh` |
 | F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-6/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
+| Stolen bucket key | With the real key: delete and overwrite locked backups, and add false records and backups | [Pass](evidence/phase-7/lock.txt), and [fails on the build before](evidence/phase-7/lock-before.txt) | `test/virtax/lock.sh` |
+| Second copy | Everything of a database is deleted from the first bucket. Also alerts and `prune` | [Pass](evidence/phase-7/copy.txt), and [fails on the build before](evidence/phase-7/copy-before.txt) | `test/virtax/copy.sh` |
 | TLS | From a second server: no TLS, a wrong certificate, a wrong name, and a recording of the network packets | [Pass](evidence/phase-7/tls.txt), and [fails on the build before](evidence/phase-7/tls-before.txt) | `make virtax-tls SERVER=HOST` |
 | Drill | A test restore that removes itself | [Pass](evidence/phase-6/drill.txt) | `make virtax-drill` |
 
@@ -316,11 +327,14 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
 - **TLS certificates cannot be renewed.** Every connection from the network is encrypted, clients check that they reached the right database, and anything else is [refused](evidence/phase-7/tls.txt). A certificate lasts 10 years, and only a restore makes a new one. Whoever has the recovery kit can sign for the database. The passwords are as safe as the place where you keep the connection line.
 - **A fork can read everything that its parent held at that moment**, including the encryption key, the private key of its TLS certificate, the passwords of other roles and data in memory. It gets a certificate of its own, but somebody who takes over a fork and can redirect your clients' traffic could pose as the parent. Its programs also share the original's random state, so restart anything that makes keys or tokens.
-- **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. With two tests at once it was 15.1 s in one run of F3 [28.6 s](evidence/phase-6/f3.txt#L37) in the next and [**40.6 s**](evidence/phase-7/f3.txt#L37) in the last one, on 29 December: long enough for a client to give up. Akuda does not warn before it forks a busy database.
+- **A fork makes its parent wait**: [0.5 to 1.2 s](evidence/phase-7/f3-alone-3.txt) for the longest commit in three runs of F3 alone, and up to [2.5 s](evidence/phase-7/f2-with-f3-3.txt) with two forks at once. It was up to [40.6 s](evidence/phase-7/earlier/f3-40-seconds.txt#L37) before, because Postgres [wrote everything twice](evidence/phase-7/walwrites-before.txt) to a disk that was already busy saving the fork's memory. A slower disk, more memory or a bulk load, which was [up to 11 s](RESULTS.md#forks) on an earlier build and was not measured again, makes it longer. Akuda does not warn before it forks a busy database.
 - **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand. **Databases made before 29 December 2026 have no TLS**: a restore with `--replace` gives them one, and until then `akuda fork` cannot fork them.
-- **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys, and those keys can delete every backup. There is no lock on the bucket that would prevent it. Akuda protects against machines, forks and clients, not against its operator or a stolen key.
+- **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys. Without a lock on the bucket, those keys can delete every backup, and Akuda does not set the lock for you.
+- **With a lock, a stolen bucket key can still do harm.** It could not delete or overwrite any of [the stored backups](evidence/phase-7/lock.txt), and a deleted or false database record was noticed and not believed. But it can add false objects, which you then pass over with `--stored-before`, and it can stop new backups, which `akuda watch` reports. When an object's lock ends, the key can delete it. Whoever can administer your Cloudflare account can remove the lock. A database made by an earlier version has no signed records until its next restore.
+- **The second copy is a little behind**, normally seconds. It is made by the gateway on the same server, so what had not been copied when the server died is only in the first bucket. The gateway never deletes there: `akuda prune --copy` does. Someone who takes over the server has the keys of both buckets, so lock both.
+- **`akuda watch` cannot report the death of its own server.** Run it on another one, or let something else watch that server.
 - **The gateway sets no limits.** One machine can fill the bucket, or slow down the archiving of the others.
-- **The bucket only grows, and commands get slower with it.** Every backup is a full one, every 6 hours, and none is deleted. `status`, `create` and `restore` read the whole list of archived WAL. For a database that writes all the time that is, calculated and not measured, 14 requests after a day, 381 after 30 days and about 4,600 after a year. An idle database costs about 23,000 reads a day, also calculated.
+- **The bucket grows until you prune it, and commands get slower with it.** Every backup is a full one, every 6 hours. `akuda prune` deletes old ones, but only when you run it, and not what a new restore may still read. `status`, `create` and `restore` read the whole list of archived WAL. For a database that writes all the time that is, calculated and not measured, 14 requests after a day, 381 after 30 days and about 4,600 after a year. An idle database costs about 23,000 reads a day, also calculated.
 - **A restore that fails or is killed leaves its machine behind**, with the encryption key on it, and cannot go on. If it was killed after `--replace` had stopped the original, that stays stopped until you start it. Akuda prints the command for it first.
 - **If only the last step of a restore fails**, the port, no command can open the port later. Akuda says so, and the data is safe.
 - **`create` can get stuck for good** if its machine stops at a bad moment. The database's name is then taken.
@@ -330,7 +344,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 
 **Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-7/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
 
-**Not built yet:** commands to list or delete a database or a fork, to delete old backups (`prune`), to check a server (`doctor`), and to change a port or a password. Alerts and drills on a schedule. Resuming a restore. A lock on the bucket. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
+**Not built yet:** commands to list or delete a database or a fork, to check a server (`doctor`), and to change a port or a password. Pruning on a schedule. Resuming a restore. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
 
 ## Tech stack and layout
 

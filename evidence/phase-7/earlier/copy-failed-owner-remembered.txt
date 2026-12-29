@@ -1,0 +1,224 @@
+test:         The second bucket, scheduled drills, alerts and pruning, on akuda-3
+command:      ssh akuda-3 'cd akuda && . ~/akuda-env.sh && test/virtax/copy.sh'
+directory:    the root of the repo
+commit:       645ff52c2b4f81e163f2d18045fd0341a250d2df
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T21:45:46.219Z
+=== output, stdout and stderr
+      server akuda-3, commit 645ff52c2b4f81e163f2d18045fd0341a250d2df, gateway 645ff52c2b4f
+--- database copy-5874-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create copy-5874-shop --disk 5G --from 10.132.0.16/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB1W8E1ZPRR2J1H9AFWGJJRZ, machine mch_341e66ff70614682ef80, lineage lin_01MB1W8E85ZM2HX5Y0M1SMT2MB, 16.1 s
+ok    programs and settings in the machine are those of this build: yes
+--- the gateway copies each object to the second bucket by itself
+ok    the second bucket has all that the first has, within 60 s: yes
+      objects in each: 15
+$ akuda status copy-5874-shop
+      copy-5874-shop: PROTECTED
+        at risk   2.5 s of writes
+        window    2026-12-29T21:46:02Z to 2026-12-29T21:46:20Z
+        backups   1, the last finished at 2026-12-29T21:46:01Z
+        copy      the second bucket has everything
+        machine   mch_341e66ff70614682ef80, running
+        lineage   lin_01MB1W8E85ZM2HX5Y0M1SMT2MB
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.16:30255, to mch_341e66ff70614682ef80, open to 10.132.0.16/32
+--- the server's database is lost, and all of it in the first bucket is deleted, while a client writes
+--- the machine is ended without a shutdown, and it and its disks are removed
+      rows that the client was told are saved: 888
+ok    objects of copy-5874-shop left in the first bucket: 0
+ok    akuda restore --latest: 3
+      $ akuda restore copy-5874-shop --kit kit.json --name copy-5874-none --from 10.132.0.16/32 --latest
+      error: database db_01MB1W8E1ZPRR2J1H9AFWGJJRZ: object does not exist
+ok    akuda restore --latest --from-copy: 0
+      $ akuda restore copy-5874-shop --kit kit.json --name copy-5874-latest --from 10.132.0.16/32 --latest --from-copy
+      lin_01MB1W8E85ZM2HX5Y0M1SMT2MB can be restored to 2026-12-29T21:46:02Z to 2026-12-29T21:46:21Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+      Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_25be9e3bc8f3fcf37b33 will own lin_01MB1W9YEGZP2MF9C0VBGM2WJ9
+      recovery has ended after 25 s, verifying
+      verified, taking the first base backup into lin_01MB1W9YEGZP2MF9C0VBGM2WJ9
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-29T21:46:22.489Z, 888 rows
+      newest restored    2026-12-29T21:46:19.435Z, 751 rows
+      rows lost          137
+      seconds lost       3.05
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    holes: 0
+ok    the new machine's keys for a bucket: 0
+$ akuda drill copy-5874-shop --from-copy
+ok    akuda drill --from-copy, of the new archive: 0
+      lin_01MB1W9YEGZP2MF9C0VBGM2WJ9 can be restored to the end of its backup, 2026-12-29T21:47:06Z, and no later time until more WAL is archived
+      using base_000000020000000000000009 and the WAL up to 000000020000000000000009
+      machine mch_d7c3454ff812921779cd will own nothing
+      recovery has ended after 17 s, verifying
+      verified, removing the machine
+      the drill of copy-5874-shop passed: it can be restored from lin_01MB1W9YEGZP2MF9C0VBGM2WJ9
+      last commit: none since the backup
+      recovery 17.5 s, verification 0.7 s, total 18.8 s
+      Its machine is removed.
+--- akuda watch: a drill that must fail, then archiving that stops
+$ akuda watch copy-5874-shop --kit kit.json --every 3s --drill-every 20s --alert '...'
+ok    it does a drill by itself, and that passes: yes
+ok    alerts so far: 0
+      deleted from the first bucket: akuda/v1/lineages/lin_01MB1W9YEGZP2MF9C0VBGM2WJ9/walg/wal_005/00000002000000000000000A.zst
+ok    an alert that a drill failed, within 90 s: yes
+      put back
+ok    an alert that it recovered from each, within 120 s: yes
+      the machine's record is deleted, so the gateway refuses its archiving
+FAIL  an alert that it is not protected, within 120 s: got 'no', want 'yes'
+      put back
+ok    an alert that it recovered, within 120 s: yes
+      what the alert command got:
+      drill-failed akuda: copy-5874-shop FAILED a drill, so a restore may fail too: exit status 4
+      not-protected akuda: copy-5874-shop is LAGGING: WAL segment 00000002000000000000000A is missing from lin_01MB1W9YEGZP2MF9C0VBGM2WJ9, and recovery from base_000000020000000000000009 needs it
+      recovered akuda: copy-5874-shop is PROTECTED again
+      recovered akuda: copy-5874-shop passed a drill
+ok    alerts that a drill failed: 1
+ok    alerts that it is not protected: at most one for each time: yes
+--- akuda prune: three backups, and a window that begins after the second
+ok    the writer stops when asked: 0
+      backups: 3, objects: 44
+$ akuda prune copy-5874-shop --kit kit.json --keep 1m
+ok    akuda prune, without --yes: 0
+      copy-5874-shop stays restorable from 2026-12-29T21:53:01Z on, as far as it is now
+      lin_01MB1W8E85ZM2HX5Y0M1SMT2MB:
+        keeps everything: machine mch_25be9e3bc8f3fcf37b33 may read it, for a restore or a drill
+      lin_01MB1W9YEGZP2MF9C0VBGM2WJ9:
+        keeps base_00000002000000000000000E and all after it
+        would delete 1 old backups, 13 objects, 3.4 MB
+      nothing was deleted. Run it again with --yes to delete this
+ok    akuda prune --yes: 0
+      copy-5874-shop stays restorable from 2026-12-29T21:53:03Z on, as far as it is now
+      lin_01MB1W8E85ZM2HX5Y0M1SMT2MB:
+        keeps everything: machine mch_25be9e3bc8f3fcf37b33 may read it, for a restore or a drill
+      lin_01MB1W9YEGZP2MF9C0VBGM2WJ9:
+        keeps base_00000002000000000000000E and all after it
+        deleted 1 old backups, 13 objects, 3.4 MB
+      objects before: 45, after: 32
+ok    it deleted some: yes
+ok    akuda restore --at a time before the window: 2
+      $ akuda restore copy-5874-shop --kit kit.json --name copy-5874-early --from 10.132.0.16/32 --at 2026-12-29T21:51:47.352069Z --replace
+      error: 2026-12-29T21:51:47Z is outside the window of lin_01MB1W9YEGZP2MF9C0VBGM2WJ9, which is 2026-12-29T21:51:53Z to 2026-12-29T21:53:52Z
+ok    akuda restore --at the start of the window: 0
+      $ akuda restore copy-5874-shop --kit kit.json --name copy-5874-start --from 10.132.0.16/32 --at 2026-12-29T21:53:01.184056Z --replace
+      lin_01MB1W9YEGZP2MF9C0VBGM2WJ9 can be restored to 2026-12-29T21:51:53Z to 2026-12-29T21:53:52Z
+      using base_00000002000000000000000E and the WAL up to 000000020000000000000019
+      Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_25be9e3bc8f3fcf37b33. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_25be9e3bc8f3fcf37b33
+      machine mch_a9d5af47ded2d622cb06 will own lin_01MB1WQPDCKRCKDG16RT9VV6K5
+      recovery has ended after 24 s, verifying
+      verified, taking the first base backup into lin_01MB1WQPDCKRCKDG16RT9VV6K5
+ok    verify: 0
+      $ writer verify --log rows.log --at 2026-12-29T21:53:01.184056Z
+      target             2026-12-29T21:53:01.184Z
+      newest confirmed   2026-12-29T21:53:01.146Z, 3605 rows
+      newest restored    2026-12-29T21:53:01.168Z, 3606 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      after the target   0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+ok    akuda restore --latest of what it was before, by its time: 0
+      $ akuda restore copy-5874-shop --kit kit.json --name copy-5874-end --from 10.132.0.16/32 --at 2026-12-29T21:53:11.663142Z --replace
+      lin_01MB1W9YEGZP2MF9C0VBGM2WJ9 can be restored to 2026-12-29T21:51:53Z to 2026-12-29T21:54:08Z
+      using base_000000020000000000000017 and the WAL up to 00000002000000000000001A
+      Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_a9d5af47ded2d622cb06. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_a9d5af47ded2d622cb06
+      machine mch_2df0c60a892d2bcae5e6 will own lin_01MB1WRNBGDZHMVZKA3ZX6TDW7
+      recovery has ended after 21 s, verifying
+      verified, taking the first base backup into lin_01MB1WRNBGDZHMVZKA3ZX6TDW7
+ok    verify: 0
+      $ writer verify --log rows.log --at 2026-12-29T21:53:11.663142Z
+      target             2026-12-29T21:53:11.663Z
+      newest confirmed   2026-12-29T21:53:11.641Z, 4080 rows
+      newest restored    2026-12-29T21:53:11.641Z, 4080 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      after the target   0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+COPY FAILED
+==> /tmp/tmp.GNluoeglvZ/create.err <==
+The recovery kit is in /tmp/tmp.GNluoeglvZ/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore copy-5874-shop. Copy it to another place now, and keep it secret.
+machine mch_341e66ff70614682ef80 will own lin_01MB1W8E85ZM2HX5Y0M1SMT2MB
+Postgres runs, taking the first base backup
+
+==> /tmp/tmp.GNluoeglvZ/early.err <==
+$ akuda restore copy-5874-shop --kit kit.json --name copy-5874-early --from 10.132.0.16/32 --at 2026-12-29T21:51:47.352069Z --replace
+error: 2026-12-29T21:51:47Z is outside the window of lin_01MB1W9YEGZP2MF9C0VBGM2WJ9, which is 2026-12-29T21:51:53Z to 2026-12-29T21:53:52Z
+
+==> /tmp/tmp.GNluoeglvZ/end.err <==
+lin_01MB1W9YEGZP2MF9C0VBGM2WJ9 can be restored to 2026-12-29T21:51:53Z to 2026-12-29T21:54:08Z
+using base_000000020000000000000017 and the WAL up to 00000002000000000000001A
+Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+stopping the original, machine mch_a9d5af47ded2d622cb06. Its clients are cut off now, and its disks stay.
+If this restore is killed before its end, start it again with: vx machine start mch_a9d5af47ded2d622cb06
+machine mch_2df0c60a892d2bcae5e6 will own lin_01MB1WRNBGDZHMVZKA3ZX6TDW7
+recovery has ended after 21 s, verifying
+verified, taking the first base backup into lin_01MB1WRNBGDZHMVZKA3ZX6TDW7
+
+==> /tmp/tmp.GNluoeglvZ/latest.err <==
+$ akuda restore copy-5874-shop --kit kit.json --name copy-5874-latest --from 10.132.0.16/32 --latest --from-copy
+lin_01MB1W8E85ZM2HX5Y0M1SMT2MB can be restored to 2026-12-29T21:46:02Z to 2026-12-29T21:46:21Z
+using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+machine mch_25be9e3bc8f3fcf37b33 will own lin_01MB1W9YEGZP2MF9C0VBGM2WJ9
+recovery has ended after 25 s, verifying
+verified, taking the first base backup into lin_01MB1W9YEGZP2MF9C0VBGM2WJ9
+
+==> /tmp/tmp.GNluoeglvZ/none.err <==
+$ akuda restore copy-5874-shop --kit kit.json --name copy-5874-none --from 10.132.0.16/32 --latest
+error: database db_01MB1W8E1ZPRR2J1H9AFWGJJRZ: object does not exist
+
+==> /tmp/tmp.GNluoeglvZ/start.err <==
+lin_01MB1W9YEGZP2MF9C0VBGM2WJ9 can be restored to 2026-12-29T21:51:53Z to 2026-12-29T21:53:52Z
+using base_00000002000000000000000E and the WAL up to 000000020000000000000019
+Akuda sees only this server, not originals on other servers. If copy-5874-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+stopping the original, machine mch_25be9e3bc8f3fcf37b33. Its clients are cut off now, and its disks stay.
+If this restore is killed before its end, start it again with: vx machine start mch_25be9e3bc8f3fcf37b33
+machine mch_a9d5af47ded2d622cb06 will own lin_01MB1WQPDCKRCKDG16RT9VV6K5
+recovery has ended after 24 s, verifying
+verified, taking the first base backup into lin_01MB1WQPDCKRCKDG16RT9VV6K5
+
+==> /tmp/tmp.GNluoeglvZ/writer.out <==
+21:53:05  3786 rows confirmed
+21:53:06  3832 rows confirmed
+21:53:07  3875 rows confirmed
+21:53:08  3918 rows confirmed
+21:53:09  3964 rows confirmed
+21:53:10  4010 rows confirmed
+21:53:11  4056 rows confirmed
+21:53:11  stopped with 4081 rows confirmed
+second bucket: 83 objects, of which 78 are locked and stay until their lock ends
+removed: 75 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T21:55:16.998Z
+exit code:    1

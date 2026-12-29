@@ -1,0 +1,30 @@
+test:         A busy database writes its WAL once, and not twice
+command:      test/virtax/walwrites.sh
+directory:    the root of the repo
+commit:       7ada9788dbb8909f2e6a5169e7f619109102fda9
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:01:04.452Z
+=== output, stdout and stderr
+--- database walwrites-21312-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create walwrites-21312-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB1X4EAKBFA4NKETH64HHVJ4, machine mch_288744c01056b35d924c, lineage lin_01MB1X4EGFZCWKC2K28R2E9XC5, 15 s
+ok    programs and settings in the machine are those of this build: yes
+      wal_init_zero = off
+      40 segments are 671 MB. The database wrote 684 MB to its disks in 7969 ms
+ok    that is less than 1000 MB: yes
+WALWRITES PASS
+removed: 21 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T22:01:30.152Z
+exit code:    0

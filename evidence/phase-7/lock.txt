@@ -1,52 +1,52 @@
-test:         What a stolen bucket key can do when the backups are locked, on akuda-3
+test:         What a stolen bucket key can do to locked backups, on akuda-3
 command:      ssh akuda-3 'cd akuda && . ~/akuda-env.sh && test/virtax/lock.sh'
 directory:    the root of the repo
-commit:       42460e1579141ea6207e0c96b0b7d4b4a50181cf
+commit:       e7599c2c310521d2f06628ff0cd11b898adee32c
 virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
 nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit 17af9f3a7a3a, sha256 f3200780e68c5c1e..., as it runs on the server
-akuda:        commit 17af9f3a7a3a, sha256 f40d643ff061e36b...
-akuda-wal:    commit 17af9f3a7a3a, sha256 3ceae326d83c113d...
-akuda-guest:  commit 17af9f3a7a3a, sha256 8880504eae655099...
-writer:       commit 17af9f3a7a3a, sha256 b1a4846bbbae732c...
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit e7599c2c3105 with uncommitted changes, sha256 879a1ed65f52d56a...
+akuda-wal:    commit e7599c2c3105 with uncommitted changes, sha256 300121624a52d9f8...
+akuda-guest:  commit e7599c2c3105 with uncommitted changes, sha256 2ba86ce894363d27...
+writer:       commit e7599c2c3105 with uncommitted changes, sha256 3992339515db7a0f...
 wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
 postgres:     postgres:17.12-trixie
-started:      2026-12-29T21:40:30.259Z
+started:      2026-12-29T22:37:08.966Z
 === output, stdout and stderr
-      server akuda-3, commit 42460e1579141ea6207e0c96b0b7d4b4a50181cf, gateway 42460e157914
+      server akuda-3, commit e7599c2c310521d2f06628ff0cd11b898adee32c, gateway e7599c2c3105
 $ akuda lock-check
 ok    akuda lock-check: 0
-      locked: the bucket refused to delete akuda/v1/lineages/lock-check/20261229T214030.525Z
+      locked: the bucket refused to delete akuda/v1/lineages/lock-check/20261229T223709.224Z
       For how long, only the rule in Cloudflare says. This small object stays until its lock ends.
---- database lock-32186-shop: vx 0.1.23, bucket on cloudflarestorage.com
-$ akuda create lock-32186-shop --disk 5G --from 10.132.0.16/32 --kit kit.json --kit-saved --json
+--- database lock-32268-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create lock-32268-shop --disk 5G --from 10.132.0.16/32 --kit kit.json --kit-saved --json
 ok    akuda create: 0
-      db_01MB1VYSZKPVHRKNDBDZ4B52DP, machine mch_1a18ff21d82deef94f16, lineage lin_01MB1VYT62Z0Y547M75MKHZ4BH, 16.2 s
+      db_01MB1Z6H1K7SE328BHZH9VFF3Y, machine mch_7314e09d7e2c5a754f7e, lineage lin_01MB1Z6HJG1KA2A05FJQBH2EF5, 15.2 s
 ok    programs and settings in the machine are those of this build: yes
 ok    the writer stops when asked: 0
 --- with the bucket's real key: delete and overwrite everything that was stored
-      objects of lock-32186-shop under the lock: 14
+      objects of lock-32268-shop under the lock: 14
 ok    delete each: 14 409 ObjectLockedByBucketPolicy
 ok    overwrite each: 14 409 ObjectLockedByBucketPolicy
 ok    objects that changed: 0
 --- the server is lost, and the thief deletes the database's record, which is not locked
 --- the machine is ended without a shutdown, and it and its disks are removed
-ok    delete databases/db_01MB1VYSZKPVHRKNDBDZ4B52DP.json: 204
+ok    delete databases/db_01MB1Z6H1K7SE328BHZH9VFF3Y.json: 204
 ok    akuda restore --latest: 0
-      $ akuda restore lock-32186-shop --kit kit.json --name lock-32186-latest --from 10.132.0.16/32 --latest
-      warning: the record of lock-32186-shop is gone from the bucket. The signed records are used in its place
-      lin_01MB1VYT62Z0Y547M75MKHZ4BH can be restored to 2026-12-29T21:40:46Z to 2026-12-29T21:40:57Z
+      $ akuda restore lock-32268-shop --kit kit.json --name lock-32268-latest --from 10.132.0.16/32 --latest
+      warning: the record of lock-32268-shop is gone from the bucket. The signed records are used in its place
+      lin_01MB1Z6HJG1KA2A05FJQBH2EF5 can be restored to 2026-12-29T22:37:25Z to 2026-12-29T22:37:35Z
       using base_000000010000000000000004 and the WAL up to 000000010000000000000006
-      Akuda sees only this server, not originals on other servers. If lock-32186-shop still runs on another one, stop it there: its clients would go on writing to the old copy
-      machine mch_f34403c4e56baa323426 will own lin_01MB1VZNSC2G2F0DMRN8QH2SJS
-      recovery has ended after 25 s, verifying
-      verified, taking the first base backup into lin_01MB1VZNSC2G2F0DMRN8QH2SJS
+      Akuda sees only this server, not originals on other servers. If lock-32268-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_e017002513f05404b3ed will own lin_01MB1Z7BVEK62PJAK1MTPFCBQB
+      recovery has ended after 24 s, verifying
+      verified, taking the first base backup into lin_01MB1Z7BVEK62PJAK1MTPFCBQB
 ok    verify: 0
       $ writer verify --log rows.log 
-      newest confirmed   2026-12-29T21:40:56.421Z, 401 rows
-      newest restored    2026-12-29T21:40:56.421Z, 401 rows
+      newest confirmed   2026-12-29T22:37:34.239Z, 402 rows
+      newest restored    2026-12-29T22:37:34.239Z, 402 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -56,24 +56,24 @@ ok    verify: 0
 ok    rows lost: 0
 ok    holes: 0
 --- the thief puts a false record there, which names an archive of their own
-ok    overwrite databases/db_01MB1VYSZKPVHRKNDBDZ4B52DP.json: 200
-ok    the bucket now names it: lin_2AAVX9RC654FZV9Z7VCDPVB6
+ok    overwrite databases/db_01MB1Z6H1K7SE328BHZH9VFF3Y.json: 200
+ok    the bucket now names it: lin_ZPGMPC0P4AHMXN1B85GHGCPN
 ok    akuda restore --latest --replace: 0
-      $ akuda restore lock-32186-shop --kit kit.json --name lock-32186-again --from 10.132.0.16/32 --latest --replace
-      warning: the record of lock-32186-shop in the bucket does not agree with the signed records, so somebody changed it. It is not believed
-      lin_01MB1VZNSC2G2F0DMRN8QH2SJS can be restored to the end of its backup, 2026-12-29T21:41:30Z, and no later time until more WAL is archived
+      $ akuda restore lock-32268-shop --kit kit.json --name lock-32268-again --from 10.132.0.16/32 --latest --replace
+      warning: the record of lock-32268-shop in the bucket does not agree with the signed records, so somebody changed it. It is not believed
+      lin_01MB1Z7BVEK62PJAK1MTPFCBQB can be restored to the end of its backup, 2026-12-29T22:38:06Z, and no later time until more WAL is archived
       using base_000000020000000000000008 and the WAL up to 000000020000000000000008
-      Akuda sees only this server, not originals on other servers. If lock-32186-shop still runs on another one, stop it there: its clients would go on writing to the old copy
-      stopping the original, machine mch_f34403c4e56baa323426. Its clients are cut off now, and its disks stay.
-      If this restore is killed before its end, start it again with: vx machine start mch_f34403c4e56baa323426
+      Akuda sees only this server, not originals on other servers. If lock-32268-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_e017002513f05404b3ed. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_e017002513f05404b3ed
       the original has stopped, and all it wrote is in the bucket
-      machine mch_2a9bcf987e695a3e56fb will own lin_01MB1W0PF8ZA96FQJ04WATM5M1
-      recovery has ended after 23 s, verifying
-      verified, taking the first base backup into lin_01MB1W0PF8ZA96FQJ04WATM5M1
+      machine mch_4b2c50e6801dae12ed04 will own lin_01MB1Z8ANC6HC4EF1NZJGV1FPR
+      recovery has ended after 24 s, verifying
+      verified, taking the first base backup into lin_01MB1Z8ANC6HC4EF1NZJGV1FPR
 ok    verify: 0
       $ writer verify --log rows.log 
-      newest confirmed   2026-12-29T21:40:56.421Z, 401 rows
-      newest restored    2026-12-29T21:40:56.421Z, 401 rows
+      newest confirmed   2026-12-29T22:37:34.239Z, 402 rows
+      newest restored    2026-12-29T22:37:34.239Z, 402 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -86,23 +86,23 @@ ok    the record names a real archive again: yes
 --- the thief adds a forged backup and a forged WAL segment, which a lock does not stop
 ok    add a backup: 200
 ok    add a segment of the next timeline: 200
-ok    akuda restore --at 2026-12-29T21:42:17.365815Z, without --stored-before, fails: yes
-      $ akuda restore lock-32186-shop --kit kit.json --name lock-32186-trap --from 10.132.0.16/32 --at 2026-12-29T21:42:17.365815Z --replace
-      error: akuda/v1/lineages/lin_01MB1W0PF8ZA96FQJ04WATM5M1/walg/basebackups_005/base_00000003000000000000000D_backup_stop_sentinel.json: invalid character 'o' in literal false (expecting 'a')
-ok    akuda restore --at 2026-12-29T21:42:17.365815Z --stored-before 2026-12-29T21:42:19.663092Z: 0
-      $ akuda restore lock-32186-shop --kit kit.json --name lock-32186-past --from 10.132.0.16/32 --at 2026-12-29T21:42:17.365815Z --stored-before 2026-12-29T21:42:19.663092Z --replace
-      lin_01MB1W0PF8ZA96FQJ04WATM5M1 can be restored to 2026-12-29T21:42:01Z to 2026-12-29T21:42:19Z
-      using base_00000003000000000000000A and the WAL up to 00000003000000000000000C
-      Akuda sees only this server, not originals on other servers. If lock-32186-shop still runs on another one, stop it there: its clients would go on writing to the old copy
-      stopping the original, machine mch_2a9bcf987e695a3e56fb. Its clients are cut off now, and its disks stay.
-      If this restore is killed before its end, start it again with: vx machine start mch_2a9bcf987e695a3e56fb
-      machine mch_57e029e0dc1c4c0a36ac will own lin_01MB1W28HQRRFZXMADDBWA0QGG
+ok    akuda restore --at 2026-12-29T22:38:52.785665Z, without --stored-before, fails: yes
+      $ akuda restore lock-32268-shop --kit kit.json --name lock-32268-trap --from 10.132.0.16/32 --at 2026-12-29T22:38:52.785665Z --replace
+      error: akuda/v1/lineages/lin_01MB1Z8ANC6HC4EF1NZJGV1FPR/walg/basebackups_005/base_00000003000000000000000E_backup_stop_sentinel.json: invalid character 'o' in literal false (expecting 'a')
+ok    akuda restore --at 2026-12-29T22:38:52.785665Z --stored-before 2026-12-29T22:38:54.728944Z: 0
+      $ akuda restore lock-32268-shop --kit kit.json --name lock-32268-past --from 10.132.0.16/32 --at 2026-12-29T22:38:52.785665Z --stored-before 2026-12-29T22:38:54.728944Z --replace
+      lin_01MB1Z8ANC6HC4EF1NZJGV1FPR can be restored to 2026-12-29T22:38:38Z to 2026-12-29T22:38:54Z
+      using base_00000003000000000000000B and the WAL up to 00000003000000000000000D
+      Akuda sees only this server, not originals on other servers. If lock-32268-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_4b2c50e6801dae12ed04. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_4b2c50e6801dae12ed04
+      machine mch_af7d813dcd45cc85f013 will own lin_01MB1Z9W2JQSVGGB6DEGEWVGN8
       recovery has ended after 23 s, verifying
-      verified, taking the first base backup into lin_01MB1W28HQRRFZXMADDBWA0QGG
+      verified, taking the first base backup into lin_01MB1Z9W2JQSVGGB6DEGEWVGN8
 ok    verify: 0
       $ writer verify --log rows.log 
-      newest confirmed   2026-12-29T21:40:56.421Z, 401 rows
-      newest restored    2026-12-29T21:40:56.421Z, 401 rows
+      newest confirmed   2026-12-29T22:37:34.239Z, 402 rows
+      newest restored    2026-12-29T22:37:34.239Z, 402 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -112,23 +112,23 @@ ok    verify: 0
 ok    rows lost: 0
 ok    holes: 0
 --- akuda prune, with all of the first archive older than the window
-$ akuda prune lock-32186-shop --kit kit.json --keep 1m --yes
+$ akuda prune lock-32268-shop --kit kit.json --keep 1m --yes
 ok    akuda prune: 0
-      lock-32186-shop stays restorable from 2026-12-29T21:42:55Z on, as far as it is now
-      lin_01MB1VYT62Z0Y547M75MKHZ4BH:
-        keeps everything: machine mch_f34403c4e56baa323426 may read it, for a restore or a drill
-      lin_01MB1VZNSC2G2F0DMRN8QH2SJS:
-        keeps everything: machine mch_2a9bcf987e695a3e56fb may read it, for a restore or a drill
-      lin_01MB1W0PF8ZA96FQJ04WATM5M1:
-        keeps everything: machine mch_57e029e0dc1c4c0a36ac may read it, for a restore or a drill
-      lin_01MB1W28HQRRFZXMADDBWA0QGG:
-        keeps base_00000004000000000000000D and all after it
-        deleted 0 of 0 old backups, 1 objects, 0.0 MB. The bucket's lock keeps the rest for now
+      lock-32268-shop stays restorable from 2026-12-29T22:39:32Z on, as far as it is now
+      lin_01MB1Z6HJG1KA2A05FJQBH2EF5:
+        keeps everything: machine mch_e017002513f05404b3ed may read it, for a restore or a drill
+      lin_01MB1Z7BVEK62PJAK1MTPFCBQB:
+        keeps everything: machine mch_4b2c50e6801dae12ed04 may read it, for a restore or a drill
+      lin_01MB1Z8ANC6HC4EF1NZJGV1FPR:
+        keeps everything: machine mch_af7d813dcd45cc85f013 may read it, for a restore or a drill
+      lin_01MB1Z9W2JQSVGGB6DEGEWVGN8:
+        keeps base_00000004000000000000000E and all after it
+        deleted 0 of 0 old backups, 1 objects, 0.1 MB. The bucket's lock keeps the rest for now
 ok    it says that the lock keeps the rest: yes
 ok    objects that it deleted: 0
 LOCK PASS
 still locked, so they stay until their lock ends: 58 objects
-removed: 63 objects. Left in the bucket: 0, and on the server: 0
+removed: 5 objects. Left in the bucket: 0, and on the server: 0
 === end of output
-ended:        2026-12-29T21:44:05.492Z
+ended:        2026-12-29T22:40:48.607Z
 exit code:    0
