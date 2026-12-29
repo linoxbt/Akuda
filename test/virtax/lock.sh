@@ -5,7 +5,7 @@
 # Needs what test/failure/lib.sh needs, and ONLY_ME, the server's own address/32.
 LOCKED=1
 . "$(dirname "$0")/../failure/lib.sh"
-echo "      server $(hostname), commit $(git rev-parse HEAD), gateway $(go version -m $GATEWAY | awk -F= '/vcs.revision/ {print substr($2,1,12)}')"
+echo "      server $(hostname -s), commit $(git rev-parse HEAD), gateway $(go version -m $GATEWAY | awk -F= '/vcs.revision/ {print substr($2,1,12)}')"
 
 # stolen METHOD KEY [CURL-ARGS...]: with the bucket's real key. Prints status and code.
 stolen() { local m=$1 k=$2; shift 2; curl -sS -w ' %{http_code}' -X "$m" --aws-sigv4 aws:amz:auto:s3 -K <(printf 'user = "%s:%s"\n' "$R2_KEY_ID" "$R2_SECRET") "$@" "$R2_ENDPOINT/$R2_BUCKET/$k" | tr -d '\n' | sed -E 's/.*<Code>([^<]*)<.* ([0-9]+)$/\2 \1/; s/^ //'; echo; }

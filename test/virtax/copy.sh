@@ -5,7 +5,7 @@
 # R2_COPY_SECRET, and ONLY_ME, the server's own address/32.
 . "$(dirname "$0")/../failure/lib.sh"
 : "${R2_COPY_BUCKET:?}" "${R2_COPY_KEY_ID:?}" "${R2_COPY_SECRET:?}"; export R2_COPY_BUCKET R2_COPY_KEY_ID R2_COPY_SECRET
-echo "      server $(hostname), commit $(git rev-parse HEAD), gateway $(go version -m $GATEWAY | awk -F= '/vcs.revision/ {print substr($2,1,12)}')"
+echo "      server $(hostname -s), commit $(git rev-parse HEAD), gateway $(go version -m $GATEWAY | awk -F= '/vcs.revision/ {print substr($2,1,12)}')"
 second() { R2_BUCKET=$R2_COPY_BUCKET R2_KEY_ID=$R2_COPY_KEY_ID R2_SECRET=$R2_COPY_SECRET "$@"; }
 trap 'CODE=$?; [[ -z "${watch:-}" ]] || kill $watch 2>/dev/null || true; second_clean; cleanup' EXIT
 second_clean() { second belongings $(mine machine machines) "${OWNERS[@]}" >"$TMP/second" 2>/dev/null || true; export -f operator
