@@ -46,10 +46,13 @@ refused "the right root certificate, but a name that is not in the server's cert
 echo "--- what somebody sees who records the packets on the way"
 MARK=akudaplaintext$(rand)
 psql_there "$LINE" "create table seen (t text)" || true
-there "sudo -n sh -c 'timeout 60 tcpdump -i any -U -s 0 -w packets.pcap host $ADDRESS and port $PORT 2>tcpdump.log & sleep 2'"
+# In a session that stays open: sudo ends what it leaves in the background.
+there "sudo -n timeout 60 tcpdump -i any -U -s 0 -w packets.pcap host $ADDRESS and port $PORT 2>tcpdump.log" & capture=$!
+within 10 there "grep -q 'listening on' tcpdump.log"
 # On the build before, the line alone does not ask for TLS.
 connects "rows written and read during the capture" "$LINE" "insert into seen select '$MARK' from generate_series(1, 1000); select count(*) from seen where t = '$MARK'; select t from seen limit 1"
-there "sleep 2; sudo -n pkill -INT tcpdump; sleep 1; sudo -n chmod 644 packets.pcap"
+sleep 2; there "sudo -n pkill -INT -x -f 'tcpdump .* port $PORT'"; wait $capture || true
+there "sudo -n chmod 644 packets.pcap"
 found() { there "grep -aoiE '$1' packets.pcap | wc -l"; }
 echo "      $(there "tcpdump -r packets.pcap 2>/dev/null | wc -l") packets, $(there "stat -c %s packets.pcap") bytes"
 check "it recorded this connection: packets to and from port $PORT, more than 10" yes "$([[ $(there "tcpdump -r packets.pcap 2>/dev/null | grep -c '$PORT'") -gt 10 ]] && echo yes || echo no)"
@@ -64,10 +67,12 @@ connection "$TMP/fork.out"; send "$TMP/$RUN-fork.crt"
 encrypted "the fork's own line" "$LINE"
 refused "the fork, by a client that has the database's root certificate" "certificate verify failed" "${LINE%%\?*}?sslmode=verify-full&sslrootcert=$NAME.crt"
 SECRET=$SHOP_SECRET; refused "the database, by a client that has the fork's root certificate" "certificate verify failed" "${SHOP%%\?*}?sslmode=verify-full&sslrootcert=$RUN-fork.crt"
-key() { in_machine "$1" -- sh -c 'openssl pkey -in /var/lib/postgresql/data/tls/server.pem -pubout 2>/dev/null || sed -n "/PRIVATE/,/END PRIVATE/p" /var/lib/postgresql/data/tls/server.pem' 2>/dev/null | sha256sum | cut -c1-16; }
+key() { in_machine "$1" -- sh -c 'openssl pkey -in /var/lib/postgresql/data/tls/server.pem -pubout 2>/dev/null || sed -n "/PRIVATE/,/END PRIVATE/p" /var/lib/postgresql/data/tls/server.pem' 2>/dev/null | sha256sum | cut -c1-16 || true; }
 a=$(key "$M") b=$(key "$FM"); echo "      hash of the key of the database: $a, of the fork: $b"
 check "the keys differ" yes "$([[ -n "$a" && "$a" != "$b" ]] && echo yes || echo no)"
 check "the authority's key in either machine" 0 "$(for m in "$M" "$FM"; do in_machine "$m" -- sh -c "grep -rl '$(jq -r '.ca_key // "nokey"' "$KIT")' /var/lib/postgresql/data /etc /run /proc/1/environ 2>/dev/null"; done | wc -l)"
+
+[[ $failed == 0 ]] || finish # an older akuda has no more to show
 
 echo "--- the first line still works after a restart of the machine"
 vx machine stop "$M" --wait >/dev/null 2>&1; vx machine start "$M" --wait >/dev/null 2>&1

@@ -1,6 +1,6 @@
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
 
-.PHONY: build build-dev verify evidence vuln pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill virtax-client failure bench
+.PHONY: build build-dev verify evidence vuln pictures images test local local-r2 local-failure virtax-phase1 virtax-phase2 virtax-create virtax-drill virtax-client virtax-tls failure bench
 
 build:
 	$(GO_BUILD) -o bin/ ./cmd/... ./tools/...
@@ -79,6 +79,10 @@ virtax-drill: build
 # What a client of a database can do there, and what not, in about 2 minutes.
 virtax-client: build
 	test/virtax/client.sh
+
+# TLS there, with a second server as the client, in about 2 minutes: SERVER=akuda-3.
+virtax-tls: build
+	test/virtax/tls.sh $(SERVER)
 
 # The failure tests on a virtax server with the real bucket. Those that stop the
 # gateway for everyone run alone, at the end.
