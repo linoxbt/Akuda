@@ -44,7 +44,7 @@ check "akuda create" 0 "$(create done $args --kit-saved --json)"; show "$TMP/don
 shop_is "$TMP/done.out"
 check "it went on with the same machine, disks and network: gone, and new (the port)" "0 1" "$(onserver | sort | comm -23 "$TMP/half" - | wc -l) $(onserver | sort | comm -13 "$TMP/half" - | grep -c ^prt_)"
 check "the kit is still the first one" yes "$(yes_no cmp "$KIT" "$TMP/first.json")"
-check "the kit's fields and access rights" "id key name, 600" "$(jq -r 'keys | join(" ")' "$KIT"), $(stat -c %a "$KIT")"
+check "the kit's fields and access rights" "ca_key id key name, 600" "$(jq -r 'keys | join(" ")' "$KIT"), $(stat -c %a "$KIT")"
 check "the kit's ID is the database's" "$DB" "$(jq -r .id "$KIT")"
 check "what is left of the journal, which held the password" 0 "$(find "$XDG_STATE_HOME" -name '*.json' | wc -l)"
 

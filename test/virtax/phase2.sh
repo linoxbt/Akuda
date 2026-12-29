@@ -170,6 +170,7 @@ wait $bad || true
 check "the wrong key" 1 "$(cat "$TMP/badkey.code")"; show "$TMP/badkey.err"
 check "the record after both" "$KEPT" "$(current)"
 check "keys in the output of akuda" 0 "$(cat "$TMP"/*.err "$TMP"/*.out | grep -cF -e "$KEY" -e "$R2_SECRET" -e "$R2_KEY_ID" || true)"
+# On the whole server, so no other test may run at the same time.
 check "vx log followers left running" 0 "$(pgrep -fc 'vx machine logs .* --follow' || true)"
 
 [[ $failed == 0 ]] && echo "PHASE 2 PASS" || { echo "PHASE 2 FAILED"; tail -5 "$TMP"/*.err "$TMP/backup" "$TMP/writer.out"; exit 1; }
