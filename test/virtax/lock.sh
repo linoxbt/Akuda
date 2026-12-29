@@ -8,7 +8,7 @@ LOCKED=1
 echo "      server $(hostname -s), commit $(git rev-parse HEAD), gateway $(go version -m $GATEWAY | awk -F= '/vcs.revision/ {print substr($2,1,12)}')"
 
 # stolen METHOD KEY [CURL-ARGS...]: with the bucket's real key. Prints status and code.
-stolen() { local m=$1 k=$2; shift 2; curl -sS -w ' %{http_code}' -X "$m" --aws-sigv4 aws:amz:auto:s3 -K <(printf 'user = "%s:%s"\n' "$R2_KEY_ID" "$R2_SECRET") "$@" "$R2_ENDPOINT/$R2_BUCKET/$k" | tr -d '\n' | sed -E 's/.*<Code>([^<]*)<.* ([0-9]+)$/\2 \1/; s/^ //'; echo; }
+stolen() { local m=$1 k=$2; shift 2; echo "$(curl -sS -w ' %{http_code}' -X "$m" --aws-sigv4 aws:amz:auto:s3 -K <(printf 'user = "%s:%s"\n' "$R2_KEY_ID" "$R2_SECRET") "$@" "$R2_ENDPOINT/$R2_BUCKET/$k" | tr -d '\n' | sed -E 's/.*<Code>([^<]*)<.* ([0-9]+)$/\2 \1/; s/^ //')"; }
 objects() { operator GET "?list-type=2&prefix=akuda%2Fv1%2Flineages%2F$1%2F" | sed 's/<Contents>/\n/g' | sed -n 's|.*<Key>\([^<]*\)</Key>.*<ETag>\([^<]*\)</ETag>.*|\1 \2|p' | sort; }
 owner_archived() { [[ "$(on "$1" "select last_archived_wal >= pg_walfile_name(pg_current_wal_lsn() - 1) from pg_stat_archiver")" == t ]]; }
 based() { [[ -n "$(keys "akuda/v1/lineages/$1/walg/" | grep backup_stop_sentinel)" ]]; }
@@ -48,7 +48,7 @@ NEW=$(machine again); within 90 based "$LIN3" || true
 on "$NEW" "create table after_the_restore as select 1" >/dev/null; on "$NEW" "select pg_switch_wal()" >/dev/null; within 60 owner_archived "$NEW" || true
 
 echo "--- the thief adds a forged backup and a forged WAL segment, which a lock does not stop"
-sleep 12; T=$(utc); sleep 1; on "$NEW" "select pg_switch_wal()" >/dev/null; within 40 owner_archived "$NEW" || true; CLEAN=$(utc); sleep 2
+sleep 12; T=$(utc); sleep 1; on "$NEW" "create table after_the_target as select 1" >/dev/null; on "$NEW" "select pg_switch_wal()" >/dev/null; within 40 owner_archived "$NEW" || true; CLEAN=$(utc); sleep 2
 W=akuda/v1/lineages/$LIN3/walg
 seg=$(on "$NEW" "select pg_walfile_name(pg_current_wal_lsn())")
 check "add a backup" 200 "$(stolen PUT "$W/basebackups_005/base_${seg}_backup_stop_sentinel.json" --data-binary forged)"
