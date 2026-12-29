@@ -7,23 +7,25 @@ alone? This page shows what has been tested, how it went and what is still open.
 | --- | --- |
 | Failure tests | **10 of 10 passed** |
 | Holes in restored data | **0**, in every restore that was verified |
-| Writes lost with `--latest` when a database is destroyed under load | **1.5 to 7.6 s**, in 8 recorded runs |
-| From a deleted server to a verified database on a brand-new one | **281 s** and **249 s**, installation included |
+| Writes lost with `--latest` when a database is destroyed under load | **1.5 to 7.6 s**, in 11 recorded runs |
+| From a deleted server to a verified database on a brand-new one | **281 s**, **249 s** and **288 s**, installation included |
 | Rows lost when restoring to a chosen time | **0**, `--at` |
-| Time to restore a small test database | **36.8 s** `--latest`, **24.3 s** `--at` |
+| Time to restore a small test database | **26.3 s** `--latest`, **24.5 s** `--at` |
 | Time to restore 1 GB and 5 GB | **54.5 s** and **149.8 s**, medians of 3. The target for 1 GB was 5 minutes |
 | Throughput with archiving on, against off | **553** against **591** transactions/s, about 6% less |
 | Writes by a fork that reached its parent's archive | **0** |
 | Secrets in the files or the history | **0** |
 
 All passes are from real virtax machines, the real gateway and a real R2 bucket, on
-Google Cloud `n2-standard-4` servers, on 2026-12-27 and 28. F8 used new servers, F10 and the port
+Google Cloud `n2-standard-4` servers, from 2026-12-27 to 29. The failure tests and features below were
+all run again on the last build, `55675f1`. F8 used new servers, F10 and the port
 test two, and the other tests one. Unit tests and rehearsals are marked. The times are from
-[this run](phase-6/phase2.txt), with two other tests beside it; alone they were 26.3 and 22.4 s
-[before](phase-4/phase2-again.txt). The loss was 7.56 s in [Phase 2](phase-2/phase2.txt),
+[this run](phase-7/phase2.txt), alone on the server. With two other tests beside it they were
+36.8 and 24.3 s [before](phase-6/phase2.txt). The loss was 7.56 s in [Phase 2](phase-2/phase2.txt),
 7.30 s in [Phase 3](phase-3/phase2-again.txt), 7.25 s in [Phase 4](phase-4/phase2-again.txt),
-2.97 s in [F10](phase-4/f10.txt) and 1.45 s in [F8](phase-5/f8-part-2.txt). With the present
-build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f10.txt) and 2.79 s in [F8](phase-6/f8-part-2.txt).
+2.97 s in [F10](phase-4/f10.txt) and 1.45 s in [F8](phase-5/f8-part-2.txt). In Phase 6 it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f10.txt) and 2.79 s in [F8](phase-6/f8-part-2.txt).
+With the last build it was 7.29 s in [Phase 2](phase-7/phase2.txt), 2.54 s in [F10](phase-7/f10.txt)
+and 2.86 s in [F8](phase-7/f8-part-2.txt).
 
 ## Progress
 
@@ -42,31 +44,32 @@ build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f1
 
 | Test | What we break | Result | What happened | Proof |
 | --- | --- | --- | --- | --- |
-| F1 | The uploader is killed half way | ✅ Pass | The segments are sent again. 784 of 784 rows restored | [output](phase-6/f1.txt) |
+| F1 | The uploader is killed half way | ✅ Pass | The segments are sent again. 790 of 790 rows restored | [output](phase-7/f1.txt) |
 | F2 | A database is forked under load | ✅ Pass | The fork's writes get 403. The parent restores with 0 rows lost | [output](phase-7/f2.txt) |
-| F3 | The same, with the guest service off | ✅ Pass | The parent is just as safe. WAL piles up in the fork until it restarts. One commit of the parent waited 0.47, 0.58 and 1.17 s in three runs alone. It was [**40.6 s**](phase-7/earlier/f3-40-seconds.txt) before a fix, see [RESULTS.md](../RESULTS.md#forks) | [1](phase-7/f3-alone-1.txt), [2](phase-7/f3-alone-2.txt), [3](phase-7/f3-alone-3.txt) |
-| F4 | A WAL segment is deleted from the bucket | ✅ Pass | The restore stops and names the segment. Times before the gap still work | [output](phase-6/f4.txt) |
-| F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-6/f5.txt) |
-| F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 13,922 rows meanwhile. 15,979 of 15,979 restored | [output](phase-6/f6.txt) |
-| F7 | The gateway stops during a restore | ✅ Pass | Nothing is promoted, and the original is started again. After a 31 s outage the restore goes on, 0 rows lost | [output](phase-6/f7.txt) |
-| F8 | The server is deleted, and a clean one takes over | ✅ Pass | Google Cloud deletes the server and its disk under a writer. On a new server from the stock image, the README is followed word for word: ready after 176 s, restored in 31.2 s, 2.79 s lost, 0 holes. `--at` loses 0 rows | [loss](phase-6/f8-part-1.txt), [recovery](phase-6/f8-part-2.txt) |
-| F9 | A time outside the window is asked for | ✅ Pass | Refused with the window, and nothing is made | [output](phase-6/f9.txt) |
-| F10 | A server loses its power under load, and comes back after the restore | ✅ Pass | Restored on a second server in 27.5 s, with 3.72 s lost and 0 holes. The old server was started again after that and wrote only to its old lineage. Its writes to the new one got 403 | [output](phase-6/f10.txt) |
+| F3 | The same, with the guest service off | ✅ Pass | The parent is just as safe. WAL piles up in the fork until it restarts. One commit of the parent waited 0.47, 0.58 and 1.17 s in three runs alone, and 1.72 s in the last one, beside F2. It was [**40.6 s**](phase-7/earlier/f3-40-seconds.txt) before a fix, see [RESULTS.md](../RESULTS.md#forks) | [1](phase-7/f3-alone-1.txt), [2](phase-7/f3-alone-2.txt), [3](phase-7/f3-alone-3.txt) |
+| F4 | A WAL segment is deleted from the bucket | ✅ Pass | The restore stops and names the segment. Times before the gap still work | [output](phase-7/f4.txt) |
+| F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-7/f5.txt) |
+| F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 14,136 rows meanwhile. 16,209 of 16,209 restored | [output](phase-7/f6.txt) |
+| F7 | The gateway stops during a restore | ✅ Pass | Nothing is promoted, and the original is started again. After a 31 s outage the restore goes on, 0 rows lost | [output](phase-7/f7.txt) |
+| F8 | The server is deleted, and a clean one takes over | ✅ Pass | Google Cloud deletes the server and its disk under a writer. On a new server from the stock image, the README is followed word for word: ready after 217 s, restored in 35 s, 2.86 s lost, 0 holes. `--at` loses 0 rows | [loss](phase-7/f8-part-1.txt), [recovery](phase-7/f8-part-2.txt) |
+| F9 | A time outside the window is asked for | ✅ Pass | Refused with the window, and nothing is made | [output](phase-7/f9.txt) |
+| F10 | A server loses its power under load, and comes back after the restore | ✅ Pass | Restored on a second server in 25.9 s, with 2.54 s lost and 0 holes. The old server was started again after that and wrote only to its old lineage. Its writes to the new one got 403 | [output](phase-7/f10.txt) |
 
 ## Features
 
 | Feature | What is shown | Result | Proof |
 | --- | --- | --- | --- |
 | Backup without keys | A machine with no internet access archives to R2 and never holds the bucket keys | ✅ Pass | [output](phase-4/phase1-again.txt) |
-| A client's role | The user `app` owns its database and is no superuser: it cannot run programs, read the encryption key or write archive files, also in a fork and after a restore. On the build before the fixes [the same test fails](phase-6/earlier/client-before-the-fixes.txt) | ✅ Pass | [output](phase-6/client.txt) |
+| A client's role | The user `app` owns its database and is no superuser: it cannot run programs, read the encryption key or write archive files, also in a fork and after a restore. On the build before the fixes [the same test fails](phase-6/earlier/client-before-the-fixes.txt) | ✅ Pass | [output](phase-7/client.txt) |
 | TLS | From a second server: the printed line connects with TLS 1.3. No TLS, somebody else's certificate, a wrong name and the fork's port are refused. A recording of 27 packets holds none of the text. The same root certificate works after a restart and a restore. On the build before [the same test fails](phase-7/tls-before.txt) | ✅ Pass | [output](phase-7/tls.txt) |
 | A stolen bucket key | With the real key, every locked object of a database refuses to be deleted or overwritten. With its record deleted or false, it restores with 0 rows lost. False backups are passed over with `--stored-before`. On the build before [the same test fails](phase-7/lock-before.txt) | ✅ Pass | [output](phase-7/lock.txt) |
 | A second bucket, alerts, `prune` | Everything is deleted from the first bucket, and the database restores from the second with 0 holes. A failed drill and a stopped archive each raise an alert. After `prune` the start of the window and the latest state still restore. On the build before [the same test fails](phase-7/copy-before.txt) | ✅ Pass | [output](phase-7/copy.txt) |
 | WAL is written once | 671 MB of WAL cost 684 MB of writes, and [1,304 MB before the fix](phase-7/walwrites-before.txt) | ✅ Pass | [output](phase-7/walwrites.txt) |
-| `akuda restore` | `--latest` and `--at` both work. A wrong key or a wrong time fails and changes nothing. Beside a running original it refuses, unless `--replace` is given | ✅ Pass | [output](phase-6/phase2.txt) |
-| `akuda create`, kit, `status` | Goes on after two `kill -9`, never overwrites a kit, tells PROTECTED, LAGGING and UNPROTECTED apart. `--from` or `--public` must be given, and `--replace` under a writing client lost 0 rows | ✅ Pass | [output](phase-6/create.txt) |
-| `akuda drill`, `backup` | A drill restores, checks and removes itself, and can only read. Scheduled backups work | ✅ Pass | [output](phase-6/drill.txt) |
-| The database's port | A second server connects over the private network. When it is not on the list it gets no answer. No firewall rule was changed | ✅ Pass | [output](phase-6/port.txt) |
+| `akuda restore` | `--latest` and `--at` both work. A wrong key or a wrong time fails and changes nothing. Beside a running original it refuses, unless `--replace` is given | ✅ Pass | [output](phase-7/phase2.txt) |
+| `akuda create`, kit, `status` | Goes on after two `kill -9`, never overwrites a kit, tells PROTECTED, LAGGING and UNPROTECTED apart. `--from` or `--public` must be given, and `--replace` under a writing client lost 0 rows | ✅ Pass | [output](phase-7/create.txt) |
+| `akuda drill`, `backup` | A drill restores, checks and removes itself, and can only read. Scheduled backups work | ✅ Pass | [output](phase-7/drill.txt) |
+| The port over the internet | From `akuda-3` to `akuda-1`'s public address, through one firewall rule for that address and port. TLS 1.3 works, no TLS is refused, and an address that is not on Akuda's list gets no answer. The rule existed for 127 s, and the rules are as before | ✅ Pass | [output](phase-7/internet.txt) |
+| The database's port | A second server connects over the private network. When it is not on the list it gets no answer. No firewall rule was changed | ✅ Pass | [output](phase-7/port.txt) |
 | Unit tests | All packages, with vet and the race detector | ✅ Pass (unit test) | [output](phase-7/make-verify.txt) |
 | The fixes | 16 new tests of the commands, with a virtax and a bucket that are fakes, `make evidence` given bad results, and a search for known vulnerabilities: each fails before the fixes and passes after | ✅ Pass (unit test) | [output](phase-6/before-fixes.txt) |
 
@@ -101,8 +104,6 @@ build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f1
 
 - **Other clouds and systems.** F8's new servers were all Google Cloud `n2-standard-4`
   with Ubuntu 26.04. A script pasted the README's commands, not a person new to Akuda.
-- **The port over the internet.** The second server used the private address.
-  The firewall rule for the test needs the owner of the Google Cloud project.
 - **Databases over 5 GB**, and a disk that runs full.
 - **A server lost during a bulk load.** Archiving was minutes behind then, so the loss
   would be minutes too. That is worked out from the benchmark and was not tested.
@@ -163,8 +164,8 @@ In Phase 6, on 28 December:
 | Phase 7, internet, [first](phase-7/earlier/internet-failed-unknown-option.txt), [second](phase-7/earlier/internet-failed-no-permission.txt) | An option that `create` does not have, then a Google account that may not make firewall rules | The project's owner makes the rule |
 | Phase 7, F2 and F3 on the build before the fix, 9 runs linked in [RESULTS.md](../RESULTS.md#forks) | They end with exit code 1, because the programs were newer than the boot disk under test. In one, F3 alone run 2, the upload above hung too | They are kept for their times |
 
-The runs of F2, F3 and the WAL writes in Phase 7 used the build of `645ff52`. The other tests
-of its second part used `e7599c2`, which differs from it in one query of `akuda status`.
+The runs of F3 alone, the pairs of F2 and F3, and the WAL writes in Phase 7 used the build of
+`645ff52`. The last build, `55675f1`, differs from it in one query of `akuda status`.
 
 One pair of F2 and F3 on the new build, with 2.59 s in each, was recorded and then overwritten
 by mistake. It was run again.
@@ -178,9 +179,10 @@ by mistake. It was run again.
 - **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
 - **Phase 5:** F8, [part 1](phase-5/f8-part-1.txt) and [part 2](phase-5/f8-part-2.txt), the benchmarks and the port test linked above, and the [boot disk](phase-5/boot-disk.txt)
 - **Phase 6:** the outputs linked above, and the [boot disk](phase-6/boot-disk.txt). The older passes of Phases 3 to 5 are kept
-- **Phase 7, TLS:** [TLS](phase-7/tls.txt), [before it](phase-7/tls-before.txt), [client](phase-7/client.txt), [create](phase-7/create.txt), [drill](phase-7/drill.txt), [restore](phase-7/phase2.txt), [port](phase-7/port.txt), [F2](phase-7/earlier/f2-before-the-fix.txt), [F3](phase-7/earlier/f3-40-seconds.txt), [make verify](phase-7/earlier/make-verify-tls.txt)
-- **Phase 7, backups you can rely on:** [stolen key](phase-7/lock.txt), [the same on `645ff52`](phase-7/earlier/lock-first-pass.txt), [before it](phase-7/lock-before.txt), [second copy, alerts and prune](phase-7/copy.txt), [before it](phase-7/copy-before.txt), [create](phase-7/create-after-the-fix.txt) and [drill](phase-7/drill-after-the-fix.txt) on the same build, [make verify](phase-7/make-verify.txt)
-- **Phase 7, forks:** F3 alone [1](phase-7/f3-alone-1.txt), [2](phase-7/f3-alone-2.txt), [3](phase-7/f3-alone-3.txt); F2 and F3 at once [1](phase-7/f2.txt) and [1](phase-7/f3.txt), [2](phase-7/f2-with-f3-2.txt) and [2](phase-7/f3-with-f2-2.txt), [3](phase-7/f2-with-f3-3.txt) and [3](phase-7/f3-with-f2-3.txt); [WAL writes](phase-7/walwrites.txt), [before the fix](phase-7/walwrites-before.txt)
+- **Phase 7, TLS:** [TLS](phase-7/earlier/tls-tls-build.txt), [before it](phase-7/tls-before.txt), [client](phase-7/earlier/client-tls-build.txt), [create](phase-7/earlier/create-tls-build.txt), [drill](phase-7/earlier/drill-tls-build.txt), [restore](phase-7/earlier/phase2-tls-build.txt), [port](phase-7/earlier/port-tls-build.txt), [F2](phase-7/earlier/f2-before-the-fix.txt), [F3](phase-7/earlier/f3-40-seconds.txt), [make verify](phase-7/earlier/make-verify-tls.txt)
+- **Phase 7, backups you can rely on:** [stolen key](phase-7/earlier/lock-e7599c2.txt), [the same on `645ff52`](phase-7/earlier/lock-first-pass.txt), [before it](phase-7/lock-before.txt), [second copy, alerts and prune](phase-7/earlier/copy-e7599c2.txt), [before it](phase-7/copy-before.txt), [create](phase-7/earlier/create-e7599c2.txt) and [drill](phase-7/earlier/drill-e7599c2.txt) on the same build, [make verify](phase-7/earlier/make-verify-e7599c2.txt)
+- **Phase 7, forks:** F3 alone [1](phase-7/f3-alone-1.txt), [2](phase-7/f3-alone-2.txt), [3](phase-7/f3-alone-3.txt); F2 and F3 at once [1](phase-7/f2-with-f3-1.txt) and [1](phase-7/f3-with-f2-1.txt), [2](phase-7/f2-with-f3-2.txt) and [2](phase-7/f3-with-f2-2.txt), [3](phase-7/f2-with-f3-3.txt) and [3](phase-7/f3-with-f2-3.txt); [WAL writes](phase-7/walwrites.txt), [before the fix](phase-7/walwrites-before.txt)
+- **Phase 7, everything again on the last build, `55675f1`:** [F1](phase-7/f1.txt), [F2](phase-7/f2.txt), [F3](phase-7/f3.txt), [F4](phase-7/f4.txt), [F5](phase-7/f5.txt), [F6](phase-7/f6.txt), [F7](phase-7/f7.txt), [F8 part 1](phase-7/f8-part-1.txt), [part 2](phase-7/f8-part-2.txt), [F9](phase-7/f9.txt), [F10](phase-7/f10.txt), [create](phase-7/create.txt), [drill](phase-7/drill.txt), [client](phase-7/client.txt), [restore](phase-7/phase2.txt), [TLS](phase-7/tls.txt), [port](phase-7/port.txt), [stolen key](phase-7/lock.txt), [second copy, alerts and prune](phase-7/copy.txt), [make verify](phase-7/make-verify.txt). None of these runs failed. [The port over the internet](phase-7/internet.txt) was tested on the build of `645ff52`
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is

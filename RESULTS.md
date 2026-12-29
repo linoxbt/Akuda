@@ -19,7 +19,7 @@ restore beside a running original first stops it.
 | Question | Answer |
 | --- | --- |
 | How long does a restore take? | **55 s** for 1 GB and **2 min 30 s** for 5 GB, with every row compared afterwards. The target was under 5 minutes for 1 GB |
-| What is lost when a server dies? | **1.5 to 7.6 s** of writes, in 8 runs with small rows. **Much more during a bulk load**, see below |
+| What is lost when a server dies? | **1.5 to 7.6 s** of writes, in 11 runs with small rows. **Much more during a bulk load**, see below |
 | What does archiving cost? | About **6%** of `pgbench` throughput, but the runs overlap |
 | How long does a fork take? | **10 to 22 s**, by load |
 | How long does its parent wait? | Its longest commit took **0.3 s** under light load, **0.5 s** (1.2 s at worst) under `pgbench`, and **6 s** (11 s at worst) during a bulk load, where it was already 5 s without a fork |
@@ -105,8 +105,11 @@ same work writes [684 MB](evidence/phase-7/walwrites.txt).
 | F3, longest commit during the fork | Before | After |
 | --- | --- | --- |
 | Alone, 3 runs | [8.18](evidence/phase-7/earlier/f3-alone-1.txt), [9.37](evidence/phase-7/earlier/f3-alone-2.txt), [7.80 s](evidence/phase-7/earlier/f3-alone-3.txt) | [0.47](evidence/phase-7/f3-alone-1.txt), [0.58](evidence/phase-7/f3-alone-2.txt), [1.17 s](evidence/phase-7/f3-alone-3.txt) |
-| At the same time as F2, 3 runs | [9.28](evidence/phase-7/earlier/f3-with-f2.txt), [25.67](evidence/phase-7/earlier/f3-with-f2-2.txt), [37.12 s](evidence/phase-7/earlier/f3-with-f2-3.txt) | [2.04](evidence/phase-7/f3.txt), [1.62](evidence/phase-7/f3-with-f2-2.txt), [0.98 s](evidence/phase-7/f3-with-f2-3.txt) |
-| F2 in those runs | [6.54](evidence/phase-7/earlier/f2-with-f3.txt), [9.54](evidence/phase-7/earlier/f2-with-f3-2.txt), [8.14 s](evidence/phase-7/earlier/f2-with-f3-3.txt) | [2.34](evidence/phase-7/f2.txt), [0.94](evidence/phase-7/f2-with-f3-2.txt), [2.50 s](evidence/phase-7/f2-with-f3-3.txt) |
+| At the same time as F2, 3 runs | [9.28](evidence/phase-7/earlier/f3-with-f2.txt), [25.67](evidence/phase-7/earlier/f3-with-f2-2.txt), [37.12 s](evidence/phase-7/earlier/f3-with-f2-3.txt) | [2.04](evidence/phase-7/f3-with-f2-1.txt), [1.62](evidence/phase-7/f3-with-f2-2.txt), [0.98 s](evidence/phase-7/f3-with-f2-3.txt) |
+| F2 in those runs | [6.54](evidence/phase-7/earlier/f2-with-f3.txt), [9.54](evidence/phase-7/earlier/f2-with-f3-2.txt), [8.14 s](evidence/phase-7/earlier/f2-with-f3-3.txt) | [2.34](evidence/phase-7/f2-with-f3-1.txt), [0.94](evidence/phase-7/f2-with-f3-2.txt), [2.50 s](evidence/phase-7/f2-with-f3-3.txt) |
+
+On the present build one more run of both at once gave [1.72 s](evidence/phase-7/f3.txt) in F3
+and [0.81 s](evidence/phase-7/f2.txt) in F2.
 
 The recordings of the older build end with exit code 1, because the programs were newer than
 the boot disk under test. The table of light, heavy and bulk load above was not measured
@@ -124,17 +127,16 @@ What the WAL took in the bucket in three periods of 10 minutes, times 6. Medians
 
 So a short interval costs a busy database about 5 times the uploads and hardly any more
 space. `pgbench` rows compress well, and random data would take far more. A full backup
-every 6 hours comes on top, and **Akuda does not delete old backups yet**, so the bucket
-only grows. [Proof](evidence/phase-5/bench-storage.txt).
+every 6 hours comes on top, and the bucket grows until you run `akuda prune`. [Proof](evidence/phase-5/bench-storage.txt).
 
 ## The database's port, from another server
 
-[The test](evidence/phase-6/port.txt), run again with the present build, used a second server in the same private network,
+[The test](evidence/phase-7/port.txt), run again with the present build, used a second server in the same private network,
 and no firewall rule was changed.
 
 | The second server is | What it gets |
 | --- | --- |
-| On the list (`--from`) | A connection, and 91 rows confirmed in 5 s |
+| On the list (`--from`) | A connection, and 96 rows confirmed in 5 s |
 | On the list, with a wrong password | Refused by Postgres |
 | Not on the list | No answer at all, in 4 of 4 tries on 2 ports, even with the right password |
 
