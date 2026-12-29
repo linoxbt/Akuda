@@ -10,11 +10,13 @@
 # private: it keeps the kit, the writer's log and the password, as an operator would
 # away from the server. OLD is a Google Cloud server and a name for ssh. It has the
 # repo in ~/akuda and ~/akuda-env.sh. Needs gcloud, R2_* and VIRTAX_* like lib.sh,
-# and runs on a third computer. It only ever deletes OLD.
+# and runs on a third computer. README_BRANCH=next tests that branch before it is
+# merged: it is cloned in place of main. It only ever deletes OLD.
 : "${F8_STATE:?}"
 . "$(dirname "$0")/lib.sh"
 CODE=0; trap 'CODE=$?; kill $writer $tunnel 2>/dev/null || true; rm -rf "$TMP"; exit $CODE' EXIT
 tunnel=
+export README_BRANCH=${README_BRANCH:-main}; BRANCH=$README_BRANCH
 mkdir -p "$F8_STATE"; chmod 700 "$F8_STATE"
 LOG=$F8_STATE/rows.log KIT=$F8_STATE/shop.recovery.json PROGRESS=$F8_STATE/progress.log
 ZONE=europe-west1-b IMAGE=ubuntu-2604-resolute-amd64-v20261222
@@ -91,8 +93,8 @@ recover() {
   local new=$1 start ready
   check "servers and disks named $OLD, the lost one" "0 0" "$(there instances "$OLD") $(there disks "$OLD")"
   check "servers named $new before this" 0 "$(there instances "$new")"; [[ $failed == 0 ]] || exit 1
-  local public; public=$(cd / && env -u GH_TOKEN -u GITHUB_TOKEN GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/linoxbt/Akuda.git refs/heads/main | cut -f1)
-  check "the README here is the public one, by the commit of main" "$public" "$(git rev-parse HEAD)"
+  local public; public=$(cd / && env -u GH_TOKEN -u GITHUB_TOKEN GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 git ls-remote https://github.com/linoxbt/Akuda.git refs/heads/$BRANCH | cut -f1)
+  check "the README here is the public one, by the commit of $BRANCH" "$public" "$(git rev-parse HEAD)"
   # A time in the middle of the writer's run, for --at.
   sed -n "$(($(rows) / 2))p" "$LOG" | cut -d' ' -f2 >"$F8_STATE/at"
   echo "--- a new server from the stock image"

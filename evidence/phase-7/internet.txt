@@ -1,0 +1,57 @@
+test:         A client on akuda-3 connects over the internet to a database on akuda-1, through one temporary firewall rule
+command:      test/virtax/internet.sh by-hand
+directory:    the root of the repo
+commit:       1d23eda0b91e796dec313358c796835beca2d2b1
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 645ff52c2b4f, sha256 7e4f229e7fdb9dcd..., as it runs on the server
+akuda:        commit 645ff52c2b4f, sha256 d5fca30bd3701377...
+akuda-wal:    commit 645ff52c2b4f, sha256 2883b4ae02753c6e...
+akuda-guest:  commit 645ff52c2b4f, sha256 eaf879ac73451877...
+writer:       commit 645ff52c2b4f, sha256 d252e5e8e53c3439...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T22:04:07.467Z
+=== output, stdout and stderr
+      server akuda-1, public address 35.233.52.45. Client akuda-3, public address 34.78.231.153, psql (PostgreSQL) 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+$ AKUDA_PUBLIC_ADDRESS=35.233.52.45 akuda create internet-27315-shop --from 34.78.231.153/32
+      db_01MB1XA98GME8998E7SXWCJP7F, machine mch_9480f42ccd247c49ffe4, lineage lin_01MB1XA9NE53ZY03H8JR4R4K27, 16.9 s
+      the line that akuda printed: postgres://app:[removed]@35.233.52.45:31896/app?sslmode=verify-full&sslrootcert=internet-27315-shop.crt
+--- before the rule
+ok    psql from akuda-3 gets no answer: yes
+      psql: error: connection to server at "35.233.52.45", port 31896 failed: timeout expired
+--- one rule: TCP, only from 34.78.231.153/32, only to 10.132.0.2/32, only port 31896
+$ gcloud compute firewall-rules create internet-27315 --network=default --direction=INGRESS --action=ALLOW --rules=tcp:31896 --source-ranges=34.78.231.153/32 --destination-ranges=10.132.0.2/32
+      run by the owner of the project, who then waits 2 minutes and runs: gcloud compute firewall-rules delete internet-27315 --quiet
+      > internet-27315	INGRESS	34.78.231.153/32	10.132.0.2/32	tcp:31896	False
+ok    psql from akuda-3 connects, within 60 s: yes
+ok    a write and a read: 0
+      read back: 42
+ok    TLS, as the server sees it: 0
+      TLSv1.3 TLS_AES_256_GCM_SHA384
+ok    the client that the database sees: 0
+      34.78.231.153
+ok    without TLS it is refused: yes
+      psql: error: connection to server at "35.233.52.45", port 31896 failed: FATAL:  pg_hba.conf rejects connection for host "34.78.231.153", user "app", database "app", no encryption
+ok    the rule is exactly that one: INGRESS 34.78.231.153/32 10.132.0.2/32 tcp:31896
+--- akuda's own list still counts, with the rule open: the port lets in another address only
+ok    psql from akuda-3 gets no answer: yes
+      psql: error: connection to server at "35.233.52.45", port 31896 failed: timeout expired
+$ gcloud compute firewall-rules delete internet-27315
+      the rule existed for 127 s
+ok    rules with that name: 0
+ok    the rules are the same as before the test: yes
+      all rules now:
+      default-allow-icmp	INGRESS	0.0.0.0/0		icmp	False
+      default-allow-internal	INGRESS	10.128.0.0/9		tcp:0-65535,udp:0-65535,icmp	False
+      default-allow-rdp	INGRESS	0.0.0.0/0		tcp:3389	False
+      default-allow-ssh	INGRESS	0.0.0.0/0		tcp:22	False
+ok    psql from akuda-3 gets no answer again: yes
+      psql: error: connection to server at "35.233.52.45", port 31896 failed: timeout expired
+INTERNET PASS
+removed: 19 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T22:53:44.595Z
+exit code:    0

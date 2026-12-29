@@ -299,7 +299,7 @@ The gateway allows a write only when `machines/<id>.own` names the lineage **and
 
 Each step is noted in `~/.local/state/akuda/create-NAME.json`, which only the user can read and which is removed at the end. A rerun after a crash goes on from there and keeps the key and the kit. The kit is never overwritten. `--kit-saved` answers the question whether it was saved, for scripts. `--from` limits the port to ranges of addresses and can be repeated, and `--public` lets in everyone. `create`, `fork` and `restore` want one of them. The list is set before the port leads anywhere, also on a port that exists, and read back. `AKUDA_PUBLIC_ADDRESS` is the address in the connection string, because behind address translation the server does not know it.
 
-Everything made for a machine carries the label `akuda-lineage`, and a port the label `akuda-db`. Cleaning up goes by label. Connections have no TLS yet.
+Everything made for a machine carries the label `akuda-lineage`, and a port the label `akuda-db`. Cleaning up goes by label.
 
 ### Archive
 

@@ -279,7 +279,7 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 92, all with exit code 0 |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 93, all with exit code 0 |
 | Restored databases compared with the writer's own log, row by row | 50 times |
 | Holes found, and rows that had changed | 0 and 0 |
 | Direct writes tried by a machine that may not write there | 37, all refused with 403 |

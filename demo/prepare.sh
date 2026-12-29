@@ -4,6 +4,7 @@
 # It removes what the last demo left, makes or starts akuda-3, installs a new one
 # with the README's own commands, and creates the database demo-shop there. About a
 # minute if akuda-3 exists, 6 minutes if not. --clean stops after the removing.
+# README_BRANCH=next installs that branch in place of main.
 . "$(dirname "$0")/lib.sh"
 say() { printf '\e[1;36m==>\e[0m %s\n' "$*"; }
 stop() { printf '\e[1;31m==>\e[0m %s\n' "$*"; exit 1; }

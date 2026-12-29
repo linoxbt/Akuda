@@ -93,7 +93,7 @@ note "Limits, all in the README:"
 cat <<T
   - The last seconds of writes can be lost, and more during a bulk load.
   - It recovers a database. It is not high availability.
-  - Connections have no TLS yet.
+  - Only a lock on the bucket saves the backups from a stolen bucket key.
 T
 printf '\n  %sgithub.com/linoxbt/Akuda%s\n' "$C$B" "$N"
 sleep 9

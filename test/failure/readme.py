@@ -14,6 +14,7 @@ Answers come from the environment: R2_ENDPOINT, R2_BUCKET, R2_KEY_ID, R2_SECRET.
 README_AT replaces the example time after --at. README_BEFORE_KIT is a command to
 run here before the question about the recovery kit is answered. A password in a
 connection is written to LOG.passwords and shown as [removed].
+README_BRANCH clones that branch in place of main, to test it before it is merged.
 Stops at the first command that fails.
 """
 import os, pty, re, select, subprocess, sys, time
@@ -97,5 +98,8 @@ for item in items:
         if env.get("README_AT") and "--at " in command:
             command = re.sub(r'--at "[^"]*"', f'--at "{env["README_AT"]}"', command)
             say(f"\n(the README's example time is replaced by {env['README_AT']})")
+        if env.get("README_BRANCH", "main") != "main" and "git clone " in command:
+            command = command.replace("git clone ", f"git clone -b {env['README_BRANCH']} ")
+            say(f"\n(NOT AS IN THE README: the branch {env['README_BRANCH']} is cloned, which is not merged yet)")
         run(f"README step {n}" + (f", line {line}" if line else ""), command)
 os.write(fd, b"\x04"); say("\nREADME STEPS DONE")
