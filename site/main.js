@@ -1,4 +1,4 @@
-// Everything that moves on the site, for both pages. The numbers and the output lines
+// Everything that moves on the site, for all of its pages. The numbers and the output lines
 // come from the recordings in evidence/ of https://github.com/linoxbt/Akuda.
 {
   const $ = id => document.getElementById(id), $$ = (s, e = document) => [...e.querySelectorAll(s)];
@@ -20,6 +20,10 @@
   // What comes into view rises once.
   const rise = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rise.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   $$('.rv').forEach(e => rise.observe(e));
+
+  // The menu on small screens closes with Escape, or when something else is used.
+  addEventListener('keydown', e => { if (e.key === 'Escape' && $('menu').open) { $('menu').open = false; $('menu').firstChild.focus(); } });
+  addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').open = false; });
 
   // Copy buttons: data-copy holds the text, or the button copies the block it belongs to.
   for (const b of $$('[data-copy]')) b.onclick = async () => {
@@ -135,23 +139,6 @@
       $('pause').querySelector('path').setAttribute('d', paused ? 'M6 4l8 5-8 5z' : 'M6 4v10M12 4v10');
       wake();
     };
-  }
-
-  const TESTS = [
-    ['F1', 'Kill the uploader half way', 'The files are sent again. 784 of 784 rows restored.', 'f1.txt'],
-    ['F2', 'Fork a database under load', 'The fork is refused with 403. The original restores with 0 rows lost.', 'f2.txt'],
-    ['F3', 'The same, without the guest service', 'The original is just as safe, but one of its writes waited 28.6 s.', 'f3.txt'],
-    ['F4', 'Delete a file from the backups', 'The restore stops and names it. Times before the gap still work.', 'f4.txt'],
-    ['F5', 'Corrupt a file in the backups', 'The restore fails, and nobody can connect to the result.', 'f5.txt'],
-    ['F6', 'Cut the way to the bucket for 5 minutes', 'The database keeps working. 15,979 of 15,979 rows restored.', 'f6.txt'],
-    ['F7', 'Stop the gateway during a restore', 'The restore waits, goes on after 31 s, and loses 0 rows.', 'f7.txt'],
-    ['F8', 'Delete the server and its disk', 'Back on a new server, with 2.79 s of writes lost and no holes.', 'f8-part-2.txt'],
-    ['F9', 'Ask for a time that is not covered', 'Refused, with the times that are. Nothing is made.', 'f9.txt'],
-    ['F10', 'Cut the power, then bring the old server back', 'It can write only to its old archive, never to the new one.', 'f10.txt'],
-  ];
-  if ($('list')) {
-    $('list').innerHTML = TESTS.map(([id, what, got, file]) => `<li><a href="${repo + file}"><i>${id}</i><b>${what}</b><svg aria-hidden="true"><use href="#go"/></svg><span>${got}</span></a></li>`).join('');
-    $('belt').innerHTML = [...TESTS, ...TESTS].map(t => `<span>${ok}${t[1]}</span>`).join('');
   }
 
   // Lines appear one after the other.

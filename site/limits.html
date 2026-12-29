@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Limits - Akuda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="What you can lose with Akuda, who can do what, what is not proven, and what is not built yet.">
+<meta property="og:title" content="Know this before you use Akuda">
+<meta property="og:description" content="What you can lose with Akuda, who can do what, what is not proven, and what is not built yet.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="go" viewBox="0 0 18 18"><path d="M5 13L13 5M6.5 5H13v6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
+  <nav aria-label="Main"><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html" aria-current="page">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html" aria-current="page">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
+</div></header>
+
+<main id="main">
+<div class="band phead"><section class="rail"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="say"><h1 class="rv">Know this <em>before you use it.</em></h1><p class="lead rv" style="--w8:90ms">Akuda is self-hosted Postgres that comes back after its server is gone. It is new, and this page says plainly what it cannot do.</p></div>
+  <div class="fit rv" style="--w8:160ms"><div class="card"><b>It suits you if</b><ul class="tick"><li><svg aria-hidden="true"><use href="#ok"/></svg><span>you run Postgres on a server of your own</span></li><li><svg aria-hidden="true"><use href="#ok"/></svg><span>you can lose the last few seconds of writes</span></li><li><svg aria-hidden="true"><use href="#ok"/></svg><span>you can be offline for some minutes</span></li><li><svg aria-hidden="true"><use href="#ok"/></svg><span>it holds test data, or a project of your own</span></li></ul></div><div class="card no"><b>Choose something else if</b><ul class="tick"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>no confirmed write may ever be lost</span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>the database must stay up when a server dies</span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>clients connect over a public network</span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>the data matters, and Akuda would be its only backup</span></li></ul></div></div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="lose">
+  <div class="head"><h2 class="rv">What you can lose</h2></div>
+  <dl class="limits two"><div class="rv"><dt>The last seconds</dt><dd>Writes that had not reached the bucket are gone: 1.5 to 7.6 seconds in our 8 recorded runs, and 10.7 seconds in one rehearsal.</dd></div><div class="rv"><dt>Minutes, during a bulk load</dt><dd>After loading 5 GB, about 3 GB was not in the bucket yet. It took <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-5/bench-5gb.txt#L24">268 seconds more</a>. Status shows how far behind you are.</dd></div><div class="rv"><dt>Everything, without the kit</dt><dd>If you lose the server and the recovery kit, nobody can read the backups. Keep a copy off the server.</dd></div><div class="rv"><dt>Your uptime</dt><dd>It is recovery, not high availability. The database is down until the restore ends.</dd></div></dl>
+</section></div>
+
+<div class="band"><section class="rail" id="safe">
+  <div class="head"><h2 class="rv">Security</h2><p class="lead rv">Akuda protects your backups from machines, forks and clients. It does not protect them from whoever runs the server.</p></div>
+  <dl class="limits two"><div class="rv"><dt>No TLS yet</dt><dd>Connections are not encrypted. Don&rsquo;t send real data over a public network. Use an SSH tunnel.</dd></div><div class="rv"><dt>The operator can do everything</dt><dd>The server has the bucket&rsquo;s keys, and those keys can delete every backup. There is no lock on the bucket.</dd></div><div class="rv"><dt>Forks know every secret</dt><dd>A fork holds what the original held in memory, the encryption key included. <a href="forks.html#care">How to treat a fork</a></dd></div><div class="rv"><dt>The gateway sets no limits</dt><dd>One machine can fill the bucket, or slow down the archiving of the others.</dd></div></dl>
+</section></div>
+
+<div class="band tint"><section class="rail" id="run">
+  <div class="head"><h2 class="rv">Running it</h2></div>
+  <dl class="limits"><div class="rv"><dt>It sees only its own server</dt><dd>If an old server comes back, its old database runs again. Stop it, so that no app writes to the old copy.</dd></div><div class="rv"><dt>The bucket only grows</dt><dd>There is a full backup every 6 hours, and none is ever deleted. Commands get slower with it.</dd></div><div class="rv"><dt>A fork makes its original wait</dt><dd>0.3 seconds when it is lightly used, up to 11 seconds during a bulk load, and 28.6 seconds in one test.</dd></div><div class="rv"><dt>A failed restore leaves its machine</dt><dd>It keeps the encryption key until you remove it, and the restore cannot go on. Start a new one.</dd></div><div class="rv"><dt>Create can get stuck</dt><dd>If its machine stops at a bad moment, the name stays taken.</dd></div><div class="rv"><dt>Fixed settings</dt><dd><code>shared_buffers</code> stays at 128 MB. Changes are sent every 10 seconds, and full backups are taken every 6 hours.</dd></div></dl>
+</section></div>
+
+<div class="band"><section class="rail" id="open">
+  <div class="head"><h2 class="rv">Not proven, and not built</h2></div>
+  <div class="fit"><div class="rv"><h3>Not proven yet</h3><ul class="dot"><li>Databases over 5 GB</li><li>The loss when a server dies during a bulk load</li><li>A disk that runs completely full</li><li>Connections over the internet</li><li>Servers other than Google Cloud <code>n2-standard-4</code></li></ul></div><div class="rv" style="--w8:90ms"><h3>Not built yet</h3><ul class="dot"><li>Listing or deleting a database or a fork</li><li>Deleting old backups</li><li>Changing a port or a password</li><li>Alerts, and drills on a schedule</li><li>Going on with a restore that was interrupted</li><li>TLS, and incremental backups</li></ul></div></div><p class="note"><a href="https://github.com/linoxbt/Akuda#limits-and-safety">The complete list, with the details</a></p>
+</section></div>
+
+<div class="band next"><a class="rail" href="guide.html"><span>Next</span><b>Guide</b><p>Set up a server, create a database and get it back, step by step.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
+</main>
+<footer class="rail foot">
+  <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
+  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
+  <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How it works - Akuda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How Akuda copies every Postgres change to your own bucket, encrypted, and builds the database again on another server.">
+<meta property="og:title" content="How Akuda works">
+<meta property="og:description" content="How Akuda copies every Postgres change to your own bucket, encrypted, and builds the database again on another server.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="go" viewBox="0 0 18 18"><path d="M5 13L13 5M6.5 5H13v6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
+  <nav aria-label="Main"><a href="how-it-works.html" aria-current="page">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
+</div></header>
+
+<main id="main">
+<div class="band phead"><section class="rail"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="say"><h1 class="rv">Every change leaves the server. <em>So the server can go.</em></h1><p class="lead rv" style="--w8:90ms">Akuda is managed Postgres that you run yourself, on virtax. It copies each change to your own Cloudflare R2 bucket, encrypted, normally within about 10 seconds.</p></div>
+  <div class="flow rv" style="--w8:160ms">
+    <div><b>Your app</b><span>Commits a row, like with any Postgres.</span></div><i class="lane" aria-hidden="true"></i>
+    <div><b>Postgres machine</b><span>Has no internet access. Encrypts every change before it leaves.</span></div><i class="lane" aria-hidden="true"></i>
+    <div><b>Akuda gateway</b><span>Asks virtax who is calling. Only it has the bucket&rsquo;s keys.</span></div><i class="lane" aria-hidden="true"></i>
+    <div class="ok"><b>Your bucket</b><span>The only thing that has to survive.</span></div>
+  </div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="life">
+  <div class="head"><h2 class="rv">The life of a database</h2><p class="lead rv">You need to do something at only three moments.</p></div>
+  <table class="tbl stack rv"><thead><tr><th>Moment</th><th>What happens</th><th>What you do</th></tr></thead><tbody><tr><td>Create</td><td data-l="What happens">Postgres starts in a virtax machine of its own. Akuda writes a <strong>recovery kit</strong>, a small file with the only encryption key, and takes a first backup.</td><td data-l="What you do">Save the kit in a safe place, off the server</td></tr><tr><td>Every day</td><td data-l="What happens">Postgres hands over its log of changes at least every 10 seconds. A full backup follows every 6 hours.</td><td data-l="What you do">Nothing. Run a drill now and then</td></tr><tr><td>The server dies</td><td data-l="What happens">Nothing on it is needed any more. The bucket has the backups, and you have the kit.</td><td data-l="What you do">Set up another server</td></tr><tr><td>Restore</td><td data-l="What happens">One command builds a new machine from the bucket, checks the data and opens the port.</td><td data-l="What you do">Give your app the new address</td></tr></tbody></table>
+</section></div>
+
+<div class="band"><section class="rail" id="restore">
+  <div class="head"><h2 class="rv">What a restore does, in order</h2><p class="lead rv">If a step fails, Akuda stops there and says why. Nobody can connect to data that has not been checked.</p></div>
+  <ol class="order"><li class="rv"><b>Look before anything is made</b><span>Is the time you ask for covered, and is no piece missing? If not, it stops here and says why.</span></li><li class="rv"><b>Make a new machine</b><span>It may read the old archive, and write only to a new one of its own.</span></li><li class="rv"><b>Download and replay</b><span>The last full backup, and then every change up to the target.</span></li><li class="rv"><b>Check every table and index</b><span>Nobody can connect before this has passed.</span></li><li class="rv"><b>Take a first new backup</b><span>So the restored database is protected from its first client on.</span></li><li class="rv"><b>Switch over</b><span>The database&rsquo;s record now points to the new archive. Until here, it was unchanged.</span></li><li class="rv"><b>Open the port</b><span>Your app connects again, with the password that it had.</span></li></ol>
+</section></div>
+
+<div class="band tint"><section class="rail" id="more">
+  <div class="head"><h2 class="rv">For the day something goes wrong, and for the days before</h2></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Examples"></div>
+  <div class="stage rv"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="card sheet" id="sheet" role="tabpanel" tabindex="0" aria-labelledby="m0"><div><pre id="mout"></pre></div><div><ul class="tick" id="mhave"></ul></div></div></div>
+  <p class="note"><a href="guide.html#recipes">More examples in the guide</a></p>
+</section></div>
+
+<div class="band"><section class="rail" id="bucket">
+  <div class="head"><h2 class="rv">What is in your bucket</h2></div>
+  <dl class="limits"><div class="rv"><dt>It holds nothing readable</dt><dd>Backups and changes are encrypted before they leave the database&rsquo;s machine. The key is in your kit, and never in the bucket.</dd></div><div class="rv"><dt>Nothing is written twice</dt><dd>Every upload says &ldquo;only if this does not exist yet&rdquo;. A machine cannot replace a backup, not even its own.</dd></div><div class="rv"><dt>Every archive has one owner</dt><dd>Two records must agree that a machine owns an archive before the gateway lets it write. Machines cannot change them.</dd></div></dl>
+</section></div>
+
+<div class="band tint"><section class="rail" id="virtax">
+  <div class="head"><h2 class="rv">What virtax does</h2><p class="lead rv">Akuda is built on virtax, which runs the machines that the databases live in.</p></div>
+  <table class="tbl stack rv"><thead><tr><th>virtax feature</th><th>What Akuda does with it</th></tr></thead><tbody><tr><td>Machines</td><td>Each database has one of its own, with no internet access</td></tr><tr><td>Disks</td><td>A boot disk copied from one Postgres disk, and a separate data disk</td></tr><tr><td>Networks</td><td>Each database, fork and restore gets a closed network of its own</td></tr><tr><td>Points</td><td>A fork starts from a point: the memory and the disks of the running database</td></tr><tr><td>Host service</td><td>The gateway. It asks virtax which machine is calling, so there is no password to steal</td></tr><tr><td>Guest service</td><td>Takes the scheduled backups, and runs hooks before a capture and after a fork wakes</td></tr></tbody></table><p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Read the full design</a></p>
+</section></div>
+
+<div class="band next"><a class="rail" href="forks.html"><span>Next</span><b>Forks</b><p>Copy a running database to test on, without risking its backups.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
+</main>
+<footer class="rail foot">
+  <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
+  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
+  <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
