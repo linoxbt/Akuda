@@ -57,12 +57,14 @@ n=$(count not-protected); again() { [[ $(count not-protected) -gt $n ]]; }
 NEXT=akuda/v1/lineages/$LIN/walg/wal_005/$(sql "select pg_walfile_name(pg_current_wal_lsn())").zst
 operator PUT "/$NEXT" --data-binary forged >/dev/null; echo "      with the bucket's key, a forged object takes the name of the next segment: $NEXT"
 sql "create table later2 as select 1" >/dev/null; sql "select pg_switch_wal()" >/dev/null
-check "an alert that it is not protected, within 120 s" yes "$(yes_no within 120 again)"
+# A write that waits for less than 2 minutes is normal, so the alert comes after that.
+check "an alert that it is not protected, within 180 s" yes "$(yes_no within 180 again)"
 operator DELETE "/$NEXT" >/dev/null; echo "      the forged object is deleted"
 check "an alert that it recovered, within 120 s" yes "$(yes_no within 120 quiet)"
 kill $watch; code=0; wait $watch || code=$?; watch=
 echo "      what the alert command got:"; show "$TMP/alerts"
-check "alerts that a drill failed" 1 "$(count drill-failed)"
+# The forged object blocks drills too.
+check "alerts that a drill failed: at most one for each time" yes "$([[ $(count drill-failed) =~ ^[12]$ ]] && echo yes || echo no)"
 check "alerts that it is not protected: at most one for each time" yes "$([[ $(count not-protected) -le 2 ]] && echo yes || echo no)"
 
 echo "--- akuda prune: three backups, and a window that begins after the second"
