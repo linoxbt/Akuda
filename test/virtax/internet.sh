@@ -16,12 +16,12 @@ rules >"$TMP/rules.before"
 echo "      server akuda-1, public address $HERE. Client akuda-3, public address $THERE, $(there 'psql --version')"
 
 echo "\$ AKUDA_PUBLIC_ADDRESS=$HERE akuda create $NAME --from $THERE/32"
-AKUDA_PUBLIC_ADDRESS=$HERE bin/akuda create "$NAME" --disk 5G --from "$THERE/32" --kit "$KIT" --kit-saved --cert "$TMP/shop.crt" --json >"$TMP/create.out" 2>"$TMP/create.err" || { show "$TMP/create.err"; exit 1; }
+AKUDA_PUBLIC_ADDRESS=$HERE bin/akuda create "$NAME" --disk 5G --from "$THERE/32" --kit "$KIT" --kit-saved --json >"$TMP/create.out" 2>"$TMP/create.err" || { show "$TMP/create.err"; exit 1; }
 shop_is "$TMP/create.out"
 LINE=$(jq -r .url "$TMP/create.out") PORT=$(jq -r .port.port "$TMP/create.out")
 hide() { sed "s/$PASSWORD/[removed]/g"; }
 echo "      the line that akuda printed: $(hide <<<"$LINE")"
-there 'cat >shop.crt' <"$TMP/shop.crt"
+there 'cat >shop.crt' <"$(jq -r .root_certificate "$TMP/create.out")"
 LINE=$(sed -E "s|sslrootcert=[^&]*|sslrootcert=shop.crt|" <<<"$LINE")
 psql_there() { local c=0; printf '%s\n' "$1" | there "read -r l; PGCONNECT_TIMEOUT=6 psql \"\$l\" -v ON_ERROR_STOP=1 -XAtqc \"$2\" 2>&1" | hide >"$TMP/said" || c=$?; return $c; }
 silent() { psql_there "$LINE" "select 1" && return 1; grep -q 'timeout expired' "$TMP/said"; }
