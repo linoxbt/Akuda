@@ -36,6 +36,7 @@ build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f1
 | 4 | Forks and drills | ✅ Complete |
 | 5 | Clean server, benchmarks | ✅ Complete |
 | 6 | Fixes after an audit, and every test again on the fixed build | ✅ Complete |
+| 7 | Fewer limits: TLS is done. Locks, a second copy, alerts and `prune` are next | 🚧 In progress |
 
 ## Failure tests
 
@@ -58,6 +59,7 @@ build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f1
 | --- | --- | --- | --- |
 | Backup without keys | A machine with no internet access archives to R2 and never holds the bucket keys | ✅ Pass | [output](phase-4/phase1-again.txt) |
 | A client's role | The user `app` owns its database and is no superuser: it cannot run programs, read the encryption key or write archive files, also in a fork and after a restore. On the build before the fixes [the same test fails](phase-6/earlier/client-before-the-fixes.txt) | ✅ Pass | [output](phase-6/client.txt) |
+| TLS | From a second server: the printed line connects with TLS 1.3. No TLS, somebody else's certificate, a wrong name and the fork's port are refused. A recording of 27 packets holds none of the text. The same root certificate works after a restart and a restore. On the build before [the same test fails](phase-7/tls-before.txt) | ✅ Pass | [output](phase-7/tls.txt) |
 | `akuda restore` | `--latest` and `--at` both work. A wrong key or a wrong time fails and changes nothing. Beside a running original it refuses, unless `--replace` is given | ✅ Pass | [output](phase-6/phase2.txt) |
 | `akuda create`, kit, `status` | Goes on after two `kill -9`, never overwrites a kit, tells PROTECTED, LAGGING and UNPROTECTED apart. `--from` or `--public` must be given, and `--replace` under a writing client lost 0 rows | ✅ Pass | [output](phase-6/create.txt) |
 | `akuda drill`, `backup` | A drill restores, checks and removes itself, and can only read. Scheduled backups work | ✅ Pass | [output](phase-6/drill.txt) |
@@ -150,6 +152,8 @@ In Phase 6, on 28 December:
 | `make verify`, 09:12, [output](phase-6/earlier/make-verify-failed-race-in-a-test.txt) | The race detector found that new tests changed their fake bucket while it was in use. Akuda itself was not involved | The tests take the lock |
 | Before and after, 09:17, [output](phase-6/earlier/before-fixes-failed-unfinished-recordings.txt) | The test of `make evidence` also read recordings that were not finished | It reads only committed ones |
 | F8, 09:51, [part 1](phase-6/earlier/f8-part-1-failed-objects-of-stopped-tests.txt), [part 2](phase-6/earlier/f8-part-2-of-the-failed-part-1.txt) | The bucket was not empty before the test: two tests that had been stopped by hand at 09:16 had left 14 objects. The recovery itself worked, with 3.80 s lost and 0 holes | The objects are deleted. All of F8 was run again |
+| Phase 7, create, [output](phase-7/earlier/create.txt) | The test wanted a recovery kit without the new key for certificates | The test wants it now |
+| Phase 7, Phase 2 restore, [output](phase-7/earlier/phase2.txt) | It counts the `vx` log followers on the whole server, and three other tests ran beside it | It runs alone, and none was left |
 
 ## All outputs
 
@@ -160,6 +164,7 @@ In Phase 6, on 28 December:
 - **Phase 4:** the outputs linked above, the [boot disk](phase-4/boot-disk.txt), and the [rehearsal of F10 on one server](phase-4/f10-rehearsal.txt), which does not count
 - **Phase 5:** F8, [part 1](phase-5/f8-part-1.txt) and [part 2](phase-5/f8-part-2.txt), the benchmarks and the port test linked above, and the [boot disk](phase-5/boot-disk.txt)
 - **Phase 6:** the outputs linked above, and the [boot disk](phase-6/boot-disk.txt). The older passes of Phases 3 to 5 are kept
+- **Phase 7, TLS:** [TLS](phase-7/tls.txt), [before it](phase-7/tls-before.txt), [client](phase-7/client.txt), [create](phase-7/create.txt), [drill](phase-7/drill.txt), [restore](phase-7/phase2.txt), [port](phase-7/port.txt), [F2](phase-7/f2.txt), [F3](phase-7/f3.txt), [make verify](phase-7/make-verify.txt)
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is

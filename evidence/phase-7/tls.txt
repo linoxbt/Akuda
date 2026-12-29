@@ -1,0 +1,88 @@
+test:         TLS from a second server: connects, refuses, and shows nothing on the wire
+command:      test/virtax/tls.sh akuda-3
+directory:    the root of the repo
+commit:       33780f2632caa81abe1bc5359eeb80e970fdd6c0
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 99fd704e19c0, sha256 59b1388a7196bbee..., as it runs on the server
+akuda:        commit 33780f2632ca, sha256 b134c80d38645939...
+akuda-wal:    commit 33780f2632ca, sha256 c746d467e94da2fd...
+akuda-guest:  commit 33780f2632ca, sha256 b673d6e2399544e3...
+writer:       commit 33780f2632ca, sha256 791d10e6708cd353...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-29T10:16:09.711Z
+=== output, stdout and stderr
+      the client: akuda-3, 10.132.0.13, psql (PostgreSQL) 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+--- database tls-24858-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create tls-24858-shop --disk 5G --from 10.132.0.13/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB0MSRFAYZEK1CCCFRR2MV0Q, machine mch_8cc1c670a0aa1484a5a5, lineage lin_01MB0MSRP1VMW66ZHX9V94QWX5, 18.7 s
+ok    programs and settings in the machine are those of this build: yes
+      the connection line: postgres://app:[removed]@10.132.0.2:32234/app?sslmode=verify-full&sslrootcert=tls-24858-shop.crt
+--- the line that akuda create printed
+ok    psql "LINE" on akuda-3: 0
+      TLS is TLSv1.3 with TLS_AES_256_GCM_SHA384
+ok    it is encrypted: yes
+--- what must be refused, each with the right password
+ok    a client without TLS: refused
+      psql: error: connection to server at "10.132.0.2", port 32234 failed: FATAL:  pg_hba.conf rejects connection for host "10.132.0.13", user "app", database "app", no encryption
+ok    the root certificate of somebody else, with the same name in it: refused
+      psql: error: connection to server at "10.132.0.2", port 32234 failed: SSL error: certificate verify failed
+ok    the right root certificate, but a name that is not in the server's certificate: refused
+      psql: error: connection to server at "10.132.0.2", port 32234 failed: server certificate for "10.132.0.2" (and 1 other name) does not match host name "db.example"
+--- what somebody sees who records the packets on the way
+ok    rows written and read during the capture: 0
+      1000
+      akudaplaintextFFV59WWG3WC20P1MQHGVQ6SP
+      27 packets, 6989 bytes
+ok    it recorded this connection: packets to and from port 32234, more than 10: yes
+ok    the text of the rows in the packets: 0
+ok    words of the statements: 0
+ok    the login: its method or its user and database: 0
+--- a fork has a key, a certificate and an authority of its own
+ok    the fork's own line: 0
+      TLS is TLSv1.3 with TLS_AES_256_GCM_SHA384
+ok    it is encrypted: yes
+ok    the fork, by a client that has the database's root certificate: refused
+      psql: error: connection to server at "10.132.0.2", port 30682 failed: SSL error: certificate verify failed
+ok    the database, by a client that has the fork's root certificate: refused
+      psql: error: connection to server at "10.132.0.2", port 32234 failed: SSL error: certificate verify failed
+      hash of the key of the database: 69a7abbd7e81b351, of the fork: b63077136c5bee6d
+ok    the keys differ: yes
+ok    the authority's key in either machine: 0
+--- the first line still works after a restart of the machine
+ok    the same line: 0
+      TLS is TLSv1.3 with TLS_AES_256_GCM_SHA384
+ok    it is encrypted: yes
+ok    a segment is archived: yes
+ok    certificates or keys in the backups' file names: 0
+--- and after a restore, with the root certificate that the client has
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest: 0
+      $ akuda restore tls-24858-shop --kit kit.json --name tls-24858-latest --from 10.132.0.13/32 --latest
+      lin_01MB0MSRP1VMW66ZHX9V94QWX5 can be restored to 2026-12-29T10:16:29Z to 2026-12-29T10:17:08Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000008
+      Akuda sees only this server, not originals on other servers. If tls-24858-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_dbbd843188f268741326 will own lin_01MB0MVHC6MASSSB4CJQJXXWB8
+      recovery has ended after 23 s, verifying
+      verified, taking the first base backup into lin_01MB0MVHC6MASSSB4CJQJXXWB8
+      restored tls-24858-shop on machine mch_dbbd843188f268741326, lineage lin_01MB0MVHC6MASSSB4CJQJXXWB8
+      last commit: 2026-12-29T10:17:06.94483Z
+      recovery 23.0 s, verification 0.7 s, first backup 4.4 s, total 28.4 s
+      callers:     10.132.0.13/32
+      connection:  postgres://app@10.132.0.2:32234/app?sslmode=verify-full&sslrootcert=tls-24858-shop.crt, with the password it had
+      certificate: clients go on with the root certificate they have. It is in /tmp/tmp.yOA0tJU4Q9/tls-24858-shop.crt too
+ok    the same line: 0
+      TLS is TLSv1.3 with TLS_AES_256_GCM_SHA384
+ok    it is encrypted: yes
+ok    its rows are there: 1000
+ok    a client without TLS: refused
+      psql: error: connection to server at "10.132.0.2", port 32234 failed: FATAL:  pg_hba.conf rejects connection for host "10.132.0.13", user "app", database "app", no encryption
+TLS PASS
+removed: 31 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-29T10:17:43.504Z
+exit code:    0

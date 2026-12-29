@@ -222,6 +222,8 @@ bin/akuda drill shop --kit shop.recovery.json
 
 The connection is for the role `app`, which owns the database `app` and has no other right. The superuser stays inside the machine, for Akuda itself.
 
+Connections from the network must use TLS. The connection line ends in `sslmode=verify-full&sslrootcert=shop.crt`, so that a client also checks that it reached this database. **Give clients a copy of `shop.crt`**, in the folder they run in, or with its path in the line. It is no secret, and stays the same after a restore. A fork has [one of its own](evidence/phase-7/tls.txt).
+
 **Copy `shop.recovery.json` off the server.** It holds the encryption key, and without
 it the backups cannot be read.
 
@@ -268,12 +270,12 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 67, all with exit code 0 |
-| Restored databases compared with the writer's own log, row by row | 31 times |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 77, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 36 times |
 | Holes found, and rows that had changed | 0 and 0 |
-| Direct writes tried by a machine that may not write there | 17, all refused with 403 |
-| Older and failed runs that are kept, with what fixed them | 35 |
-| Last recorded | 2026-12-28 |
+| Direct writes tried by a machine that may not write there | 22, all refused with 403 |
+| Older and failed runs that are kept, with what fixed them | 37 |
+| Last recorded | 2026-12-29 |
 <!-- evidence:end -->
 
 Also in the record, as it happened:
@@ -300,6 +302,7 @@ On a server that is set up as above, after `. ~/akuda-env.sh`. The tests make th
 | F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
 | F9 | A time outside the window is asked for | [Pass](evidence/phase-6/f9.txt): refused, with the window | `test/failure/f9.sh` |
 | F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-6/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
+| TLS | From a second server: no TLS, a wrong certificate, a wrong name, and a recording of the network packets | [Pass](evidence/phase-7/tls.txt), and [fails on the build before](evidence/phase-7/tls-before.txt) | `make virtax-tls SERVER=HOST` |
 | Drill | A test restore that removes itself | [Pass](evidence/phase-6/drill.txt) | `make virtax-drill` |
 
 F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and somebody to start it again. The first lines of both scripts say what they expect. [How the evidence is recorded](evidence/METHOD.md) is written down too.
@@ -311,10 +314,10 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
-- **Connections have no TLS**, so do not send real data over a public network.
-- **A fork can read everything that its parent held at that moment**, including the encryption key, the passwords of other roles and data in memory. Its programs also share the original's random state, so restart anything that makes keys or tokens.
+- **TLS certificates cannot be renewed.** Every connection from the network is encrypted, clients check that they reached the right database, and anything else is [refused](evidence/phase-7/tls.txt). A certificate lasts 10 years, and only a restore makes a new one. Whoever has the recovery kit can sign for the database. The passwords are as safe as the place where you keep the connection line.
+- **A fork can read everything that its parent held at that moment**, including the encryption key, the private key of its TLS certificate, the passwords of other roles and data in memory. It gets a certificate of its own, but somebody who takes over a fork and can redirect your clients' traffic could pose as the parent. Its programs also share the original's random state, so restart anything that makes keys or tokens.
 - **A fork makes its parent wait**: 0.3 s for the longest commit under light load, up to 1.2 s under `pgbench`, and [up to 11 s during a bulk load](RESULTS.md#forks), which alone can cause that. With two tests at once it was 15.1 s in one run of F3 and [**28.6 s**](evidence/phase-6/f3.txt#L37) in the last one: long enough for a client to give up. Akuda does not warn before it forks a busy database.
-- **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand.
+- **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand. **Databases made before 29 December 2026 have no TLS**: a restore with `--replace` gives them one, and until then `akuda fork` cannot fork them.
 - **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys, and those keys can delete every backup. There is no lock on the bucket that would prevent it. Akuda protects against machines, forks and clients, not against its operator or a stolen key.
 - **The gateway sets no limits.** One machine can fill the bucket, or slow down the archiving of the others.
 - **The bucket only grows, and commands get slower with it.** Every backup is a full one, every 6 hours, and none is deleted. `status`, `create` and `restore` read the whole list of archived WAL. For a database that writes all the time that is, calculated and not measured, 14 requests after a day, 381 after 30 days and about 4,600 after a year. An idle database costs about 23,000 reads a day, also calculated.
@@ -325,9 +328,9 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
 - **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
 
-**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-6/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
+**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, the port over the internet ([another server in the same network](evidence/phase-7/port.txt) works, and only if it is on the list), and servers other than Google Cloud `n2-standard-4`.
 
-**Not built yet:** commands to list or delete a database or a fork, to delete old backups (`prune`), to check a server (`doctor`), and to change a port or a password. Alerts and drills on a schedule. Resuming a restore. TLS. A lock on the bucket. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
+**Not built yet:** commands to list or delete a database or a fork, to delete old backups (`prune`), to check a server (`doctor`), and to change a port or a password. Alerts and drills on a schedule. Resuming a restore. A lock on the bucket. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
 
 ## Tech stack and layout
 

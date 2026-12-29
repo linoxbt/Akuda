@@ -60,7 +60,7 @@ SHAPES = {
     "JWT": rb"\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}",
     "Google key": rb"\bAIza[0-9A-Za-z_-]{35}",
     "R2 account in a URL": rb"[0-9a-f]{32}\.r2\.cloudflarestorage",
-    "password in a URL": rb"://[^/\s:@\"'$<{%]+:[^/\s:@\"'$<{%]{6,}@",
+    "password in a URL": rb"://[^/\s:@\"'$<{%]+:(?!PASSWORD@)[^/\s:@\"'$<{%]{6,}@",
     "consumer email address": rb"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton)[a-z.]*\.[a-z]+",
 }
 
