@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Akuda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Self-hosted managed Postgres on virtax. Every change goes to your own Cloudflare R2 bucket, encrypted. When the server dies, one command brings the database back on another one.">
+<meta property="og:title" content="Akuda: lose the server, keep the database">
+<meta property="og:description" content="Self-hosted managed Postgres on virtax, with encrypted backups in your own bucket and a one-command restore.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="go" viewBox="0 0 18 18"><path d="M5 13L13 5M6.5 5H13v6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#forks">Forks</a><a href="#tests">Tests</a><a href="#limits">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a></div>
+</div></header>
+
+<main id="main">
+<div class="band hero"><section class="rail">
+  <div class="say">
+    <button class="chip rv" type="button" data-copy="git clone https://github.com/linoxbt/Akuda.git"><i>$</i> git clone linoxbt/Akuda <span>Copy</span></button>
+    <h1 class="rv" style="--w8:80ms">Lose the server. <em>Keep the database.</em></h1>
+    <p class="lead rv" style="--w8:180ms">Akuda is managed Postgres that you run yourself, on virtax. It sends every change to your own Cloudflare R2 bucket, encrypted. When the server dies, one command brings the database back on another one.</p>
+    <div class="row rv" style="--w8:260ms"><a class="btn dark" href="guide.html">Quick start</a><a class="btn" href="https://youtu.be/9uapHNQnhT4">Watch the demo (2:35)</a></div>
+  </div>
+  <div class="stage rv" style="--w8:220ms">
+    <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="card">
+      <div class="cmd"><b id="cmd">akuda restore shop --latest</b><button class="icon" id="pause" type="button" aria-label="Pause the animations" aria-pressed="false"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 4v10M12 4v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <canvas class="sim" id="sim" role="img" aria-label="Squares that stand for database rows. They fill a server, are copied to a bucket, are lost with the server, and come back on a new one."></canvas>
+      <p id="told"><b>9,325 of 9,699 rows are back.</b> The last 374, or 2.79 seconds, are lost. There are no holes before them.</p>
+      <div class="stages" role="group" aria-label="Stages of the test"><button type="button" aria-pressed="false">Write<i></i></button><button type="button" aria-pressed="false">Back up<i></i></button><button type="button" aria-pressed="false">Lose<i></i></button><button type="button" aria-pressed="true">Restore<i></i></button></div>
+    </div>
+    <p class="src">A replay of <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f8-part-2.txt#L348">a recorded test</a>. Each square is about 81 rows.</p>
+  </div>
+</section></div>
+
+<div class="band strip"><section class="rail" aria-label="Failure tests that passed"><p>Broken on purpose, on real servers. All 10 tests passed.</p><div class="belt" id="belt" aria-hidden="true"></div></section></div>
+
+<div class="band tint"><section class="rail" id="how">
+  <div class="head"><h2 class="rv">Four commands, from a new database to a recovered one</h2><p class="lead rv">This is recorded output from the test above. Long IDs and lines are shortened.</p></div>
+  <div class="how">
+    <div class="steps" id="steps" role="tablist" aria-label="Commands"></div>
+    <div class="stage rv"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="card win" id="win" role="tabpanel" tabindex="0" aria-labelledby="s0"><div class="wbar"><u></u><u></u><u></u><span id="where"></span><a id="full" href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f8-part-1.txt#L29">Full output</a></div>
+      <div class="panes"><pre id="out"></pre><div class="done"><p>What you have now</p><ul id="have"></ul></div></div></div>
+    </div>
+  </div>
+</section></div>
+
+<div class="band"><section class="rail" id="proof">
+  <div class="head"><h2 class="rv">From no server at all to a checked database in 4 minutes 9 seconds</h2><p class="lead rv">Google Cloud deleted the server and its disk while a client was writing. Then we asked for a new, empty one and pasted this project's README into it, word for word.</p></div>
+  <div class="time grow rv" role="img" aria-label="41 seconds for a new server, 176 seconds to install virtax and Akuda, 32 seconds to restore">
+    <div style="flex:41 1 0"><i></i><b>41 s</b><span>New server</span></div><div style="flex:176 1 0"><i></i><b>176 s</b><span>Install virtax and Akuda</span></div><div class="hit" style="flex:32 1 0"><i></i><b>32 s</b><span>Restore</span></div>
+  </div>
+  <p class="note rv">If virtax and Akuda are already on another server, only the last part is left. Read <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f8-part-1.txt#L77">the loss</a> and <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f8-part-2.txt#L416">the recovery</a>.</p>
+  <div class="facts"><p class="rv"><b class="num">10 of 10</b>failure tests passed, with a real bucket</p><p class="rv" style="--w8:90ms"><b class="num">1.5 to 7.6 s</b>of small writes lost when a database was destroyed, in 8 recorded runs</p><p class="rv" style="--w8:180ms"><b class="num">0 holes</b>in 31 restored databases, compared with the client's own log</p></div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="forks">
+  <div class="head"><h2 class="rv">Fork a live database without risking its backups</h2><p class="lead rv">A fork is a full copy, memory included. It wakes up believing that it is the original, and one wrong file from it could ruin a restore. So Akuda never asks the machine who it is. It asks virtax.</p></div>
+  <div class="stage rv"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="gate">
+    <div class="a"><b>Original</b><code>mch_3d4909…</code><span>writes its backups</span></div><i class="i1" aria-hidden="true"></i>
+    <div class="gw"><b>Akuda gateway</b><span>The only way from a machine to the bucket. It asks virtax for the caller's machine ID on every request.</span></div><i class="i3" aria-hidden="true"></i>
+    <div class="c ok"><b class="code">200</b><span>stored in the bucket</span></div>
+    <div class="b"><b>Fork</b><code>mch_d58c47…</code><span>tries the same, with the same key</span></div><i class="i2 no" aria-hidden="true"></i>
+    <i class="i4 stop" aria-hidden="true"><svg viewBox="0 0 26 26"><path d="M6 6l14 14M20 6L6 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></i>
+    <div class="d no"><b class="code">403</b><span>refused: not its archive</span></div>
+  </div></div>
+  <ul class="three"><li class="rv"><b>No password to steal</b>The bucket's keys never enter a database machine.</li><li class="rv" style="--w8:90ms"><b>Nothing is overwritten</b>No machine can replace or delete a backup, not even its own.</li><li class="rv" style="--w8:180ms"><b>Old servers stay harmless</b>One that comes back after a restore can write only to its old archive. <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f2.txt#L47">See the fork test</a></li></ul>
+</section></div>
+
+<div class="band"><section class="rail" id="more">
+  <div class="head"><h2 class="rv">For the day something goes wrong, and for the days before</h2></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Examples"></div>
+  <div class="stage rv"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="card sheet" id="sheet" role="tabpanel" tabindex="0" aria-labelledby="m0"><div><pre id="mout"></pre></div><div><ul class="tick" id="mhave"></ul></div></div></div>
+  <p class="note"><a href="guide.html#recipes">More examples in the guide</a></p>
+</section></div>
+
+<div class="band tint"><section class="rail" id="tests">
+  <div class="head"><h2 class="rv">We broke it ten ways, on purpose</h2><p class="lead rv">Each test ran on real virtax servers with a real R2 bucket. Every result opens the full output, and the runs that failed are kept too.</p></div>
+  <ol class="tests" id="list"></ol>
+</section></div>
+
+<div class="band"><section class="rail" id="speed">
+  <div class="head"><h2 class="rv">How long a restore takes</h2><p class="lead rv">From the command to an open port, including the checks and a first new backup. Measured with 1 CPU and 1 GB of memory.</p></div>
+  <div class="bars grow rv"><div><span>A few thousand rows</span><i style="--w:24.7%"></i><b>20 to 37 s</b></div><div><span>1 GB</span><i style="--w:36.7%"></i><b>55 s</b></div><div><span>5 GB</span><i style="--w:100%"></i><b>2 min 30 s</b></div></div>
+  <p class="note rv">Sending every change to the bucket costs about 6% of pgbench throughput. The 1 GB and 5 GB runs used an earlier build. <a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">All benchmarks, slow ones included</a></p>
+</section></div>
+
+<div class="band tint"><section class="rail" id="limits">
+  <div class="head"><h2 class="rv">Know this before you use it</h2><p class="lead rv">Akuda is new. It suits test data and projects that can lose a few seconds, not data that you can't afford to lose.</p></div>
+  <dl class="limits">
+    <div class="rv"><dt>The last seconds are lost</dt><dd>Usually under 10 seconds of small writes. During a bulk load it can be minutes, and status shows how far behind you are.</dd></div>
+    <div class="rv"><dt>It is recovery, not high availability</dt><dd>The database is down until the restore ends.</dd></div>
+    <div class="rv"><dt>Keep the recovery kit off the server</dt><dd>If you lose both, nobody can read the backups.</dd></div>
+    <div class="rv"><dt>Connections have no TLS yet</dt><dd>Don't send real data over a public network.</dd></div>
+    <div class="rv"><dt>Old backups are not deleted yet</dt><dd>The bucket only grows, with a full backup every 6 hours.</dd></div>
+    <div class="rv"><dt>A fork makes its parent wait</dt><dd>In one test under load, a single write waited 28.6 seconds.</dd></div>
+  </dl>
+  <p class="note"><a href="https://github.com/linoxbt/Akuda#limits-and-safety">All limits, and what is not built yet</a></p>
+</section></div>
+
+<div class="band end"><section class="rail">
+  <div class="say"><h2 class="rv">Rehearse the worst day <em>before it comes.</em></h2><p class="lead rv">The guide takes you from an empty server to a protected database, and through your first restore.</p><div class="row rv"><a class="btn dark" href="guide.html">Open the guide</a><a class="btn" href="https://github.com/linoxbt/Akuda#check-it-yourself-no-server-no-keys">Check the results yourself</a></div></div>
+  <div class="stage"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><canvas id="wave" aria-hidden="true"></canvas></div>
+</section></div>
+</main>
+<footer class="rail foot">
+  <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
+  <nav aria-label="Guide"><b>Guide</b><a href="guide.html#setup">Set up</a><a href="guide.html#recover">Recover</a><a href="guide.html#recipes">Examples</a><a href="guide.html#trouble">Troubleshooting</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
+  <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>

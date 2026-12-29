@@ -6,7 +6,7 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It s
 
 **What that looks like:** on 27 December 2026 we had Google Cloud delete a server, disk and all, while a client was writing to its database. Then we asked for a new, empty server and followed this README on it, word for word. **4 minutes and 41 seconds** later the database was back and checked: 9,889 of 10,067 confirmed rows, the last **1.45 seconds** lost, and **no holes** ([the loss](evidence/phase-5/f8-part-1.txt#L77), [the recovery](evidence/phase-5/f8-part-2.txt#L410)).
 
-**Every result:** [scorecard](evidence/README.md) · **How fast it is:** [RESULTS.md](RESULTS.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
+**Website and full guide:** [akuda-postgres.netlify.app](https://akuda-postgres.netlify.app) · **Every result:** [scorecard](evidence/README.md) · **How fast it is:** [RESULTS.md](RESULTS.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
 
 ## What it has done so far
 
@@ -344,6 +344,7 @@ Go 1.27, one module. Third-party: virtax 0.1.23 runs the machines, Postgres 17.1
 | [spike/](spike) | The first checks of what virtax can do |
 | [scripts/](scripts) | The check behind `make evidence`, and the pictures above, drawn from the recordings |
 | [docs/](docs) | The design, and the pictures |
+| [site/](site) | The website and the guide, as plain files without a build step |
 | [demo/](demo) | A real server deleted and its database restored, as one script to watch or record |
 
 ## Licence
