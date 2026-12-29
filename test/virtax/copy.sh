@@ -54,11 +54,11 @@ operator PUT "/$VICTIM" --data-binary "@$TMP/victim" >/dev/null; echo "      put
 quiet() { [[ $(count recovered) == $(($(count drill-failed) + $(count not-protected))) ]]; }
 check "an alert that it recovered from each, within 120 s" yes "$(yes_no within 120 quiet)"
 n=$(count not-protected); again() { [[ $(count not-protected) -gt $n ]]; }
-operator GET "/akuda/v1/machines/$M.json" -o "$TMP/machine"; operator DELETE "/akuda/v1/machines/$M.json" >/dev/null
-echo "      the machine's record is deleted, so the gateway refuses its archiving"
+NEXT=akuda/v1/lineages/$LIN/walg/wal_005/$(sql "select pg_walfile_name(pg_current_wal_lsn())").zst
+operator PUT "/$NEXT" --data-binary forged >/dev/null; echo "      with the bucket's key, a forged object takes the name of the next segment: $NEXT"
 sql "create table later2 as select 1" >/dev/null; sql "select pg_switch_wal()" >/dev/null
 check "an alert that it is not protected, within 120 s" yes "$(yes_no within 120 again)"
-operator PUT "/akuda/v1/machines/$M.json" --data-binary "@$TMP/machine" >/dev/null; echo "      put back"
+operator DELETE "/$NEXT" >/dev/null; echo "      the forged object is deleted"
 check "an alert that it recovered, within 120 s" yes "$(yes_no within 120 quiet)"
 kill $watch; code=0; wait $watch || code=$?; watch=
 echo "      what the alert command got:"; show "$TMP/alerts"

@@ -65,6 +65,12 @@ check "its port leads to it, and lets in" "$F $ONLY_ME" "$(port_of "$(jq -r .for
 echo "--- the fork tries to write to the parent's archive"
 if [[ $GUEST == off ]]; then
   refused() { [[ $(gateway_log "\"$F\"" | grep -c '"decision":"refuse"') -gt 0 ]]; }
+  # An upload that was under way in the parent hangs in the fork, for up to 10 minutes,
+  # because its connection stayed with the parent. The guest service would end it.
+  if ! within 20 refused && in_machine "$F" -- pgrep -f 'akuda-wal push' >/dev/null; then
+    echo "      the fork woke with an upload under way, which hangs. It is ended, so that the archiver tries again"
+    in_machine "$F" -- pkill -f 'wal-g wal-push|akuda-wal push' || true
+  fi
   check "its own archiver is refused by the gateway" yes "$(yes_no within 60 refused)"
   check "Postgres in the fork counts failures" t "$(on "$F" "select failed_count > 0 from pg_stat_archiver")"
 fi

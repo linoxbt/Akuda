@@ -522,7 +522,7 @@ The file is on the data disk but outside `PGDATA`, so it survives a restart and 
 
 - `meta.json` also holds the database's name and size. `current.json` is a new object, written once when a lineage becomes current. Both are signed with a key derived from the encryption key, which is in the recovery kit and never in the bucket. A restore, a drill and `prune` read the database's history from the signed records. A changed, forged or missing `databases/<id>.json` is reported and not believed.
 - A forged backup or WAL segment does not decrypt, but it can stand in the way of a restore. `restore --at TIME --stored-before TIME` leaves out whatever the bucket got after that time. R2 sets that time, not the writer.
-- It can still stop new archiving, by taking the names of coming segments or by removing the machine's record. `akuda status` then says LAGGING, and `akuda watch` alerts.
+- It can still stop new archiving, by taking the names of coming segments or, once the gateway has restarted, by removing the machine's record. `akuda status` then says LAGGING, and `akuda watch` alerts.
 
 A database from before this has no signed records. Its record is used as it is, and Akuda says so.
 
