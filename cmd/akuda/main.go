@@ -8,10 +8,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"os/signal"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -27,7 +29,7 @@ const usage = `usage:
   akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
   akuda status NAME [--json]
   akuda backup NAME [--json]
-  akuda fork NAME --name FORK (--from CIDR... | --public) [--json]
+  akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
   akuda drill NAME --kit FILE [--at TIME] [--json]
   akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
   akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
@@ -41,7 +43,11 @@ The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
 R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
 AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
 cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
-address in connection strings, if callers use another one than virtax knows.`
+address in connection strings and certificates, if callers use another one than virtax
+knows.
+
+A connection string names a file NAME.crt, which create, restore and fork write. Clients
+need a copy of it to check that they have reached the right database.`
 
 // Exit codes. Those up to 7 follow vx.
 const (
@@ -147,16 +153,29 @@ func gatewayURL() string {
 	return url
 }
 
+// host is where callers reach a public port.
+func host(p vx.Port) string {
+	if name := os.Getenv("AKUDA_PUBLIC_ADDRESS"); name != "" {
+		return name
+	}
+	return p.Address
+}
+
+// writeRoot writes the certificate that clients need. It is no secret, and can be made
+// again from the kit, so it may replace an older one.
+func writeRoot(file string, root []byte) error {
+	if err := os.WriteFile(file, root, 0o644); err != nil {
+		return fmt.Errorf("the root certificate for clients: %w", err)
+	}
+	return nil
+}
+
 // address is where callers reach a public port, or "" if there is none.
 func address(p vx.Port) string {
 	if p.ID == "" {
 		return ""
 	}
-	host := os.Getenv("AKUDA_PUBLIC_ADDRESS")
-	if host == "" {
-		host = p.Address
-	}
-	return fmt.Sprintf("%s:%d", host, p.Port)
+	return net.JoinHostPort(host(p), strconv.Itoa(p.Port))
 }
 
 func printJSON(value any) { json.NewEncoder(os.Stdout).Encode(value) }

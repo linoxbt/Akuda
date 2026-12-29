@@ -367,22 +367,28 @@ func parsePort(raw []byte) (Port, error) {
 	return p, nil
 }
 
+func (c *cli) ReservePort(ctx context.Context, db, name string, from []string) (Port, error) {
+	port, err := c.FindPort(ctx, db)
+	if err != nil || port.ID != "" {
+		return port, err
+	}
+	args := []string{"port", "allocate", "ports", "tcp", "--json", "--name", name, "--label", databaseLabel + "=" + db}
+	for _, block := range from {
+		args = append(args, "--from", block)
+	}
+	_, failed := c.run(ctx, "", args...)
+	// Look also if it failed, because it may still have been allocated.
+	if port, err = c.FindPort(ctx, db); err != nil || port.ID == "" {
+		return Port{}, errors.Join(failed, err)
+	}
+	return port, nil
+}
+
 func (c *cli) OpenPort(ctx context.Context, db, name, machine string, from []string) (Port, error) {
 	to := machine + ":eth0:5432"
-	port, err := c.FindPort(ctx, db)
+	port, err := c.ReservePort(ctx, db, name, from)
 	if err != nil {
 		return Port{}, err
-	}
-	if port.ID == "" {
-		args := []string{"port", "allocate", "ports", "tcp", "--json", "--name", name, "--label", databaseLabel + "=" + db, "--to", to}
-		for _, block := range from {
-			args = append(args, "--from", block)
-		}
-		_, failed := c.run(ctx, "", args...)
-		// Look also if it failed, because it may still have been allocated.
-		if port, err = c.FindPort(ctx, db); err != nil || port.ID == "" {
-			return Port{}, errors.Join(failed, err)
-		}
 	}
 	if !sameCallers(port.From, from) {
 		args := []string{"port", "allow", port.ID}

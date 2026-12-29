@@ -63,7 +63,7 @@ trap cleanup EXIT
 
 machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | select(.name == $n) | .id'; }
 sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -d app -XAtc "$2"; }
-url() { echo "postgres://app:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable"; }
+url() { echo "postgres://app:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=require"; }
 # restore NAME ARGS...: prints the exit code. The output goes to files.
 restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n --from 10.132.0.2/32 $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" --from 10.132.0.2/32 "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
 verify() { local n=$1 c=0; shift; echo "\$ writer verify --log rows.log $*" >"$TMP/result"; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >>"$TMP/result" 2>&1 || c=$?; echo $c; }
@@ -93,6 +93,7 @@ tcp() { vx machine exec "$M" -- psql -h 127.0.0.1 -U postgres -c 'select 1'; }
 within 60 tcp || { vx machine logs "$M" 2>&1 | tail -20; exit 1; }
 echo "      machine $M, lineage $LIN"
 
+test/certificate.sh vx machine exec "$M" -- # as akuda create does it
 echo "--- a writer on the server, outside the machine, and a base backup under it"
 touch "$LOG"
 DATABASE_URL=$(url shop) bin/writer write --log "$LOG" --every 5ms >"$TMP/writer.out" 2>&1 & writer=$!

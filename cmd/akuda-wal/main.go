@@ -20,7 +20,9 @@ const usage = `usage:
   akuda-wal fetch-backup NAME  write a base backup, or LATEST, to $PGDATA
   akuda-wal identity           wait until this machine has a record
   akuda-wal check-new          fail if this machine must not begin a new database
-  akuda-wal role               print owner or none, as of the last start`
+  akuda-wal role               print owner or none, as of the last start
+  akuda-wal tls-request        make a new key for Postgres and print a signing request
+  akuda-wal tls-install CERT   use that key with this certificate, in base64`
 
 func main() {
 	args := os.Args[1:]
@@ -78,6 +80,12 @@ func main() {
 		} else {
 			fmt.Println("owner")
 		}
+
+	case len(args) == 1 && args[0] == "tls-request":
+		exitOn(tlsRequest())
+
+	case len(args) == 2 && args[0] == "tls-install":
+		exitOn(tlsInstall(args[1]))
 
 	default:
 		logf("%s", usage)

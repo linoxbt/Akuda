@@ -35,4 +35,4 @@ pgb() { (pgb_exec "$@"); }
 # pgb_exec replaces the shell. With & after it, $! is pgbench itself.
 pgb_exec() { LD_LIBRARY_PATH=$(find "$TMP/pg" -name '*.so*' -printf '%h\n' | sort -u | paste -sd:) exec "$TMP/pg/usr/lib/postgresql/17/bin/pgbench" "$@"; }
 # target MACHINE PASSWORD: where pgbench connects to.
-target() { PGHOST=$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'); export PGHOST PGPASSWORD=$2 PGUSER=app PGDATABASE=app PGSSLMODE=disable; }
+target() { PGHOST=$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'); export PGHOST PGPASSWORD=$2 PGUSER=app PGDATABASE=app PGSSLMODE=require; }

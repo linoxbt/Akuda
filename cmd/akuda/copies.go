@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/linoxbt/akuda/internal/client"
@@ -42,6 +43,7 @@ func runBackup(ctx context.Context, name string, args []string) {
 func runFork(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("fork", flag.ContinueOnError)
 	as := flags.String("name", "", "`name` of the fork")
+	cert := flags.String("cert", "", "write the fork's root certificate to this `file`, and not to FORK.crt")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
 	var who access
 	who.flags(flags)
@@ -50,24 +52,36 @@ func runFork(ctx context.Context, name string, args []string) {
 	if !databaseName.MatchString(*as) || *as == name {
 		fail(exitBadInput, errors.New("--name is the fork's name: up to 40 small letters, digits and dashes, beginning with a letter, and not the database's own"))
 	}
+	if *cert == "" {
+		*cert = *as + ".crt"
+	}
+	root, err := filepath.Abs(*cert)
+	if err != nil {
+		fail(exitFailed, err)
+	}
 	bucket, machines := openBucket(), openMachines()
 	note := openNote(ctx, bucket, machines, "fork", *as)
 	id := store.NewForkID(time.Now())
 	if err := note.Begin(id); err != nil {
 		fail(exitFailed, err)
 	}
-	runner := fork.Runner{Bucket: bucket, Machines: machines, Gateway: gatewayURL(), Log: log}
+	runner := fork.Runner{Bucket: bucket, Machines: machines, Gateway: gatewayURL(), Log: log, Host: host}
 	report, err := runner.Run(ctx, id, name, *as, who.from, note.Made)
 	if err != nil {
 		fail(exitCode(err), err) // the note stays, in case something is left
 	}
-	url := client.URL(address(report.Port), report.Password)
+	// The fork is there and its password is shown only once, so this does not end it.
+	if err := writeRoot(root, report.Root); err != nil {
+		log("warning: %v. It is:\n%s", err, report.Root)
+	}
+	url := client.URL(address(report.Port), report.Password, filepath.Base(root))
 	if *asJSON {
 		printJSON(struct {
 			fork.Report
 			URL     string `json:"url"`
 			Callers string `json:"callers"`
-		}{report, url, report.Port.Callers()})
+			Root    string `json:"root_certificate"`
+		}{report, url, report.Port.Callers(), root})
 	} else {
 		archiving := "off"
 		if !report.ArchivingOff {
@@ -76,7 +90,7 @@ func runFork(ctx context.Context, name string, args []string) {
 		fmt.Printf("forked %s as %s in %.1f s, machine %s\nIt owns no lineage: nothing it writes is backed up, and it cannot touch the backups of %s.\narchiving:         %s\n",
 			name, *as, report.Seconds.Total, report.Machine, name, archiving)
 		if url != "" {
-			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is new and is not shown again. Other roles keep theirs.\n", report.Port.Callers(), url)
+			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is new and is not shown again. Other roles keep theirs.\nroot certificate:  %s, for this fork only\n", report.Port.Callers(), url, root)
 		}
 	}
 	if err := note.Done(); err != nil {

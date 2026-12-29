@@ -3,8 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/md5"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"flag"
@@ -60,12 +65,14 @@ type world struct {
 	NotReached  bool   // recovery ends before the target
 	IgnoreAllow bool   // a change of who may call a port has no effect
 	StopLSN     string // where a machine's Postgres writes its last checkpoint, "" for an unclean end
+	NoCert      bool   // Postgres does not take a certificate
 	Revive      bool   // whatever stopped runs again once a restore has been verified
 }
 
 type fakeMachine struct {
 	Name, Phase string
 	Labels      map[string]string
+	Cert        string // of its Postgres, in base64
 }
 
 type fakePort struct {
@@ -229,15 +236,29 @@ func fakeVX(file string, args []string) int {
 					}
 				}
 				return exec(`{"recovery_ended":true,"last_commit":null,"replayed_to":"0/6000000"}`+"\n", 0)
+			case strings.Contains(line, "akuda-wal tls-request"):
+				key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+				der, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+				return exec(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})), 0)
+			case strings.Contains(line, "akuda-wal tls-install"):
+				if w.NoCert {
+					return exec("Postgres does not use the new certificate\n", 1)
+				}
+				m.Cert = args[len(args)-1]
+				return exec("", 0)
 			case strings.Contains(line, "show archive_command"):
 				return exec("/bin/true\n", 0)
 			}
 			return exec("1\n", 0)
 		case is("port allocate"):
 			w.Next++
-			machine, _, _ := strings.Cut(values(args, "--to")[0], ":")
+			var to map[string]string
+			if v := values(args, "--to"); len(v) > 0 {
+				machine, _, _ := strings.Cut(v[0], ":")
+				to = map[string]string{"machine": machine}
+			}
 			w.Ports = append(w.Ports, &fakePort{ID: fmt.Sprintf("prt_%d", w.Next), Address: "192.0.2.1", Port: 30001,
-				From: append([]string{}, values(args, "--from")...), Labels: labels(args), To: map[string]string{"machine": machine}})
+				From: append([]string{}, values(args, "--from")...), Labels: labels(args), To: to})
 			return 0
 		case is("port allow"):
 			if p := port(args[2]); p != nil && !w.IgnoreAllow {
@@ -401,7 +422,7 @@ func (r *rig) akuda(args ...string) (code int, stdout, stderr string) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, program, args...)
 	var out, message bytes.Buffer
-	cmd.Env, cmd.Stdout, cmd.Stderr = r.env, &out, &message
+	cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = r.env, r.dir, &out, &message
 	err := cmd.Run()
 	if exit := (*exec.ExitError)(nil); err != nil && !errors.As(err, &exit) {
 		r.t.Fatal(err)

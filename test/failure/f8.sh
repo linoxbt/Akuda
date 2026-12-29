@@ -32,7 +32,7 @@ connect() {
   local=$((20000 + RANDOM % 10000))
   ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=2 -o ServerAliveCountMax=2 -L "127.0.0.1:$local:$host:5432" "$@" & tunnel=$!
   within 15 bash -c "exec 3<>/dev/tcp/127.0.0.1/$local"
-  export DATABASE_URL="postgres://app:$(cat "$F8_STATE/password")@127.0.0.1:$local/app?sslmode=disable"
+  export DATABASE_URL="postgres://app:$(cat "$F8_STATE/password")@127.0.0.1:$local/app?sslmode=require"
 }
 
 lose() {

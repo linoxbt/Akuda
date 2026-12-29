@@ -27,7 +27,7 @@ for kind in light heavy bulk; do
     pgb_exec -n -c 1 -R 100 -T 600 -f "$TMP/probe.sql" -l --log-prefix="$TMP/probe-log" >"$TMP/probe" 2>&1 & probe=$!
     sleep 2; from=$(now); sleep 15
     began=$(now); code=0
-    bin/akuda fork "$NAME" --name "$RUN-fork$kind$i" --from $ONLY_ME --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
+    bin/akuda fork "$NAME" --name "$RUN-fork$kind$i" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
     done_=$(since "$began")
     [[ $code == 0 ]] || { show "$TMP/fork.err"; kill $probe ${load:-}; check "akuda fork" 0 $code; exit 1; }
     F=$(jq -r .machine "$TMP/fork.out"); OWNERS+=("$F")

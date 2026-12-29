@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/linoxbt/akuda/internal/client"
@@ -52,7 +53,12 @@ func runRestore(ctx context.Context, name string, args []string) {
 		fmt.Printf("%s can be restored to %s\nbackup %s, WAL up to %s\n", plan.Lineage, plan.Window, plan.Backup.Name, plan.Through)
 		return
 	}
-	runner.Gateway, runner.Machines = gatewayURL(), openMachines()
+	runner.Gateway, runner.Machines, runner.Host = gatewayURL(), openMachines(), host
+	root := rootFile(*kitFile, name)
+	// Clients have it already, so a kit on a read-only medium does not stop a restore.
+	if err := writeRoot(root, options.Authority.Root()); err != nil {
+		log("warning: %v", err)
+	}
 	report, err := runner.Run(ctx, options)
 	if err != nil {
 		fail(exitCode(err), err)
@@ -62,7 +68,8 @@ func runRestore(ctx context.Context, name string, args []string) {
 			restore.Report
 			URL     string `json:"url"` // without the password, which Akuda does not know
 			Callers string `json:"callers"`
-		}{report, client.URL(address(report.Port), ""), report.Port.Callers()})
+			Root    string `json:"root_certificate"`
+		}{report, client.URL(address(report.Port), "", filepath.Base(root)), report.Port.Callers(), root})
 		return
 	}
 	last := "none since the backup"
@@ -74,8 +81,8 @@ func runRestore(ctx context.Context, name string, args []string) {
 	for _, id := range report.Stopped {
 		fmt.Printf("original:    machine %s is stopped, and its disks are kept\n", id)
 	}
-	if url := client.URL(address(report.Port), ""); url != "" {
-		fmt.Printf("callers:     %s\nconnection:  %s, with the password it had\n", report.Port.Callers(), url)
+	if url := client.URL(address(report.Port), "", filepath.Base(root)); url != "" {
+		fmt.Printf("callers:     %s\nconnection:  %s, with the password it had\ncertificate: clients go on with the root certificate they have. It is in %s too\n", report.Port.Callers(), url, root)
 	}
 }
 
@@ -114,7 +121,11 @@ func readOptions(name, kitFile, at, machine string) (restore.Options, error) {
 	if !walg.ValidKey(k.Key) {
 		return o, fmt.Errorf("%s holds no valid encryption key", kitFile)
 	}
-	o = restore.Options{DB: k.ID, Key: k.Key, Name: machine}
+	authority, err := k.Authority()
+	if err != nil {
+		return o, fmt.Errorf("%s: %w", kitFile, err)
+	}
+	o = restore.Options{DB: k.ID, Key: k.Key, Authority: authority, Name: machine}
 	if at != "" {
 		t, err := time.Parse(time.RFC3339, at)
 		if err != nil {

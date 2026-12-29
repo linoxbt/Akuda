@@ -134,7 +134,11 @@ func (d DockerMachines) Logs(ctx context.Context, id string, lines int) (string,
 // Remove knows no marks: the tests remove their containers by name.
 func (d DockerMachines) Remove(context.Context, string) error { return nil }
 
-// OpenPort and FindPort: containers have no public ports.
+// ReservePort, OpenPort and FindPort: containers have no public ports.
+func (d DockerMachines) ReservePort(context.Context, string, string, []string) (Port, error) {
+	return Port{}, nil
+}
+
 func (d DockerMachines) OpenPort(context.Context, string, string, string, []string) (Port, error) {
 	return Port{}, nil
 }

@@ -76,7 +76,7 @@ sleep 2
 scene 7 "What did the crash cost?" "Every confirmed row is looked up in the restored database."
 printf '\n'
 R2=$(mine machine machines | head -1)
-DATABASE_URL="$(sed -E 's#(//[^@]*@).*#\1#' "$STATE/url")$(vx machine get "$R2" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable" \
+DATABASE_URL="$(sed -E 's#(//[^@]*@).*#\1#' "$STATE/url")$(vx machine get "$R2" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=require" \
   bin/writer verify --log "$LOG" >"$TMP/result" 2>&1 || true
 [[ $restored == 0 && -n "$(value holes)" ]] || { cat "$TMP/result"; exit 1; }
 printf '  Confirmed: %s. Restored: %s.\n\n' "$(value 'newest confirmed' | sed 's/.*, //')" "$(value 'newest restored' | sed 's/.*, //')"

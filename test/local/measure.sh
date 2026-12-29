@@ -10,6 +10,7 @@ put_machine owner $LIN_A
 put_database $LIN_A "$(date -u +%FT%TZ)"
 add_pg owner $IMAGE
 within 40 started owner
+give_certificate owner
 
 echo "--- the writer rides out a restart of Postgres"
 start_writer 5ms

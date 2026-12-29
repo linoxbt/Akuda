@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/certs"
 	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
@@ -23,15 +24,20 @@ type Runner struct {
 	Machines vx.Machines
 	Gateway  string // the gateway's URL, as machines reach it
 	Log      func(format string, args ...any)
+	// Host is where clients reach a port: a name or an IP address.
+	Host func(vx.Port) string
 }
 
 // Options say what to restore.
 type Options struct {
-	DB     string     // ID
-	Key    string     // the encryption key from the recovery kit
-	Name   string     // of the new machine
-	Target *time.Time // nil for everything that the archive has
-	From   []string   // who may call the public port, empty for everyone
+	DB  string // ID
+	Key string // the encryption key from the recovery kit
+	// Authority signs the new machine's certificate. It is from the kit too, so that
+	// clients go on with the root certificate they have.
+	Authority certs.Authority
+	Name      string     // of the new machine
+	Target    *time.Time // nil for everything that the archive has
+	From      []string   // who may call the public port, empty for everyone
 	// Replace allows to stop the original if it still runs on this server.
 	Replace bool
 }
@@ -150,7 +156,7 @@ func (r Runner) make(ctx context.Context, db store.Database, version string, pla
 		return fmt.Errorf("create the machine: %w", err)
 	}
 	r.Log("machine %s will own %s", report.Machine, report.Lineage)
-	return r.finish(ctx, db, version, plan, start, report)
+	return r.finish(ctx, db, version, plan, o, start, report)
 }
 
 // spec describes the machine to restore on.
@@ -165,7 +171,7 @@ func (r Runner) spec(db store.Database, plan Plan, o Options, mark string) vx.Ma
 	}
 }
 
-func (r Runner) finish(ctx context.Context, db store.Database, version string, plan Plan, start time.Time, report *Report) error {
+func (r Runner) finish(ctx context.Context, db store.Database, version string, plan Plan, o Options, start time.Time, report *Report) error {
 	// The machine waits for its record, so that comes last.
 	now := time.Now().UTC()
 	until := now.Add(readGrant)
@@ -191,6 +197,14 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 		return err
 	}
 	report.Seconds.Backup = time.Since(step).Seconds()
+
+	port, err := r.Machines.ReservePort(ctx, db.ID, db.Name, o.From)
+	if err != nil {
+		return fmt.Errorf("the public port: %w", err)
+	}
+	if err := certs.Install(ctx, r.Machines, report.Machine, o.Authority, r.Host(port)); err != nil {
+		return err
+	}
 
 	// Somebody can have started one since.
 	if originals, err := r.living(ctx, db); err != nil {

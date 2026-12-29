@@ -213,7 +213,7 @@ start_writer() { # PAUSE
   DATABASE_URL=$(url "$M") bin/writer write --log "$LOG" --every "$1" >"$TMP/writer.out" 2>&1 & writer=$!
 }
 stop_writer() { local c=0; kill "$writer"; wait "$writer" || c=$?; writer=; check "the writer stops when asked" 0 $c; }
-url() { echo "postgres://app:$PASSWORD@$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=disable"; }
+url() { echo "postgres://app:$PASSWORD@$(vx machine get "$1" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=require"; }
 rows() { wc -l <"$LOG"; }
 reach() { local end=$((SECONDS + 60)); until [[ $(rows) -ge $1 ]]; do ((SECONDS < end)) || { echo "the writer is stuck:"; tail -3 "$TMP/writer.out"; exit 1; }; sleep 0.05; done; }
 # verify NAME ARGS...: prints the exit code. The result goes to $TMP/result.

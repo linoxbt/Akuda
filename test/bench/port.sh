@@ -19,7 +19,7 @@ there=$("${SSH[@]}" mktemp -d)
 "${SSH[@]}" "cat >$there/writer && chmod 700 $there/writer" <bin/writer
 # rows_from_there PORT PASSWORD: rows that a client on the other server gets confirmed
 # in 5 s. The password goes through stdin.
-rows_from_there() { echo "postgres://app:$2@$ADDRESS:$1/app?sslmode=disable" | "${SSH[@]}" "read -r DATABASE_URL; export DATABASE_URL; rm -f $there/log; touch $there/log; timeout 20 $there/writer write --log $there/log --for 5s >$there/out 2>&1; wc -l <$there/log"; }
+rows_from_there() { echo "postgres://app:$2@$ADDRESS:$1/app?sslmode=require" | "${SSH[@]}" "read -r DATABASE_URL; export DATABASE_URL; rm -f $there/log; touch $there/log; timeout 20 $there/writer write --log $there/log --for 5s >$there/out 2>&1; wc -l <$there/log"; }
 # knock PORT: what a plain TCP connection from there gets, within 6 s.
 knock() { "${SSH[@]}" "s=\$(date +%s%N); if timeout 6 bash -c 'exec 3<>/dev/tcp/$ADDRESS/$1' 2>$there/err; then r=connected; elif [ \$? = 124 ]; then r='no answer'; else r=\$(grep -o 'Connection refused\|No route.*' $there/err || echo failed); fi; echo \$r"; }
 allow() { vx port allow "$ID" --from "$1" >/dev/null; echo "\$ vx port allow PORT --from $1"; sleep 2; }
@@ -31,7 +31,7 @@ check "it is more than 0, and the database has as many" "yes $n" "$([[ $n -gt 0 
 check "rows with a wrong password" 0 "$(rows_from_there "$PORT" wrong)"; "${SSH[@]}" "grep -om1 'password authentication failed[^(]*' $there/out" | show
 
 echo "--- $SERVER is not on the list of another port: a fork, with --from $ONLY_ME"
-bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --json >"$TMP/fork.out" 2>"$TMP/fork.err" || { show "$TMP/fork.err"; exit 1; }
+bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || { show "$TMP/fork.err"; exit 1; }
 OWNERS+=("$(jq -r .machine "$TMP/fork.out")"); FP=$(jq -r .port.port "$TMP/fork.out"); FW=$(jq -r .password "$TMP/fork.out")
 check "a TCP connection from $SERVER" "no answer" "$(knock "$FP")"
 check "rows confirmed to a client there, with the right password" 0 "$(rows_from_there "$FP" "$FW")"; "${SSH[@]}" "head -1 $there/out" | cut -c1-200 | sed "s/$FW/[removed]/g" | show

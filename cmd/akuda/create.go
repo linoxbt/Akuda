@@ -39,7 +39,7 @@ func runCreate(ctx context.Context, name string, args []string) {
 	if !*saved && !terminal(os.Stdin) {
 		fail(exitBadInput, errors.New("there is no terminal to ask whether you saved the recovery kit. Give --kit-saved if you will"))
 	}
-	runner := create.Runner{Bucket: openBucket(), Machines: openMachines(), Gateway: gatewayURL(), Log: log}
+	runner := create.Runner{Bucket: openBucket(), Machines: openMachines(), Gateway: gatewayURL(), Log: log, Host: host}
 
 	state, err := stateDir()
 	if err != nil {
@@ -75,22 +75,32 @@ func runCreate(ctx context.Context, name string, args []string) {
 		confirmKit(j, *saved)
 	}
 
+	authority, err := j.Authority()
+	if err != nil {
+		fail(exitFailed, err)
+	}
+	root := rootFile(j.Kit, name)
+	if err := writeRoot(root, authority.Root()); err != nil {
+		fail(exitFailed, err)
+	}
+
 	report, err := runner.Run(ctx, j)
 	if err != nil {
 		fail(exitCode(err), fmt.Errorf("%w\nRun the same command again to go on", err))
 	}
-	url := client.URL(address(report.Port), report.Password)
+	url := client.URL(address(report.Port), report.Password, filepath.Base(root))
 	if *asJSON {
 		printJSON(struct {
 			create.Report
 			Kit     string `json:"kit"`
 			URL     string `json:"url"`
 			Callers string `json:"callers"`
-		}{report, j.Kit, url, report.Port.Callers()})
+			Root    string `json:"root_certificate"`
+		}{report, j.Kit, url, report.Port.Callers(), root})
 	} else {
 		fmt.Printf("created %s in %.0f s on machine %s, lineage %s\nfirst base backup: done, so it can be restored\nrecovery kit:      %s\n", name, report.Seconds, report.Machine, report.Lineage, j.Kit)
 		if url != "" {
-			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is not shown again.\n", report.Port.Callers(), url)
+			fmt.Printf("callers:           %s\nconnection:        %s\nThe password is not shown again.\nroot certificate:  %s\nClients need a copy of it, in the folder they run in, or its path in the connection line.\n", report.Port.Callers(), url, root)
 		}
 	}
 	// Last, because it holds the password.
@@ -121,6 +131,9 @@ func confirmKit(j *create.Journal, saved bool) {
 		fail(exitFailed, err)
 	}
 }
+
+// rootFile is where the root certificate goes: next to the kit.
+func rootFile(kit, name string) string { return filepath.Join(filepath.Dir(kit), name+".crt") }
 
 func terminal(f *os.File) bool {
 	info, err := f.Stat()

@@ -78,6 +78,9 @@ type Machines interface {
 	// Remove removes the machine that was made for a lineage, a fork or a drill, and
 	// all that was made with it, by their mark. It is not an error if there is nothing.
 	Remove(ctx context.Context, lineage string) error
+	// ReservePort returns the database's public port as it is, and allocates one that
+	// leads nowhere yet if there is none.
+	ReservePort(ctx context.Context, db, name string, from []string) (Port, error)
 	// OpenPort sends a database's public port to a machine, and allocates one if the
 	// database has none. The port lets in callers from these address blocks, or from
 	// everywhere if there are none, also if it existed before. A port that exists

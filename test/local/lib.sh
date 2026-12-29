@@ -137,6 +137,7 @@ add_pg() {
   add_vm "$name" --init -e AKUDA_GATEWAY=$GW -e AKUDA_BUCKET=$BUCKET -e WALG_LIBSODIUM_KEY="${VMKEY-$KEY}" -e AKUDA_CLIENT_PASSWORD=local "$@"
 }
 started() { vm "$1" psql -h 127.0.0.1 -U postgres -c 'select 1'; }
+give_certificate() { test/certificate.sh docker exec "$P-$1"; }
 sql() { vm owner psql -U postgres -d app -XAtc "$1"; }
 archived() { [[ "$(sql "select last_archived_wal >= '$1' from pg_stat_archiver")" == t ]]; }
 # wal VM ARGS...: runs akuda-wal as Postgres does, and prints its exit code.
@@ -183,6 +184,7 @@ shop_up() {
   put_database $LIN_A "$(date -u +%FT%TZ)"
   add_pg owner "$@" $IMAGE
   within 60 started owner
+  give_certificate owner
   sql "create extension pgcrypto; create table bulk (b bytea)" >/dev/null
   check "first backup" 0 "$(wal owner backup)"
 }
@@ -198,7 +200,7 @@ gateway_log() { docker logs $P-gw 2>&1; }
 
 # The writer and its verifier.
 LOG=$TMP/rows.log
-url() { echo "postgres://app:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/app?sslmode=disable"; }
+url() { echo "postgres://app:local@$(docker inspect -f "{{(index .NetworkSettings.Networks \"$P-vms\").IPAddress}}" $P-$1):5432/app?sslmode=require"; }
 start_writer() { # PAUSE
   touch "$LOG"
   DATABASE_URL=$(url owner) bin/writer write --log "$LOG" --every $1 >"$TMP/writer.out" 2>&1 & writer=$!

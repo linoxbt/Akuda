@@ -61,7 +61,7 @@ crash fork fork "$NAME" --name "$RUN-fork" --from $ONLY_ME & c2=$!
 wait $c1; wait $c2
 check "left on the server" yes "$([[ $(onserver | wc -l) -gt $n ]] && echo yes || echo no)"; echo "      $(($(onserver | wc -l) - n)) things more than before"
 drill again >"$TMP/again.code" & c1=$!
-code=0; bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
+code=0; bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
 wait $c1
 check "akuda drill, again" 0 "$(cat "$TMP/again.code")"; head -2 "$TMP/again.err" | show
 check "akuda fork, again" 0 $code; show "$TMP/fork.err"

@@ -5,7 +5,7 @@
 . "$(dirname "$0")/../failure/lib.sh"
 
 # connection FILE: sets USER_, SECRET and BASE from the URL in akuda's JSON.
-connection() { [[ "$(jq -r .url "$1")" =~ ^postgres://([^:]+):([^@]+)@[^/]+/(.+)$ ]] && USER_=${BASH_REMATCH[1]} SECRET=${BASH_REMATCH[2]} BASE=${BASH_REMATCH[3]}; }
+connection() { [[ "$(jq -r .url "$1")" =~ ^postgres://([^:]+):([^@]+)@[^/]+/([^?]+) ]] && USER_=${BASH_REMATCH[1]} SECRET=${BASH_REMATCH[2]} BASE=${BASH_REMATCH[3]}; }
 # client MACHINE STATEMENT [USER] [DATABASE]: over the machine's network address, as a client comes.
 client() {
   vx machine exec "$1" -- bash -c 'PGPASSWORD=$1 PGCONNECT_TIMEOUT=5 psql -h "$(hostname -I | cut -d" " -f1)" -U "$2" -d "$3" -v ON_ERROR_STOP=1 -XAtqc "$4" 2>&1' _ "$SECRET" "${3:-$USER_}" "${4:-$BASE}" "$2"
@@ -53,7 +53,7 @@ check "state" PROTECTED "$(status | jq -r .state)"
 
 echo "--- a fork"
 FIRST=$SECRET
-bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --json >"$TMP/fork.out" 2>"$TMP/fork.err" || { show "$TMP/fork.err"; exit 1; }
+bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || { show "$TMP/fork.err"; exit 1; }
 F=$(jq -r .machine "$TMP/fork.out"); OWNERS+=("$F")
 SECRET=$FIRST M_=$F; cannot "log in with the first password" "authentication failed" "select 1"
 connection "$TMP/fork.out"; limits "$F"

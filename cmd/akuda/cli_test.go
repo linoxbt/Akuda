@@ -86,9 +86,9 @@ func TestClientsAreNotSuperusers(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	_, out, said := r.akuda("create", "other", "--kit", r.path("other.json"), "--kit-saved", "--from", onlyMe)
-	want(t, "create", out, "postgres://app:", "/app\n")
+	want(t, "create", out, "postgres://app:", "/app?")
 	_, out, said2 := r.akuda("fork", "shop", "--name", "copy", "--from", onlyMe)
-	want(t, "fork", out, "postgres://app:", "/app\n")
+	want(t, "fork", out, "postgres://app:", "/app?")
 	if strings.Contains(out+said+said2, "postgres://postgres") {
 		t.Error("a connection is for the superuser")
 	}

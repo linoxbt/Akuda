@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/certs"
 	"github.com/linoxbt/akuda/internal/store"
 )
 
@@ -26,6 +27,7 @@ type Journal struct {
 	From     []string `json:"from"`
 	Kit      string   `json:"kit"` // the recovery kit's file
 	Key      string   `json:"key"`
+	CAKey    string   `json:"ca_key"` // of the database's certificate authority
 	Password string   `json:"password"`
 
 	KitSaved bool   `json:"kit_saved"` // the user has confirmed it
@@ -42,7 +44,27 @@ type Kit struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Key  string `json:"key"`
+	// CAKey signs the certificates that the database's clients accept. A kit from
+	// before 29 December 2026 has none, see Authority.
+	CAKey string `json:"ca_key,omitempty"`
 }
+
+// Authority returns the database's certificate authority.
+func (k Kit) Authority() (certs.Authority, error) {
+	key := k.CAKey
+	if key == "" {
+		var err error
+		if key, err = certs.DeriveKey(k.Key); err != nil {
+			return certs.Authority{}, err
+		}
+	}
+	return certs.NewAuthority(k.ID, key)
+}
+
+func (j *Journal) kit() Kit { return Kit{ID: j.ID, Name: j.Name, Key: j.Key, CAKey: j.CAKey} }
+
+// Authority returns the certificate authority of the database.
+func (j *Journal) Authority() (certs.Authority, error) { return j.kit().Authority() }
 
 // ErrBusy means that another process is creating the database.
 var ErrBusy = errors.New("another akuda create is at work on it")
@@ -65,7 +87,7 @@ func OpenJournal(dir, name string) (j *Journal, unfinished bool, err error) {
 	}
 	raw, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Journal{ID: store.NewDatabaseID(time.Now()), Name: name, Key: random(32), Password: random(16), file: file, lock: lock}, false, nil
+		return &Journal{ID: store.NewDatabaseID(time.Now()), Name: name, Key: random(32), CAKey: certs.NewKey(), Password: random(16), file: file, lock: lock}, false, nil
 	}
 	if err != nil {
 		return nil, false, err
@@ -102,7 +124,7 @@ func (j *Journal) Done() error { return os.Remove(j.file) }
 // WriteKit writes the recovery kit. It never writes over a file: that could be
 // the only copy of another key.
 func (j *Journal) WriteKit() error {
-	raw, err := json.MarshalIndent(Kit{ID: j.ID, Name: j.Name, Key: j.Key}, "", "  ")
+	raw, err := json.MarshalIndent(j.kit(), "", "  ")
 	if err != nil {
 		return err
 	}
@@ -110,7 +132,7 @@ func (j *Journal) WriteKit() error {
 	if errors.Is(err, fs.ErrExist) {
 		var kit Kit
 		old, readErr := os.ReadFile(j.Kit)
-		if readErr == nil && json.Unmarshal(old, &kit) == nil && kit == (Kit{ID: j.ID, Name: j.Name, Key: j.Key}) {
+		if readErr == nil && json.Unmarshal(old, &kit) == nil && kit == j.kit() {
 			return nil
 		}
 		return fmt.Errorf("%s exists and is not the kit of this database. Move it away or choose another file with --kit", j.Kit)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/certs"
 	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/restore"
@@ -29,6 +30,8 @@ type Runner struct {
 	Machines vx.Machines
 	Gateway  string // the gateway's URL, as machines reach it
 	Log      func(format string, args ...any)
+	// Host is where clients reach a port: a name or an IP address.
+	Host func(vx.Port) string
 }
 
 // Report is the result. The password is in no other output of Akuda.
@@ -84,7 +87,18 @@ func (r Runner) Run(ctx context.Context, j *Journal) (Report, error) {
 			return Report{}, err
 		}
 	}
-	port, err := r.Machines.OpenPort(ctx, j.ID, j.Name, j.Machine, j.From)
+	authority, err := j.Authority()
+	if err != nil {
+		return Report{}, err
+	}
+	port, err := r.Machines.ReservePort(ctx, j.ID, j.Name, j.From)
+	if err != nil {
+		return Report{}, fmt.Errorf("the public port: %w", err)
+	}
+	if err := certs.Install(ctx, r.Machines, j.Machine, authority, r.Host(port)); err != nil {
+		return Report{}, err
+	}
+	port, err = r.Machines.OpenPort(ctx, j.ID, j.Name, j.Machine, j.From)
 	if err != nil {
 		return Report{}, fmt.Errorf("the public port: %w", err)
 	}

@@ -30,7 +30,7 @@ objects >"$TMP/before"
 echo "      objects in the parent's archive: $(wc -l <"$TMP/before"), segments waiting: $(ready "$M")"
 echo "\$ akuda fork $NAME --name $RUN-fork --from $ONLY_ME --json"
 began=$(utc); code=0
-bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
+bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
 ended=$(utc)
 check "akuda fork" 0 $code; show "$TMP/fork.err"
 [[ $code == 0 ]] || exit 1

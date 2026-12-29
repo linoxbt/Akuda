@@ -470,6 +470,41 @@ An app restored this way can be older than its database. That is safe only when 
 
 Run `pg_receivewal --synchronous` on a machine outside the server and name it in `synchronous_standby_names`. Postgres then confirms a write only after the outside copy has it. Writes get slower, and they stop if that receiver is down. Publish both numbers.
 
+## Phase 7: fewer limits
+
+Built on the branch `next`. Each part has its design here first, then tests that fail on the build before it, and then the recorded result in `evidence/phase-7/`.
+
+### TLS
+
+**Facts.** libpq checks the certificate's chain with `sslmode=verify-ca`, and also the name or IP address with `verify-full` ([libpq](https://www.postgresql.org/docs/17/libpq-ssl.html)). `ssl`, `ssl_cert_file` and `ssl_key_file` can change with a reload ([Postgres](https://www.postgresql.org/docs/17/runtime-config-connection.html#RUNTIME-CONFIG-CONNECTION-SSL)). `hostssl` and `hostnossl` in `pg_hba.conf` tell encrypted connections from others.
+
+**Who signs.** Each database has a certificate authority of its own, which signs nothing else. Its private key is in the recovery kit, next to the encryption key, and never enters a machine. So a restore, on any server, makes a certificate that clients accept with the root certificate they have. A kit from before this has no such key. Then it is derived from the encryption key: that works with old kits, but whoever has the encryption key can sign too.
+
+**The server's key** is made inside the machine and never leaves it. `akuda` asks for a signing request, signs it for the address in the connection line, and gives the certificate back:
+
+1. `akuda-wal tls-request` in the machine makes a key and prints a request. Only its public key is used. The names come from `akuda`, not from the machine.
+2. `akuda` reserves the public port, so that it knows the address, and signs.
+3. `akuda-wal tls-install` puts key and certificate into one file, switches TLS on, reloads Postgres and returns once a new connection gets the new certificate.
+4. Only then does the port lead to the machine.
+
+The file is on the data disk but outside `PGDATA`, so it survives a restart and is in no base backup. Until it is there, Postgres has no TLS and refuses every connection from the network.
+
+**A fork** wakes with its parent's key in memory and on its disk. Before its port opens, it gets a key of its own and a certificate from an authority that is made for this fork and thrown away. A client of the parent therefore does not accept the fork, nor the other way round. What stays true: a fork can read its parent's memory, the server key included, so code that takes over a fork could pose as the parent to someone whose traffic it can redirect.
+
+**The connection line** ends in `?sslmode=verify-full&sslrootcert=NAME.crt`. `create`, `fork` and `restore` write that root certificate. It is no secret.
+
+**Not covered:** certificates last 10 years, and there is no command to renew one. Traffic between a machine and the gateway stays inside the server and is not TLS. WAL-G encrypts the data in it before.
+
+| Test (`test/virtax/tls.sh`, client on a second server) | Must happen |
+| --- | --- |
+| `psql` with the printed connection line | connects, with TLS |
+| `sslmode=disable`, with the right password | refused |
+| another database's root certificate | the client refuses |
+| the right root, but an address that is not in the certificate | the client refuses |
+| the database's root against its fork | the client refuses |
+| a packet capture of a known text, on the client's server | the text is in no packet. The same capture finds it on the build before |
+| a restore, and a restart of the machine | the same root certificate still works |
+
 ## Failure tests and benchmarks
 
 Each test is a script that builds its own database, breaks one thing, checks the result and cleans up. `make failure` runs all of them but F8 and F10, which need other servers. The benchmarks are in `test/bench`, and `RESULTS.md` has what they measured.

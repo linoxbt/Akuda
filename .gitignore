@@ -1,5 +1,6 @@
 # Never commit credentials or recovery kits.
 *.recovery.json
+/*.crt
 .env
 .env.*
 !.env.example

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linoxbt/akuda/internal/certs"
 	"github.com/linoxbt/akuda/internal/client"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
@@ -32,6 +33,8 @@ type Runner struct {
 	Machines vx.Machines
 	Gateway  string // the gateway's URL, as machines reach it
 	Log      func(format string, args ...any)
+	// Host is where clients reach a port: a name or an IP address.
+	Host func(vx.Port) string
 }
 
 // Report is the result. The password is in no other output of Akuda.
@@ -43,6 +46,8 @@ type Report struct {
 	Machine  string  `json:"machine"`
 	Port     vx.Port `json:"port"`
 	Password string  `json:"password"`
+	// Root is the certificate with which the fork's clients check it.
+	Root []byte `json:"-"`
 	// ArchivingOff is false if the fork still tries to archive. The gateway then
 	// refuses each try, and WAL piles up on the fork's disk.
 	ArchivingOff bool    `json:"archiving_off"`
@@ -122,6 +127,20 @@ func (r Runner) finish(ctx context.Context, report *Report, from []string) error
 	// line, and Postgres can log a statement.
 	if out, err := r.psql(ctx, report.Machine, "alter role "+client.Role+" password '"+verifier+"'"); err != nil {
 		return fmt.Errorf("set the fork's password: %w: %s", err, out)
+	}
+	// It woke with the key and the certificate of the original. The authority of the
+	// new one signs only this, and is forgotten.
+	authority, err := certs.NewAuthority(report.ID, certs.NewKey())
+	if err != nil {
+		return err
+	}
+	report.Root = authority.Root()
+	port, err := r.Machines.ReservePort(ctx, report.ID, report.Name, from)
+	if err != nil {
+		return fmt.Errorf("the public port: %w", err)
+	}
+	if err := certs.Install(ctx, r.Machines, report.Machine, authority, r.Host(port)); err != nil {
+		return err
 	}
 	// Only now, so that nobody gets in with the password of the original.
 	if report.Port, err = r.Machines.OpenPort(ctx, report.ID, report.Name, report.Machine, from); err != nil {
