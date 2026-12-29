@@ -101,7 +101,12 @@ func change(file string, f func(w *world) int) int {
 	}
 	code := f(&w)
 	raw, _ = json.Marshal(w)
-	if err := os.WriteFile(file, raw, 0o600); err != nil {
+	// Whole or not at all, because this process can be killed at any moment.
+	err = os.WriteFile(file+".new", raw, 0o600)
+	if err == nil {
+		err = os.Rename(file+".new", file)
+	}
+	if err != nil {
 		panic(err)
 	}
 	return code
