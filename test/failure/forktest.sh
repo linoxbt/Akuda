@@ -1,5 +1,6 @@
 # The body of F2 and F3. GUEST is on or off.
 . "$(dirname "$0")/lib.sh"
+. test/failure/timeline.sh
 
 ready() { on "$1" "select count(*) from pg_ls_archive_statusdir() where name like '%.ready'"; }
 # fill MACHINE SEGMENTS: writes that many WAL segments, with 1 MB in each.
@@ -29,8 +30,9 @@ sleep 4
 objects >"$TMP/before"
 echo "      objects in the parent's archive: $(wc -l <"$TMP/before"), segments waiting: $(ready "$M")"
 echo "\$ akuda fork $NAME --name $RUN-fork --from $ONLY_ME --json"
+timeline_start; sleep 1
 began=$(utc); code=0
-bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
+PATH=$TMP/traced:$PATH bin/akuda fork "$NAME" --name "$RUN-fork" --from $ONLY_ME --cert "$TMP/fork.crt" --json >"$TMP/fork.out" 2>"$TMP/fork.err" || code=$?
 ended=$(utc)
 check "akuda fork" 0 $code; show "$TMP/fork.err"
 [[ $code == 0 ]] || exit 1
@@ -48,6 +50,7 @@ else
   check "the fork's archive_command is still the parent's" "$(sql "show archive_command")" "$(on "$F" "show archive_command")"
 fi
 echo "      longest wait of the parent's client for a commit: $(held "$loaded" "$began") s in the 4 s before, $(held "$began" "$ended") s during the fork"
+timeline_print "$began" "$ended"
 
 echo "--- the fork is a database of its own"
 n=$(on "$F" "select count(*) from akuda_writer")
