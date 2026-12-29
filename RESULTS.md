@@ -145,7 +145,6 @@ and no firewall rule was changed.
 ## Not measured
 
 - The loss during a bulk load, databases over 5 GB, and larger machines.
-- The port over the internet. The second server used the private address.
 - Other clouds or server types.
 
 ## Run it yourself

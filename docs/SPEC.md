@@ -631,7 +631,7 @@ The project is alive if a database restores onto an empty server by the end of D
 **Dec 29, 2026 Ownership**
 
 - [x] Lineages, conditional writes, recovery kit
-- [x] `create` and `status` finished (the port is reached from another server in the same network, and not yet over the internet)
+- [x] `create` and `status` finished (the port is reached from another server, also over the internet)
 - [x] F1, F4, F5, F6, F7, F9
 
 **Dec 30, 2026 Forks**
