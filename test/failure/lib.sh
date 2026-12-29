@@ -87,7 +87,7 @@ cleanup() {
     echo "still locked, so they stay until their lock ends: $(grep -c '^left: akuda/v1/lineages/' "$TMP/left" || true) objects"
     left=$(belongings $all "${OWNERS[@]}" | grep -vc '^akuda/v1/lineages/' || true)
   else cat "$TMP/left"; left=$(belongings $all "${OWNERS[@]}" | wc -l); fi
-  echo "removed: $(wc -l <"$TMP/objects") objects. Left in the bucket: $left, and on the server: $(onserver | wc -l)"
+  echo "removed: $(($(wc -l <"$TMP/objects") - $(wc -l <"$TMP/left"))) objects. Left in the bucket: $left, and on the server: $(onserver | wc -l)"
   [[ $left == 0 && $(onserver | wc -l) == 0 ]] || { echo "CLEANUP FAILED"; [[ $code != 0 ]] || code=1; }
   rm -rf "$TMP"
   exit $code
