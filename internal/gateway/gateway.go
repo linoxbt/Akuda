@@ -30,6 +30,7 @@ const lookupTimeout = 15 * time.Second
 type Gateway struct {
 	callers vx.Callers
 	bucket  *store.Bucket
+	copies  Copies // nil if there is no second bucket
 	log     *slog.Logger
 	metrics *Metrics
 
@@ -38,6 +39,18 @@ type Gateway struct {
 	// not addresses, not read grants, and not "owns nothing".
 	owned sync.Map
 }
+
+// Copies is the second bucket.
+type Copies interface {
+	// Add says that the first bucket has a new object.
+	Add(key string)
+	// Bucket is where the copies are.
+	Bucket() *store.Bucket
+}
+
+// WithCopies makes the gateway tell c of every upload, and lets machines read from
+// it if their record says so.
+func (g *Gateway) WithCopies(c Copies) *Gateway { g.copies = c; return g }
 
 func New(callers vx.Callers, bucket *store.Bucket, log *slog.Logger, metrics *Metrics) *Gateway {
 	return &Gateway{callers: callers, bucket: bucket, log: log, metrics: metrics}
@@ -124,7 +137,7 @@ func (g *Gateway) lookUp(ctx context.Context, id string, req policy.Request) pol
 		facts.LookupErr = err
 		return facts
 	}
-	facts.Machine = &policy.Machine{ID: m.Machine, Read: m.Read}
+	facts.Machine = &policy.Machine{ID: m.Machine, Read: m.Read, FromCopy: m.ReadFrom == store.FromCopy}
 	if m.ReadUntil != nil {
 		facts.Machine.ReadUntil = *m.ReadUntil
 	}
@@ -239,8 +252,18 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, e *entry, req 
 		up.Header.Set("If-None-Match", "*")
 	}
 
+	bucket := g.bucket
+	if e.decision.FromCopy {
+		if g.copies == nil {
+			// Not from the first bucket: the caller would take what is missing there
+			// for the end of the WAL.
+			g.fail(w, e, http.StatusServiceUnavailable, "ServiceUnavailable", "the gateway has no second bucket")
+			return
+		}
+		bucket = g.copies.Bucket()
+	}
 	sent := time.Now()
-	resp, err := g.bucket.Do(r.Context(), up)
+	resp, err := bucket.Do(r.Context(), up)
 	if err != nil {
 		e.err = err
 		g.fail(w, e, http.StatusBadGateway, "BadGateway", "the bucket did not answer")
@@ -268,6 +291,17 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, e *entry, req 
 			return
 		}
 		body = bytes.NewReader(small)
+	case code == http.StatusConflict && e.decision.WriteOnce:
+		// Under a bucket lock, R2 says 409 where it says 412 otherwise: the object
+		// is there. WAL-G must hear the same in both cases.
+		small, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if store.ErrorCode(small) == store.LockedCode {
+			g.fail(w, e, http.StatusPreconditionFailed, "PreconditionFailed", "the object exists")
+			return
+		}
+		body = bytes.NewReader(small)
+	case code == http.StatusOK && e.decision.WriteOnce && g.copies != nil:
+		defer g.copies.Add(req.Key)
 	}
 
 	copyHeaders(w.Header(), resp.Header, replyHeaders)

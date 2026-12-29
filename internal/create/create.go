@@ -154,7 +154,11 @@ func (r Runner) machine(ctx context.Context, j *Journal) error {
 // run did it, the record must say the same.
 func (r Runner) records(ctx context.Context, j *Journal) error {
 	now := time.Now().UTC()
-	err := r.Bucket.CreateLineage(ctx, store.Lineage{ID: j.Lineage, DB: j.ID, OwnerMachine: j.Machine, Reason: "create", CreatedAt: now})
+	signer, err := store.NewSigner(j.Key)
+	if err != nil {
+		return err
+	}
+	err = r.Bucket.CreateLineage(ctx, store.Lineage{ID: j.Lineage, DB: j.ID, OwnerMachine: j.Machine, Reason: "create", CreatedAt: now}, signer)
 	if errors.Is(err, store.ErrConflict) {
 		var l store.Lineage
 		if l, err = r.Bucket.GetLineage(ctx, j.Lineage); err == nil && l.OwnerMachine != j.Machine {
@@ -174,18 +178,21 @@ func (r Runner) records(ctx context.Context, j *Journal) error {
 	if err != nil {
 		return fmt.Errorf("write the machine record: %w", err)
 	}
-	err = r.Bucket.CreateDatabase(ctx, store.Database{
+	db := store.Database{
 		ID: j.ID, Name: j.Name, PGMajor: pgMajor, CPUs: j.CPUs, Memory: j.Memory, DataDisk: j.DataDisk,
 		CurrentLineage: j.Lineage, History: []store.Tenure{{Lineage: j.Lineage, From: now}},
-	})
+	}
+	err = r.Bucket.CreateDatabase(ctx, db)
 	if errors.Is(err, store.ErrConflict) {
-		var d store.Database
-		if d, _, err = r.Bucket.GetDatabase(ctx, j.ID); err == nil && d.CurrentLineage != j.Lineage {
-			err = fmt.Errorf("the current lineage of %s is %s", j.Name, d.CurrentLineage)
+		if db, _, err = r.Bucket.GetDatabase(ctx, j.ID); err == nil && db.CurrentLineage != j.Lineage {
+			err = fmt.Errorf("the current lineage of %s is %s", j.Name, db.CurrentLineage)
 		}
 	}
 	if err != nil {
 		return fmt.Errorf("write the database record: %w", err)
+	}
+	if err := r.Bucket.SignHistory(ctx, db, signer); err != nil {
+		return fmt.Errorf("write the signed history: %w", err)
 	}
 	return nil
 }

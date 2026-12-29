@@ -14,7 +14,7 @@ TEST=$(basename "$0" .sh); RUN=$TEST-$RANDOM; NAME=$RUN-shop
 TMP=$(mktemp -d); LOG=$TMP/rows.log; KIT=$TMP/kit.json
 export AKUDA_PG_DISK R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET AKUDA_GATEWAY=http://10.64.255.200:9000
 export XDG_STATE_HOME=$TMP/state
-ONLY_ME=10.132.0.2/32 # nobody outside the server gets through the ports of a test
+ONLY_ME=${ONLY_ME:-10.132.0.2/32} # nobody outside the server gets through the ports of a test
 GATEWAY=/opt/akuda/akuda-gateway
 GATEWAY_LOG=/var/lib/virtax/services/host/akuda-gateway/log
 failed=0; writer=; sampler=; DBS=(); LINS=()
@@ -81,8 +81,12 @@ cleanup() {
   for x in $(mine "secret store" stores); do within 5 vx secret store remove "$x" || echo "left: $x"; done
   export -f operator
   belongings $all "${OWNERS[@]}" >"$TMP/objects"
-  xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null || echo "left: {}"' <"$TMP/objects"
-  left=$(belongings $all "${OWNERS[@]}" | wc -l)
+  xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null 2>&1 || echo "left: {}"' <"$TMP/objects" >"$TMP/left"
+  if [[ "${LOCKED:-}" == 1 ]]; then # the lock keeps these, whoever asks
+    grep -v '^left: akuda/v1/lineages/' "$TMP/left" || true
+    echo "still locked, so they stay until their lock ends: $(grep -c '^left: akuda/v1/lineages/' "$TMP/left" || true) objects"
+    left=$(belongings $all "${OWNERS[@]}" | grep -vc '^akuda/v1/lineages/' || true)
+  else cat "$TMP/left"; left=$(belongings $all "${OWNERS[@]}" | wc -l); fi
   echo "removed: $(wc -l <"$TMP/objects") objects. Left in the bucket: $left, and on the server: $(onserver | wc -l)"
   [[ $left == 0 && $(onserver | wc -l) == 0 ]] || { echo "CLEANUP FAILED"; [[ $code != 0 ]] || code=1; }
   rm -rf "$TMP"

@@ -17,6 +17,7 @@ type DrillReport struct {
 	Result     string     `json:"result"` // passed or failed
 	Error      string     `json:"error,omitempty"`
 	Lineage    string     `json:"lineage"`
+	FromCopy   bool       `json:"from_copy,omitempty"` // read from the second bucket
 	Backup     string     `json:"backup"`
 	Machine    string     `json:"machine"` // which is gone
 	Target     *time.Time `json:"target"`
@@ -34,10 +35,10 @@ type DrillReport struct {
 // A drill that began always leaves a report. The error says what failed.
 func (r Runner) Drill(ctx context.Context, id string, o Options, made func(machine string) error) (DrillReport, error) {
 	start := time.Now()
-	report := DrillReport{ID: id, Database: o.DB, Target: o.Target, Started: start.UTC(), Result: "failed"}
-	db, _, err := r.Bucket.GetDatabase(ctx, o.DB)
+	report := DrillReport{ID: id, Database: o.DB, Target: o.Target, Started: start.UTC(), FromCopy: o.FromCopy, Result: "failed"}
+	db, _, err := r.load(ctx, o)
 	if err != nil {
-		return report, fmt.Errorf("database %s: %w", o.DB, err)
+		return report, err
 	}
 	report.Name = db.Name
 	defer r.Machines.Close()
@@ -64,7 +65,7 @@ func (r Runner) Drill(ctx context.Context, id string, o Options, made func(machi
 }
 
 func (r Runner) drill(ctx context.Context, db store.Database, o Options, made func(string) error, start time.Time, report *DrillReport) error {
-	plan, err := r.plan(ctx, db, o.Target)
+	plan, err := r.plan(ctx, db, o, o.Target)
 	if err != nil {
 		return err
 	}
@@ -81,7 +82,7 @@ func (r Runner) drill(ctx context.Context, db store.Database, o Options, made fu
 		return err
 	}
 	until := time.Now().UTC().Add(readGrant)
-	if err := r.Bucket.CreateMachine(ctx, store.Machine{Machine: report.Machine, Read: []string{plan.Lineage}, ReadUntil: &until}); err != nil {
+	if err := r.Bucket.CreateMachine(ctx, store.Machine{Machine: report.Machine, Read: []string{plan.Lineage}, ReadUntil: &until, ReadFrom: readFrom(o)}); err != nil {
 		return fmt.Errorf("write the machine record: %w", err)
 	}
 	report.LastCommit, err = r.recoverAndVerify(ctx, report.Machine, plan, o.Target, start, &report.Seconds)

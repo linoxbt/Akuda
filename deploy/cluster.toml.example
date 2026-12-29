@@ -14,6 +14,11 @@ command = ["/bin/sh", "-c", "exec /opt/akuda/akuda-gateway \"$@\"", "akuda-gatew
 config = { port = 9000, bucket = "BUCKET", endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com" }
 variables = { R2_KEY_ID = { store = "sto_...", name = "r2-key-id" }, R2_SECRET = { store = "sto_...", name = "r2-secret" } }
 
+# For a second copy of all backups in another bucket, use these two lines in place of
+# the ones above. Its key must be another one, limited to that bucket.
+# config = { port = 9000, bucket = "BUCKET", endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com", copy_bucket = "COPY_BUCKET" }
+# variables = { R2_KEY_ID = { store = "sto_...", name = "r2-key-id" }, R2_SECRET = { store = "sto_...", name = "r2-secret" }, R2_COPY_KEY_ID = { store = "sto_...", name = "r2-copy-key-id" }, R2_COPY_SECRET = { store = "sto_...", name = "r2-copy-secret" } }
+
 # The guest service runs in each database machine that names it. It takes the
 # scheduled backups and switches archiving off in a fork. The program is on the
 # machine's own boot disk, and a stock image only starts it.

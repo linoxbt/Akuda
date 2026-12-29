@@ -1,0 +1,25 @@
+# Watches one database: a drill every day, and an alert when it is not protected.
+# Better on another server than the database's own: a dead server alerts nobody. There
+# it needs the same settings, and a virtax of its own for the drills.
+#
+# Put this at /etc/systemd/system/akuda-watch.service, change USER, shop and the
+# command, and run: sudo systemctl enable --now akuda-watch
+#
+# The command gets the message on its input, and AKUDA_ALERT is not-protected,
+# drill-failed or recovered.
+[Unit]
+Description=Akuda watches the database shop
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=USER
+WorkingDirectory=/home/USER/akuda
+ExecStart=/bin/bash -c '. ~/akuda-env.sh; exec bin/akuda watch shop --kit ~/shop.recovery.json --alert "curl -fsS --data-binary @- https://YOUR-WEBHOOK"'
+Restart=always
+RestartSec=30
+KillMode=mixed
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

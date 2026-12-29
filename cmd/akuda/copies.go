@@ -102,6 +102,7 @@ func runDrill(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("drill", flag.ContinueOnError)
 	at := flags.String("at", "", "restore to this `time`, and to the latest state without it")
 	kitFile := flags.String("kit", "", "recovery kit `file`")
+	fromCopy := flags.Bool("from-copy", false, "read the backups from the second bucket")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
 	parse(flags, args)
 	if *kitFile == "" {
@@ -111,13 +112,14 @@ func runDrill(ctx context.Context, name string, args []string) {
 	if err != nil {
 		fail(exitBadInput, err)
 	}
+	options.FromCopy = *fromCopy
 	bucket, machines := openBucket(), openMachines()
 	note := openNote(ctx, bucket, machines, "drill", name)
 	id := store.NewDrillID(time.Now())
 	if err := note.Begin(id); err != nil {
 		fail(exitFailed, err)
 	}
-	runner := restore.Runner{Bucket: bucket, Machines: machines, Gateway: gatewayURL(), Log: log}
+	runner := restore.Runner{Bucket: bucket, Copy: openCopy(), Machines: machines, Gateway: gatewayURL(), Log: log}
 	report, err := runner.Drill(ctx, id, options, note.Made)
 	if *asJSON {
 		printJSON(report)

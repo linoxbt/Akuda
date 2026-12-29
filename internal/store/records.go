@@ -18,7 +18,12 @@ type Machine struct {
 	Own       *string    `json:"own"`
 	Read      []string   `json:"read"`
 	ReadUntil *time.Time `json:"read_until"`
+	// ReadFrom is FromCopy if its reads go to the second bucket.
+	ReadFrom string `json:"read_from,omitempty"`
 }
+
+// FromCopy is a value of Machine.ReadFrom.
+const FromCopy = "copy"
 
 // Lineage is lineages/<lineage_id>/meta.json.
 type Lineage struct {
@@ -29,6 +34,7 @@ type Lineage struct {
 	Parent       *string    `json:"parent"`
 	RestoredTo   *time.Time `json:"restored_to"`
 	CreatedAt    time.Time  `json:"created_at"`
+	Signature    string     `json:"signature,omitempty"` // see Signer
 }
 
 // virtax's IDs look like mch_2509f0298d8998c51df5.
@@ -82,11 +88,14 @@ func (b *Bucket) GetLineage(ctx context.Context, id string) (Lineage, error) {
 	return l, nil
 }
 
-// CreateLineage writes a lineage record, which happens once in its life. It
+// CreateLineage signs and writes a lineage record, which happens once in its life. It
 // returns ErrConflict if the lineage has an owner already.
-func (b *Bucket) CreateLineage(ctx context.Context, l Lineage) error {
+func (b *Bucket) CreateLineage(ctx context.Context, l Lineage, s Signer) error {
 	key, err := lineageKey(l.ID)
 	if err != nil {
+		return err
+	}
+	if l.Signature, err = s.lineage(l); err != nil {
 		return err
 	}
 	return b.createJSON(ctx, key, l)
@@ -111,12 +120,49 @@ func (b *Bucket) DeleteMachine(ctx context.Context, id string) error {
 	return b.delete(ctx, key)
 }
 
+// Machines returns the records of all machines that have one.
+func (b *Bucket) Machines(ctx context.Context) ([]Machine, error) {
+	const root = "akuda/v1/machines/"
+	objects, err := b.List(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Machine, len(objects))
+	at := make([]int, len(objects))
+	for i := range at {
+		at[i] = i
+	}
+	err = Each(ctx, 16, at, func(ctx context.Context, i int) error {
+		m, err := b.GetMachine(ctx, strings.TrimSuffix(strings.TrimPrefix(objects[i].Key, root), ".json"))
+		if err == nil {
+			all[i] = m
+		} else if !errors.Is(err, ErrNotFound) { // removed since the listing
+			return err
+		}
+		return nil
+	})
+	return all, err
+}
+
+const drillTime = "20060102T150405.000Z"
+
+// LastDrill returns when the database's last drill began, or zero if there was none.
+func (b *Bucket) LastDrill(ctx context.Context, db string) (time.Time, error) {
+	root := "akuda/v1/drills/" + db + "/"
+	objects, err := b.List(ctx, root)
+	if err != nil || len(objects) == 0 {
+		return time.Time{}, err
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(objects[len(objects)-1].Key, root), ".json")
+	return time.Parse(drillTime, name)
+}
+
 // CreateDrill writes drills/<db_id>/<timestamp>.json.
 func (b *Bucket) CreateDrill(ctx context.Context, db string, at time.Time, record any) error {
 	if !databaseID.MatchString(db) {
 		return fmt.Errorf("database ID %q is not valid", db)
 	}
-	return b.createJSON(ctx, "akuda/v1/drills/"+db+"/"+at.UTC().Format("20060102T150405.000Z")+".json", record)
+	return b.createJSON(ctx, "akuda/v1/drills/"+db+"/"+at.UTC().Format(drillTime)+".json", record)
 }
 
 func (b *Bucket) getJSON(ctx context.Context, key string, into any) error {
@@ -231,9 +277,25 @@ func (b *Bucket) FindDatabase(ctx context.Context, name string) (Database, error
 	return Database{}, fmt.Errorf("%d databases are called %q: %s and %s", len(found), name, found[0].ID, found[1].ID)
 }
 
+// DatabaseVersion returns the version of a database record, or "" if there is none, and
+// the lineage that it names.
+func (b *Bucket) DatabaseVersion(ctx context.Context, id string) (version, lineage string, err error) {
+	key, err := databaseKey(id)
+	if err != nil {
+		return "", "", err
+	}
+	raw, version, err := b.getSmall(ctx, key)
+	if errors.Is(err, ErrNotFound) {
+		return "", "", nil
+	}
+	var d Database
+	_ = json.Unmarshal(raw, &d)
+	return version, d.CurrentLineage, err
+}
+
 // ReplaceDatabase writes a database record over the version that was read. It
 // returns ErrConflict if somebody else has changed it since, and ErrUnclear if
-// nobody can say whether it was written.
+// nobody can say whether it was written. The version "" means that there was none.
 func (b *Bucket) ReplaceDatabase(ctx context.Context, d Database, version string) error {
 	key, err := databaseKey(d.ID)
 	if err != nil {
@@ -242,6 +304,9 @@ func (b *Bucket) ReplaceDatabase(ctx context.Context, d Database, version string
 	raw, err := json.Marshal(d)
 	if err != nil {
 		return err
+	}
+	if version == "" {
+		return b.putRecord(ctx, key, raw, "If-None-Match", "*")
 	}
 	return b.putRecord(ctx, key, raw, "If-Match", version)
 }

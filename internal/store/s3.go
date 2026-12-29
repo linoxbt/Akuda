@@ -117,6 +117,8 @@ var (
 	ErrUnavailable = errors.New("the bucket is not available")
 	// ErrUnclear means that a write may have happened, and that nobody could look.
 	ErrUnclear = errors.New("it is not known whether this was written")
+	// ErrLocked means that a bucket lock keeps the object from being deleted.
+	ErrLocked = errors.New("the object is locked")
 )
 
 // ErrorCode reads the code of an S3 error answer, such as NoSuchKey.
@@ -130,6 +132,9 @@ func ErrorCode(body []byte) string {
 	}
 	return e.Code
 }
+
+// LockedCode is R2's error for an object that a bucket lock rule protects.
+const LockedCode = "ObjectLockedByBucketPolicy"
 
 const maxRecord = 1 << 20
 
@@ -229,6 +234,28 @@ func (b *Bucket) putSmall(ctx context.Context, key string, body []byte, conditio
 	return answerError("put "+key, resp.StatusCode, answer)
 }
 
+// DeleteArchived deletes a backup's or WAL's object. It returns ErrLocked if the bucket
+// does not allow that yet.
+func (b *Bucket) DeleteArchived(ctx context.Context, key string) error {
+	if !strings.HasPrefix(key, lineagesRoot) || !strings.Contains(key, "/walg/") {
+		return fmt.Errorf("%s is not in an archive", key)
+	}
+	return b.delete(ctx, key)
+}
+
+// LockCheck writes a small object where the archives are and tries to delete it.
+func (b *Bucket) LockCheck(ctx context.Context) (locked bool, key string, err error) {
+	key = lineagesRoot + "lock-check/" + time.Now().UTC().Format(drillTime)
+	if err := b.putRecord(ctx, key, []byte("{}"), "If-None-Match", "*"); err != nil {
+		return false, key, err
+	}
+	err = b.delete(ctx, key)
+	if errors.Is(err, ErrLocked) {
+		return true, key, nil
+	}
+	return false, key, err
+}
+
 func (b *Bucket) delete(ctx context.Context, key string) error {
 	resp, err := b.Do(ctx, Request{Method: http.MethodDelete, Key: key})
 	if err != nil {
@@ -238,6 +265,9 @@ func (b *Bucket) delete(ctx context.Context, key string) error {
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxRecord))
 	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent {
 		return nil
+	}
+	if resp.StatusCode == http.StatusConflict && ErrorCode(answer) == LockedCode {
+		return fmt.Errorf("delete %s: %w", key, ErrLocked)
 	}
 	return answerError("delete "+key, resp.StatusCode, answer)
 }

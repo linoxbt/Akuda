@@ -25,6 +25,8 @@ func runRestore(ctx context.Context, name string, args []string) {
 	dryRun := flags.Bool("dry-run", false, "only check what would be restored")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
 	replace := flags.Bool("replace", false, "stop the original first, if it still runs on this server")
+	fromCopy := flags.Bool("from-copy", false, "read the backups from the second bucket")
+	storedBefore := flags.String("stored-before", "", "leave out what the bucket got after this `time`")
 	var who access
 	who.flags(flags)
 	parse(flags, args)
@@ -38,8 +40,18 @@ func runRestore(ctx context.Context, name string, args []string) {
 	if err != nil {
 		fail(exitBadInput, err)
 	}
-	options.From, options.Replace = who.from, *replace
-	runner := restore.Runner{Bucket: openBucket(), Log: log}
+	options.From, options.Replace, options.FromCopy = who.from, *replace, *fromCopy
+	if *storedBefore != "" {
+		if options.Target == nil {
+			fail(exitBadInput, errors.New("--stored-before needs --at with a time before it: a restore of the latest state would go on into what was stored later"))
+		}
+		t, err := time.Parse(time.RFC3339, *storedBefore)
+		if err != nil {
+			fail(exitBadInput, fmt.Errorf("--stored-before needs a time with a zone, such as 2026-12-30T14:32:07+01:00, and got %q", *storedBefore))
+		}
+		options.StoredBefore = &t
+	}
+	runner := restore.Runner{Bucket: openBucket(), Copy: openCopy(), Log: log}
 
 	if *dryRun {
 		plan, err := runner.Plan(ctx, options)

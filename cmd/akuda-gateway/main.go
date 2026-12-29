@@ -2,7 +2,8 @@
 // and the bucket.
 //
 // A virtax worker starts it with --listen, --config and --worker. The bucket
-// keys come from the environment variables R2_KEY_ID and R2_SECRET.
+// keys come from the environment variables R2_KEY_ID and R2_SECRET, and those of the
+// second bucket from R2_COPY_KEY_ID and R2_COPY_SECRET.
 package main
 
 import (
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/linoxbt/akuda/internal/gateway"
+	"github.com/linoxbt/akuda/internal/mirror"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -31,6 +33,10 @@ type config struct {
 	Bucket      string `json:"bucket"`
 	Endpoint    string `json:"endpoint"`
 	MetricsPort int    `json:"metrics_port"` // on 127.0.0.1, 9001 unless given
+
+	// The second bucket, if there is one.
+	CopyBucket   string `json:"copy_bucket"`
+	CopyEndpoint string `json:"copy_endpoint"` // Endpoint unless given
 }
 
 // devCallers is set only in a build with the tag dev. It returns nil when the
@@ -87,8 +93,30 @@ func run(log *slog.Logger) error {
 	}
 
 	metrics := gateway.NewMetrics()
+	handler := gateway.New(callers, bucket, log, metrics)
+	copying := make(chan struct{})
+	copyCtx, stopCopying := context.WithCancel(context.Background())
+	defer stopCopying()
+	if c.CopyBucket == "" {
+		close(copying)
+	} else {
+		if c.CopyEndpoint == "" {
+			c.CopyEndpoint = c.Endpoint
+		}
+		if c.CopyBucket == c.Bucket && c.CopyEndpoint == c.Endpoint {
+			return errors.New("config: copy_bucket is the first bucket itself")
+		}
+		second, err := store.NewBucket(c.CopyEndpoint, c.CopyBucket, os.Getenv("R2_COPY_KEY_ID"), os.Getenv("R2_COPY_SECRET"))
+		if err != nil {
+			return fmt.Errorf("the second bucket: %w", err)
+		}
+		m := mirror.New(bucket, second, log)
+		handler.WithCopies(m)
+		metrics.Copies = m
+		go func() { m.Run(copyCtx); close(copying) }()
+	}
 	servers := []*http.Server{
-		{Addr: net.JoinHostPort(address.String(), strconv.Itoa(c.Port)), Handler: gateway.New(callers, bucket, log, metrics)},
+		{Addr: net.JoinHostPort(address.String(), strconv.Itoa(c.Port)), Handler: handler},
 		{Addr: net.JoinHostPort("127.0.0.1", strconv.Itoa(c.MetricsPort)), Handler: metrics},
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -99,7 +127,7 @@ func run(log *slog.Logger) error {
 		s.IdleTimeout = 2 * time.Minute
 		go func() { failed <- s.ListenAndServe() }()
 	}
-	log.Info("gateway started", "listen", servers[0].Addr, "metrics", servers[1].Addr, "bucket", c.Bucket)
+	log.Info("gateway started", "listen", servers[0].Addr, "metrics", servers[1].Addr, "bucket", c.Bucket, "copy_bucket", c.CopyBucket)
 
 	select {
 	case err := <-failed:
@@ -111,6 +139,8 @@ func run(log *slog.Logger) error {
 	for _, s := range servers {
 		_ = s.Shutdown(ctx)
 	}
+	stopCopying()
+	<-copying
 	log.Info("gateway stopped")
 	return nil
 }

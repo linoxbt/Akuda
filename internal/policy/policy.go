@@ -15,6 +15,7 @@ type Machine struct {
 	Own       string    // lineage this machine may write, "" for none
 	Read      []string  // lineages this machine may read
 	ReadUntil time.Time // zero means the read grant is not valid
+	FromCopy  bool      // what it may read is in the second bucket
 }
 
 // Lineage is what the bucket record lineages/<lineage_id>/meta.json says.
@@ -53,6 +54,9 @@ type Decision struct {
 	// WriteOnce means that the upload may only create the object. The gateway
 	// must make the bucket enforce this, atomically, in the same request.
 	WriteOnce bool
+
+	// FromCopy means that the second bucket must answer, and never the first.
+	FromCopy bool
 }
 
 func refuse(status int, role Role, reason string) Decision {
@@ -110,7 +114,7 @@ func Decide(f Facts, req Request, now time.Time) Decision {
 	switch req.Action {
 	case ActionGetObject, ActionHeadObject, ActionListObjects:
 		if role == RoleOwner || role == RoleReader {
-			return Decision{Allow: true, Role: role, Reason: "may read lineage"}
+			return Decision{Allow: true, Role: role, Reason: "may read lineage", FromCopy: role == RoleReader && f.Machine.FromCopy}
 		}
 		return refuse(http.StatusForbidden, role, "may not read lineage")
 

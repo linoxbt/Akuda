@@ -30,17 +30,29 @@ const usage = `usage:
   akuda status NAME [--json]
   akuda backup NAME [--json]
   akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
-  akuda drill NAME --kit FILE [--at TIME] [--json]
+  akuda drill NAME --kit FILE [--at TIME] [--from-copy] [--json]
   akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
   akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
+  akuda restore ... [--from-copy] [--stored-before TIME]
+  akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]
+  akuda prune NAME --kit FILE --keep 7d [--copy] [--yes] [--json]
+  akuda lock-check [--json]
 
 TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
 database's port, and can be given several times. --public lets in everyone who gets
 through the server's firewall. A restore sets it anew, also on a port that exists.
 --replace lets a restore stop the original, if it still runs on this server.
+--from-copy reads the backups from the second bucket. --stored-before, with --at, leaves
+out what the bucket got after that time, for when somebody else had the bucket's keys.
+
+watch runs until it is stopped, and runs COMMAND in a shell when the database is not
+PROTECTED or a drill fails. prune only lists what it would delete, until you give --yes.
+lock-check tells whether a bucket lock keeps backups from being deleted.
 
 The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
 R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+The second bucket, if there is one, comes from R2_COPY_BUCKET,
+R2_COPY_KEY_ID, R2_COPY_SECRET and, if it is elsewhere, R2_COPY_ENDPOINT.
 AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
 cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
 address in connection strings and certificates, if callers use another one than virtax
@@ -66,6 +78,10 @@ var machines = vx.NewMachines
 var databaseName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "lock-check" {
+		runLockCheck(context.Background(), os.Args[2:])
+		return
+	}
 	if len(os.Args) < 3 || strings.HasPrefix(os.Args[2], "-") {
 		fail(exitBadInput, errors.New(usage))
 	}
@@ -83,6 +99,10 @@ func main() {
 		runFork(ctx, name, args)
 	case "drill":
 		runDrill(ctx, name, args)
+	case "watch":
+		runWatch(ctx, name, args)
+	case "prune":
+		runPrune(ctx, name, args)
 	case "restore":
 		runRestore(ctx, name, args)
 	default:
@@ -133,6 +153,23 @@ func openBucket() *store.Bucket {
 	bucket, err := store.NewBucket(strings.TrimSuffix(os.Getenv("R2_ENDPOINT"), "/"), os.Getenv("R2_BUCKET"), os.Getenv("R2_KEY_ID"), os.Getenv("R2_SECRET"))
 	if err != nil {
 		fail(exitBadInput, err)
+	}
+	return bucket
+}
+
+// openCopy returns the second bucket, or nil if there is none.
+func openCopy() *store.Bucket {
+	name := os.Getenv("R2_COPY_BUCKET")
+	if name == "" {
+		return nil
+	}
+	endpoint := os.Getenv("R2_COPY_ENDPOINT")
+	if endpoint == "" {
+		endpoint = os.Getenv("R2_ENDPOINT")
+	}
+	bucket, err := store.NewBucket(strings.TrimSuffix(endpoint, "/"), name, os.Getenv("R2_COPY_KEY_ID"), os.Getenv("R2_COPY_SECRET"))
+	if err != nil {
+		fail(exitBadInput, fmt.Errorf("the second bucket: %w", err))
 	}
 	return bucket
 }
@@ -188,7 +225,7 @@ func exitCode(err error) int {
 		return exitUnverified
 	case errors.Is(err, restore.ErrNotReached):
 		return exitNotReached
-	case errors.As(err, &outside):
+	case errors.As(err, &outside), errors.Is(err, restore.ErrNoCopy):
 		return exitBadInput
 	case errors.As(err, &gap), errors.Is(err, restore.ErrNoBackup), errors.Is(err, store.ErrConflict),
 		errors.Is(err, create.ErrExists), errors.Is(err, create.ErrBusy), errors.Is(err, pending.ErrBusy),

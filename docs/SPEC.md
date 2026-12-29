@@ -505,6 +505,55 @@ The file is on the data disk but outside `PGDATA`, so it survives a restart and 
 | a packet capture of a known text, on the client's server | the text is in no packet. The same capture finds it on the build before |
 | a restore, and a restart of the machine | the same root certificate still works |
 
+### Backups you can rely on
+
+**Facts.** An R2 bucket lock rule covers a prefix for a time. Until an object is old enough, deleting or overwriting it answers 409 `ObjectLockedByBucketPolicy`, also when the write has `If-None-Match: *`. New objects can still be added. Only a token that may administer buckets can change a rule, and a token for objects cannot even read it ([bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/), and tried on a real bucket).
+
+**What must stay changeable.** The lock rule is for the prefix `akuda/v1/lineages/`, where everything is written once. It must last at least as long as the restore window and one backup interval: 8 days for 7.
+
+| Objects | Changed when | Locked |
+| --- | --- | --- |
+| `lineages/<id>/walg/`, `meta.json`, `current.json` | never. `prune` deletes old `walg/` objects once their lock has ended | yes |
+| `databases/<id>.json` | a restore makes another lineage current | no |
+| `machines/<id>.json` | a fork or a drill is removed | no |
+| `drills/<id>/` | never, but no restore needs it | no |
+
+**What a stolen bucket key can still do.** It can change the records outside the lock and add forged objects inside it. So:
+
+- `meta.json` also holds the database's name and size. `current.json` is a new object, written once when a lineage becomes current. Both are signed with a key derived from the encryption key, which is in the recovery kit and never in the bucket. A restore, a drill and `prune` read the database's history from the signed records. A changed, forged or missing `databases/<id>.json` is reported and not believed.
+- A forged backup or WAL segment does not decrypt, but it can stand in the way of a restore. `restore --at TIME --stored-before TIME` leaves out whatever the bucket got after that time. R2 sets that time, not the writer.
+- It can still stop new archiving, by taking the names of coming segments or by removing the machine's record. `akuda status` then says LAGGING, and `akuda watch` alerts.
+
+A database from before this has no signed records. Its record is used as it is, and Akuda says so.
+
+`akuda lock-check` writes one small object under the prefix and tries to delete it, because the rule itself cannot be read with the key.
+
+**The second copy.** The gateway can have a second bucket, with a key of its own. After each upload it copies the object there, and every hour and at its start it compares the two buckets and copies what is missing. It writes an object there only if there is none, never deletes, and copies a backup's last file only after the rest. Uploads do not wait for it, so the second copy is a little behind. `akuda status` says how much.
+
+`--from-copy` lets `restore` and `drill` read from the second bucket. The new machine still gets no bucket key: its record says that its reads go to the second bucket, and the gateway sends them there. A new lineage is always written to the first bucket. If that bucket is gone for good, set the gateway up with the second one as its first.
+
+**Watching.** `akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]` runs until it is stopped. The command gets a text on its input and `AKUDA_ALERT` in its environment: `not-protected`, `drill-failed` or `recovered`. An alert is repeated every hour while the reason lasts, and tried again if the command fails. A state that cannot be read counts as not protected. A bad state must be seen twice in a row, so that a gateway that restarts wakes nobody. The time of the last drill comes from the bucket, so a restart does not begin the interval again. It cannot alert when its own server is dead, so it should run on another one, or something else must watch the server.
+
+**Pruning.** `akuda prune NAME --kit FILE --keep 7d` prints what it would delete, and deletes only with `--yes`.
+
+1. For each lineage that was current within the window, it keeps the newest backup from which the start of the window can be restored, all later backups, and all WAL from that backup on. If no backup is that old, it keeps everything.
+2. Of a lineage that was replaced before the window began, it deletes the backups and WAL, and keeps the two small records.
+3. Before it deletes anything, it goes through every moment in the window at which a segment or backup was stored, and the latest state. Each that can be restored now must still be restorable without the objects on the list, or it stops.
+4. It refuses while a restore or a drill may read the archive.
+5. It deletes a backup's last file first, so that no half backup looks whole. An object that is still locked stays, together with all that is newer in that lineage.
+
+`--copy` prunes the second bucket instead, by what that bucket itself holds. So losing the first bucket never empties the second.
+
+| Test (`test/virtax/lock.sh` on one server, `test/virtax/copy.sh` on another, each with test buckets) | Must happen |
+| --- | --- |
+| delete and overwrite every locked object of a database with the real key | each is refused with 409, and the database restores |
+| delete the database's record, or put a false one there, with the real key | restored from the signed records, and the change is named |
+| add a forged backup and segment with the real key | `--stored-before` restores past them |
+| delete everything of the database from the first bucket | `restore --from-copy` brings it back: no holes, and rows lost counted |
+| a drill that must fail, and a database whose archiving stops | the alert command runs, once for each, and again after recovery |
+| `prune` with backups older than the window | the old ones are gone, the start of the window and the latest state restore, and a time before it is refused |
+| `prune` on a locked bucket | nothing is deleted, and it says so |
+
 ## Failure tests and benchmarks
 
 Each test is a script that builds its own database, breaks one thing, checks the result and cleans up. `make failure` runs all of them but F8 and F10, which need other servers. The benchmarks are in `test/bench`, and `RESULTS.md` has what they measured.

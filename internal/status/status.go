@@ -47,6 +47,8 @@ type Report struct {
 	// Guest is what the guest service says, or null if it does not answer. The
 	// state does not depend on it.
 	Guest *guest.Status `json:"guest"`
+	// Copy is about the second bucket, or null if there is none.
+	Copy *Copy `json:"copy"`
 	// Warnings do not change the state.
 	Warnings []string `json:"warnings,omitempty"`
 
@@ -61,9 +63,69 @@ func (r Report) Window() string {
 	return r.window.String()
 }
 
+// Copy says how far the second bucket is behind the first.
+type Copy struct {
+	Missing int `json:"missing"` // backups and WAL segments that only the first bucket has
+	// Behind is the age of the oldest of them, in seconds.
+	Behind   float64    `json:"seconds_behind"`
+	WindowTo *time.Time `json:"window_to"` // null if nothing can be restored from it
+	Error    string     `json:"error,omitempty"`
+}
+
+func (c Copy) String() string {
+	switch {
+	case c.Error != "":
+		return "not known: " + c.Error
+	case c.WindowTo == nil:
+		return "nothing can be restored from the second bucket yet"
+	case c.Missing == 0:
+		return "the second bucket has everything"
+	}
+	return fmt.Sprintf("the second bucket lacks the last %d objects, the oldest since %.0f s", c.Missing, c.Behind)
+}
+
+// copyLimit is how far behind the second bucket may be without a warning.
+const copyLimit = 10 * time.Minute
+
+func compare(ctx context.Context, second *store.Bucket, here restore.Archive) *Copy {
+	there, err := restore.ReadArchive(ctx, second, here.Lineage)
+	if err != nil {
+		return &Copy{Error: err.Error()}
+	}
+	var c Copy
+	var oldest time.Time
+	missing := func(since time.Time) {
+		c.Missing++
+		if oldest.IsZero() || since.Before(oldest) {
+			oldest = since
+		}
+	}
+	for s, at := range here.Segments {
+		if _, ok := there.Segments[s]; !ok {
+			missing(at)
+		}
+	}
+	names := map[string]bool{}
+	for _, b := range there.Backups {
+		names[b.Name] = true
+	}
+	for _, b := range here.Backups {
+		if !names[b.Name] {
+			missing(b.Finished)
+		}
+	}
+	if c.Missing > 0 {
+		c.Behind = max(0, time.Since(oldest).Seconds())
+	}
+	if plan, _, err := restore.Reach(there); err == nil {
+		c.WindowTo = &plan.Window.To
+	}
+	return &c
+}
+
 // Get reads the database's records and archive from the bucket, and asks its
-// machine for writes that are not there yet.
-func Get(ctx context.Context, bucket *store.Bucket, machines vx.Machines, name string) (Report, error) {
+// machine for writes that are not there yet. The second bucket can be nil.
+func Get(ctx context.Context, bucket, second *store.Bucket, machines vx.Machines, name string) (Report, error) {
 	db, err := bucket.FindDatabase(ctx, name)
 	if err != nil {
 		return Report{}, err
@@ -105,6 +167,16 @@ func Get(ctx context.Context, bucket *store.Bucket, machines vx.Machines, name s
 
 	if r.Running {
 		r.Guest, r.Warnings = askGuest(ctx, machines, r.Machine)
+	}
+
+	if second != nil {
+		r.Copy = compare(ctx, second, archive)
+		switch {
+		case r.Copy.Error != "":
+			r.Warnings = append(r.Warnings, "the second bucket cannot be read: "+r.Copy.Error)
+		case r.Copy.Behind > copyLimit.Seconds():
+			r.Warnings = append(r.Warnings, "the second bucket is behind: "+r.Copy.String())
+		}
 	}
 
 	var askErr error

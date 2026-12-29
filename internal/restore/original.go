@@ -26,7 +26,7 @@ const afterTimeout = 2 * time.Minute
 func (r Runner) living(ctx context.Context, db store.Database) ([]string, error) {
 	var found []string
 	for _, t := range db.History {
-		l, err := r.Bucket.GetLineage(ctx, t.Lineage)
+		l, err := r.lineage(ctx, t.Lineage)
 		if errors.Is(err, store.ErrNotFound) {
 			continue // without this record nobody can write to it
 		}
@@ -50,7 +50,7 @@ func (r Runner) living(ctx context.Context, db store.Database) ([]string, error)
 func (r Runner) replace(ctx context.Context, db store.Database, plan Plan, o Options, originals []string) (Plan, error) {
 	owner := ""
 	if o.Target == nil {
-		l, err := r.Bucket.GetLineage(ctx, plan.Lineage)
+		l, err := r.lineage(ctx, plan.Lineage)
 		if err != nil {
 			return plan, fmt.Errorf("lineage %s: %w", plan.Lineage, err)
 		}
@@ -69,7 +69,7 @@ func (r Runner) replace(ctx context.Context, db store.Database, plan Plan, o Opt
 		if !ok {
 			return plan, fmt.Errorf("%w: machine %s did not shut down cleanly", ErrNotArchived, id)
 		}
-		if plan, err = r.plan(ctx, db, nil); err != nil {
+		if plan, err = r.reaching(ctx, db, o, last); err != nil {
 			return plan, err
 		}
 		if plan.Through.Number < last.Number {
@@ -79,6 +79,24 @@ func (r Runner) replace(ctx context.Context, db store.Database, plan Plan, o Opt
 		r.Log("the original has stopped, and all it wrote is in the bucket")
 	}
 	return plan, nil
+}
+
+// copyPatience is how long the second bucket may take to get the last segment.
+const copyPatience = 3 * time.Minute
+
+// reaching plans again. From the second bucket it waits until the copy has caught up.
+func (r Runner) reaching(ctx context.Context, db store.Database, o Options, last Segment) (Plan, error) {
+	for end := time.Now().Add(copyPatience); ; {
+		plan, err := r.plan(ctx, db, o, nil)
+		if !o.FromCopy || err != nil || plan.Through.Number >= last.Number || time.Now().After(end) {
+			return plan, err
+		}
+		select {
+		case <-ctx.Done():
+			return plan, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 var (
@@ -107,7 +125,7 @@ func lastWritten(logs string) (Segment, bool) {
 func (r Runner) after(ctx context.Context, db store.Database, version string, report Report, stopped []string) string {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterTimeout) // also after an interrupt
 	defer cancel()
-	now, found, err := r.Bucket.GetDatabase(ctx, db.ID)
+	found, names, err := r.Bucket.DatabaseVersion(ctx, db.ID)
 	var said []string
 	switch {
 	case err != nil:
@@ -115,7 +133,7 @@ func (r Runner) after(ctx context.Context, db store.Database, version string, re
 	case found == version:
 		said = append(said, fmt.Sprintf("The record of %s was read again and is unchanged", db.Name))
 	default:
-		said = append(said, fmt.Sprintf("The record of %s has been changed by somebody else meanwhile, and now names %s", db.Name, now.CurrentLineage))
+		said = append(said, fmt.Sprintf("The record of %s has been changed by somebody else meanwhile, and now names %s", db.Name, names))
 	}
 	if report.Machine != "" {
 		said = append(said, fmt.Sprintf("No port leads to machine %s, which is left for a look", report.Machine))

@@ -283,6 +283,7 @@ func fakeVX(file string, args []string) int {
 type fakeBucket struct {
 	mu      sync.Mutex
 	objects map[string]fakeObject
+	locked  bool // nothing under lineages/ can be deleted
 	// put is asked before a PUT is done. It can answer in its place.
 	put func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) (answered bool)
 	get func(w http.ResponseWriter, key string) (answered bool)
@@ -324,14 +325,23 @@ func (b *fakeBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			LastModified time.Time
 		}
 		var page struct {
-			XMLName  xml.Name `xml:"ListBucketResult"`
-			Contents []content
+			XMLName        xml.Name `xml:"ListBucketResult"`
+			Contents       []content
+			CommonPrefixes []struct{ Prefix string }
 		}
+		prefix, folders := r.URL.Query().Get("prefix"), map[string]bool{}
 		for k, o := range b.objects {
-			if strings.HasPrefix(k, r.URL.Query().Get("prefix")) {
+			rest, ok := strings.CutPrefix(k, prefix)
+			if folder, _, deeper := strings.Cut(rest, "/"); ok && deeper && r.URL.Query().Get("delimiter") == "/" {
+				folders[prefix+folder+"/"] = true
+			} else if ok {
 				page.Contents = append(page.Contents, content{k, len(o.body), o.at})
 			}
 		}
+		for f := range folders {
+			page.CommonPrefixes = append(page.CommonPrefixes, struct{ Prefix string }{f})
+		}
+		slices.SortFunc(page.Contents, func(x, y content) int { return strings.Compare(x.Key, y.Key) })
 		xml.NewEncoder(w).Encode(page)
 	case r.Method == http.MethodGet && b.get != nil && b.get(w, key):
 	case r.Method == http.MethodGet && !there:
@@ -339,6 +349,8 @@ func (b *fakeBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet:
 		w.Header().Set("ETag", etag(o.body))
 		w.Write(o.body)
+	case r.Method == http.MethodDelete && b.locked && strings.HasPrefix(key, "akuda/v1/lineages/"):
+		fail(409, "ObjectLockedByBucketPolicy")
 	case r.Method == http.MethodDelete:
 		delete(b.objects, key)
 		w.WriteHeader(204)

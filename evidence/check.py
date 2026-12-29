@@ -5,7 +5,8 @@ history. Prints names and counts, never a value. Exit code 1 if it finds any.
 usage: evidence/check.py            check the files git would publish, and every commit
        evidence/check.py --redact   copy stdin to stdout with each value as [removed]
 
-The values come from files outside the repo: ~/.config/akuda/r2.env,
+The values come from files outside the repo: ~/.config/akuda/r2.env, the test
+buckets' keys next to it,
 ~/.config/akuda/private-words (lines NAME=VALUE), the virtax API key and state in
 ~/virtax-one, and this user's SSH keys.
 """
@@ -30,6 +31,11 @@ def values():
             add(name, value)
         if name == "R2_ENDPOINT":
             add("R2 account ID", re.search(r"//([0-9a-f]{32})\.", value)[1])
+    for bucket in ("lock", "copy"): # the test buckets
+        path = home / f".config/akuda/test-{bucket}.env"
+        if path.exists():
+            for name, value in pairs(path, ("R2_KEY_ID", "R2_SECRET")):
+                add(f"{name} of the {bucket} test bucket", value)
     for name, value in pairs(home / ".config/akuda/private-words"):
         add(name, value)
     if os.environ.get("VIRTAX_API_KEY"):

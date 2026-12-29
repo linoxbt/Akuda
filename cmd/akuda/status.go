@@ -13,7 +13,7 @@ func runStatus(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("status", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the result as JSON")
 	parse(flags, args)
-	r, err := status.Get(ctx, openBucket(), openMachines(), name)
+	r, err := status.Get(ctx, openBucket(), openCopy(), openMachines(), name)
 	if err != nil {
 		fail(exitCode(err), err)
 	}
@@ -42,6 +42,9 @@ func runStatus(ctx context.Context, name string, args []string) {
 		backups += ", the last finished at " + r.LastBackup.UTC().Format(time.RFC3339)
 	}
 	line("backups", "%s", backups)
+	if c := r.Copy; c != nil {
+		line("copy", "%s", c)
+	}
 	running := "running"
 	if !r.Running {
 		running = "not running"

@@ -20,7 +20,9 @@ const readGrant = 6 * time.Hour
 
 // Runner restores databases.
 type Runner struct {
-	Bucket   *store.Bucket
+	Bucket *store.Bucket
+	// Copy is the second bucket, or nil. Options.FromCopy reads from it.
+	Copy     *store.Bucket
 	Machines vx.Machines
 	Gateway  string // the gateway's URL, as machines reach it
 	Log      func(format string, args ...any)
@@ -38,6 +40,11 @@ type Options struct {
 	Name      string     // of the new machine
 	Target    *time.Time // nil for everything that the archive has
 	From      []string   // who may call the public port, empty for everyone
+	// FromCopy reads the archive from the second bucket. The first one still gets the
+	// new lineage.
+	FromCopy bool
+	// StoredBefore leaves out what the bucket got later, or is nil.
+	StoredBefore *time.Time
 	// Replace allows to stop the original if it still runs on this server.
 	Replace bool
 }
@@ -72,18 +79,69 @@ var ErrNotReached = errors.New("the recovery ended before the target")
 
 // Plan reads the archive and decides what to restore from. It changes nothing.
 func (r Runner) Plan(ctx context.Context, o Options) (Plan, error) {
-	db, _, err := r.Bucket.GetDatabase(ctx, o.DB)
+	db, _, err := r.load(ctx, o)
 	if err != nil {
-		return Plan{}, fmt.Errorf("database %s: %w", o.DB, err)
+		return Plan{}, err
 	}
-	return r.plan(ctx, db, o.Target)
+	return r.plan(ctx, db, o, o.Target)
 }
 
-func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) (Plan, error) {
+// ErrNoCopy means that there is no second bucket to read from.
+var ErrNoCopy = errors.New("no second bucket is set, see R2_COPY_BUCKET")
+
+// source is the bucket with the archive to restore from.
+func (r Runner) source(o Options) (*store.Bucket, error) {
+	if !o.FromCopy {
+		return r.Bucket, nil
+	}
+	if r.Copy == nil {
+		return nil, ErrNoCopy
+	}
+	return r.Copy, nil
+}
+
+// load reads the database's history from the signed records, and says what is wrong
+// with the changeable one. The version is that of the record in the first bucket.
+func (r Runner) load(ctx context.Context, o Options) (store.Database, string, error) {
+	source, err := r.source(o)
+	if err != nil {
+		return store.Database{}, "", err
+	}
+	signer, err := store.NewSigner(o.Key)
+	if err != nil {
+		return store.Database{}, "", err
+	}
+	db, version, notes, err := source.LoadDatabase(ctx, o.DB, signer)
+	if err != nil {
+		return db, "", fmt.Errorf("database %s: %w", o.DB, err)
+	}
+	for _, n := range notes {
+		r.Log("warning: %s", n)
+	}
+	if o.FromCopy {
+		version, _, err = r.Bucket.DatabaseVersion(ctx, o.DB)
+	}
+	return db, version, err
+}
+
+// lineage reads a lineage's record from whichever bucket has it.
+func (r Runner) lineage(ctx context.Context, id string) (store.Lineage, error) {
+	l, err := r.Bucket.GetLineage(ctx, id)
+	if errors.Is(err, store.ErrNotFound) && r.Copy != nil {
+		return r.Copy.GetLineage(ctx, id)
+	}
+	return l, err
+}
+
+func (r Runner) plan(ctx context.Context, db store.Database, o Options, target *time.Time) (Plan, error) {
+	source, err := r.source(o)
+	if err != nil {
+		return Plan{}, err
+	}
 	lineage, err := LineageAt(db, target)
 	if errors.Is(err, errNotYet) && len(db.History) > 0 {
 		// Say what can be restored: the window begins with the first lineage.
-		archive, readErr := ReadArchive(ctx, r.Bucket, db.History[0].Lineage)
+		archive, readErr := ReadArchiveBefore(ctx, source, db.History[0].Lineage, o.StoredBefore)
 		if readErr != nil {
 			return Plan{}, errors.Join(err, readErr)
 		}
@@ -94,7 +152,7 @@ func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) 
 	if err != nil {
 		return Plan{}, err
 	}
-	archive, err := ReadArchive(ctx, r.Bucket, lineage)
+	archive, err := ReadArchiveBefore(ctx, source, lineage, o.StoredBefore)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -107,11 +165,11 @@ func (r Runner) plan(ctx context.Context, db store.Database, target *time.Time) 
 // it had stopped, and leaves the new machine for a look.
 func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 	start := time.Now()
-	db, version, err := r.Bucket.GetDatabase(ctx, o.DB)
+	db, version, err := r.load(ctx, o)
 	if err != nil {
-		return Report{}, fmt.Errorf("database %s: %w", o.DB, err)
+		return Report{}, err
 	}
-	plan, err := r.plan(ctx, db, o.Target)
+	plan, err := r.plan(ctx, db, o, o.Target)
 	if err != nil {
 		return Report{}, err
 	}
@@ -175,19 +233,22 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	// The machine waits for its record, so that comes last.
 	now := time.Now().UTC()
 	until := now.Add(readGrant)
+	signer, err := store.NewSigner(o.Key)
+	if err != nil {
+		return err
+	}
 	if err := r.Bucket.CreateLineage(ctx, store.Lineage{
 		ID: report.Lineage, DB: db.ID, OwnerMachine: report.Machine, Reason: "restore",
 		Parent: &plan.Lineage, RestoredTo: report.Target, CreatedAt: now,
-	}); err != nil {
+	}, signer); err != nil {
 		return fmt.Errorf("write the lineage record: %w", err)
 	}
 	if err := r.Bucket.CreateMachine(ctx, store.Machine{
-		Machine: report.Machine, Own: &report.Lineage, Read: []string{plan.Lineage}, ReadUntil: &until,
+		Machine: report.Machine, Own: &report.Lineage, Read: []string{plan.Lineage}, ReadUntil: &until, ReadFrom: readFrom(o),
 	}); err != nil {
 		return fmt.Errorf("write the machine record: %w", err)
 	}
 
-	var err error
 	if report.LastCommit, err = r.recoverAndVerify(ctx, report.Machine, plan, report.Target, start, &report.Seconds); err != nil {
 		return err
 	}
@@ -217,7 +278,18 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	if err := r.Bucket.ReplaceDatabase(ctx, db, version); err != nil {
 		return fmt.Errorf("switch the database record: %w", err)
 	}
+	if err := r.Bucket.SignHistory(ctx, db, signer); err != nil {
+		// The next restore finds the lineage by its own signed record.
+		r.Log("warning: %s is restored, but its signed history could not be written: %v", db.Name, err)
+	}
 	return nil
+}
+
+func readFrom(o Options) string {
+	if o.FromCopy {
+		return store.FromCopy
+	}
+	return ""
 }
 
 // recoverAndVerify waits for the end of recovery and checks what came out. A

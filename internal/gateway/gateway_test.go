@@ -384,3 +384,66 @@ func TestLogHasNoCredentials(t *testing.T) {
 		t.Errorf("the refusal is not in the log:\n%s", logs)
 	}
 }
+
+type copies struct {
+	bucket *store.Bucket
+	keys   []string
+}
+
+func (c *copies) Add(key string)        { c.keys = append(c.keys, key) }
+func (c *copies) Bucket() *store.Bucket { return c.bucket }
+
+// WAL-G must hear the same from a locked bucket as from another one.
+func TestLockedObjectReadsAsExisting(t *testing.T) {
+	g := newRig(t)
+	g.bucket.set(func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method != http.MethodPut {
+			return false
+		}
+		s3Error(w, http.StatusConflict, "ObjectLockedByBucketPolicy")
+		return true
+	})
+	answer := g.want(http.StatusPreconditionFailed, "PUT", "/test/akuda/v1/lineages/"+linA+"/walg/wal_005/x", "data")
+	if !strings.Contains(answer, "PreconditionFailed") {
+		t.Error(answer)
+	}
+}
+
+func TestReadsFromTheSecondBucket(t *testing.T) {
+	const key = "/test/akuda/v1/lineages/" + linA + "/walg/wal_005/x"
+	record := `{"machine":"m-new","own":null,"read":["` + linA + `"],"read_until":"2099-01-01T00:00:00Z","read_from":"copy"}`
+	g := newRig(t)
+	g.who.id = "m-new"
+	g.bucket.objects["/test/akuda/v1/machines/m-new.json"] = record
+	g.bucket.objects[key] = "first"
+	// Without a second bucket: not the first one, and not "no such object".
+	g.want(http.StatusServiceUnavailable, "GET", key, "")
+
+	second := &fakeBucket{objects: map[string]string{"/two" + strings.TrimPrefix(key, "/test"): "second"}}
+	up := httptest.NewServer(second)
+	t.Cleanup(up.Close)
+	b, err := store.NewBucket(up.URL, "two", "key-2", secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &copies{bucket: b}
+	first := httptest.NewServer(g.bucket)
+	t.Cleanup(first.Close)
+	one, _ := store.NewBucket(first.URL, "test", "key-id", secret)
+	srv := httptest.NewServer(New(g.who, one, slog.New(slog.NewJSONHandler(g.logs, nil)), NewMetrics()).WithCopies(c))
+	t.Cleanup(srv.Close)
+	g.url = srv.URL
+	if got := g.want(http.StatusOK, "GET", key, ""); got != "second" {
+		t.Errorf("read %q", got)
+	}
+	g.want(http.StatusForbidden, "PUT", key, "data")
+
+	g.who.id = "m-owner"
+	if got := g.want(http.StatusOK, "GET", key, ""); got != "first" {
+		t.Errorf("the owner read %q", got)
+	}
+	g.want(http.StatusOK, "PUT", key+"new", "data")
+	if len(c.keys) != 1 || c.keys[0] != strings.TrimPrefix(key, "/test/")+"new" {
+		t.Errorf("to be copied: %v", c.keys)
+	}
+}

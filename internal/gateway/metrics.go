@@ -18,6 +18,12 @@ type Metrics struct {
 	buckets  []int64
 	sum      float64
 	answers  int64
+
+	// Copies is nil if there is no second bucket. It is set before the first request.
+	Copies interface {
+		Waiting() int
+		Done() (copied, failed int64)
+	}
 }
 
 func NewMetrics() *Metrics {
@@ -68,6 +74,12 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 			last = name
 		}
 		fmt.Fprintf(w, "%s %d\n", s, m.counters[s])
+	}
+	if m.Copies != nil {
+		copied, failed := m.Copies.Done()
+		fmt.Fprintf(w, "# TYPE akuda_gateway_copies_waiting gauge\nakuda_gateway_copies_waiting %d\n", m.Copies.Waiting())
+		fmt.Fprintf(w, "# TYPE akuda_gateway_copied_total counter\nakuda_gateway_copied_total %d\n", copied)
+		fmt.Fprintf(w, "# TYPE akuda_gateway_copy_failures_total counter\nakuda_gateway_copy_failures_total %d\n", failed)
 	}
 	const h = "akuda_gateway_bucket_latency_seconds"
 	fmt.Fprintf(w, "# TYPE %s histogram\n", h)
