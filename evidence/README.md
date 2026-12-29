@@ -44,7 +44,7 @@ build it was 7.25 s in [Phase 2](phase-6/phase2.txt), 3.72 s in [F10](phase-6/f1
 | --- | --- | --- | --- | --- |
 | F1 | The uploader is killed half way | ✅ Pass | The segments are sent again. 784 of 784 rows restored | [output](phase-6/f1.txt) |
 | F2 | A database is forked under load | ✅ Pass | The fork's writes get 403. The parent restores with 0 rows lost | [output](phase-6/f2.txt) |
-| F3 | The same, with the guest service off | ✅ Pass | The parent is just as safe. WAL piles up in the fork until it restarts. ⚠️ One commit of the parent waited **28.6 s** during the fork | [output](phase-6/f3.txt) |
+| F3 | The same, with the guest service off | ✅ Pass | The parent is just as safe. WAL piles up in the fork until it restarts. ⚠️ One commit of the parent waited **28.6 s** during the fork, and [**40.6 s**](phase-7/f3.txt) on the build with TLS | [output](phase-6/f3.txt) |
 | F4 | A WAL segment is deleted from the bucket | ✅ Pass | The restore stops and names the segment. Times before the gap still work | [output](phase-6/f4.txt) |
 | F5 | A WAL segment is corrupted | ✅ Pass | The restore fails, and no port leads to the result | [output](phase-6/f5.txt) |
 | F6 | The gateway is away for 5 minutes | ✅ Pass | The database confirms 13,922 rows meanwhile. 15,979 of 15,979 restored | [output](phase-6/f6.txt) |

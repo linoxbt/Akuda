@@ -176,7 +176,7 @@ callers:           10.132.0.10/32
 connection:        postgres://app:PASSWORD@10.132.0.10:32072/app?sslmode=verify-full&amp;sslrootcert=shop-test.crt
 The password is new and is not shown again. Other roles keep theirs.
 root certificate:  /home/you/akuda/shop-test.crt, for this fork only</pre></div>
-<div class="tip bad"><p>A fork makes the original wait for a moment, and longer when it is busy: up to 28.6 seconds in one test. A fork also holds everything the original held in memory, secrets included. Treat it with the same care.</p></div></section><section id="recover"><h2>Recover a database</h2>
+<div class="tip bad"><p>A fork makes the original wait for a moment, and longer when it is busy: up to 40.6 seconds in one test. A fork also holds everything the original held in memory, secrets included. Treat it with the same care.</p></div></section><section id="recover"><h2>Recover a database</h2>
 <h3>The server is gone</h3>
 <ol class="num1"><li>Make a new server, and do <a href="#setup">all four setup steps</a> on it, with the <strong>same bucket</strong>.</li><li>Copy your recovery kit to <code>~/akuda/</code> on it.</li><li>Load the settings, look at what can be restored, and restore:</li></ol>
 <div class="box"><div>On your computer, or in Cloud Shell<button type="button" data-copy>Copy</button></div><pre>gcloud compute scp shop.recovery.json akuda-2:akuda/ --zone europe-west1-b</pre></div>
