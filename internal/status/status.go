@@ -243,12 +243,16 @@ func judge(covered bool, gap *restore.GapError, running bool, atRisk *float64, a
 // because it can be in the segment. Such a commit still counts from the time its
 // own segment is ready.
 //
+// Every .ready counts, also of a segment whose name is in the bucket. Somebody with
+// the bucket's key can put a false object there, and Postgres then still has the
+// only true one.
+//
 // A checkpoint can remove .done. Then the time of the upload stands in, which is
 // later, and again the next .ready counts.
 const atRiskQuery = `with ended as (
   select coalesce((select modification from pg_ls_archive_statusdir() where name = '%[1]s.done'), '%[2]s') + interval '1 second' as at
 ), waiting as (
-  select min(modification) as at from pg_ls_archive_statusdir() where name ~ '^[0-9A-F]{24}\.ready$' and name > '%[1]s.ready'
+  select min(modification) as at from pg_ls_archive_statusdir() where name ~ '^[0-9A-F]{24}\.ready$'
 ), last as (
   select xid::text::bigint as xid from pg_last_committed_xact()
 ), commits as (

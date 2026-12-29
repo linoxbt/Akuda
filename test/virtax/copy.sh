@@ -57,8 +57,8 @@ n=$(count not-protected); again() { [[ $(count not-protected) -gt $n ]]; }
 NEXT=akuda/v1/lineages/$LIN/walg/wal_005/$(sql "select pg_walfile_name(pg_current_wal_lsn())").zst
 operator PUT "/$NEXT" --data-binary forged >/dev/null; echo "      with the bucket's key, a forged object takes the name of the next segment: $NEXT"
 sql "create table later2 as select 1" >/dev/null; sql "select pg_switch_wal()" >/dev/null
-# A write that waits for less than 2 minutes is normal, so the alert comes after that.
-check "an alert that it is not protected, within 180 s" yes "$(yes_no within 180 again)"
+# A write may wait for 60 s. The name in the bucket must not hide that it still waits.
+check "an alert that it is not protected, within 90 s" yes "$(yes_no within 90 again)"
 operator DELETE "/$NEXT" >/dev/null; echo "      the forged object is deleted"
 check "an alert that it recovered, within 120 s" yes "$(yes_no within 120 quiet)"
 kill $watch; code=0; wait $watch || code=$?; watch=
