@@ -236,33 +236,9 @@ func TestKeeperReportsAPromotedStandby(t *testing.T) {
 	}
 }
 
-// sleepy goes to sleep while it is looked at.
-type sleepy struct {
-	fakeMachines
-	looks int
-}
-
-func (s *sleepy) Phase(context.Context, string) (string, error) {
-	if s.looks++; s.looks == 3 {
-		s.phase = "hibernated"
-	}
-	return s.phase, nil
-}
-
-func TestBringUpWaitsForAMachineThatGoesToSleep(t *testing.T) {
-	m := &sleepy{fakeMachines: fakeMachines{phase: vx.ToBeHibernated}}
-	if err := (Runner{Machines: m}).bringUp(context.Background(), "m"); err != nil {
-		t.Fatal(err)
-	}
-	if m.phase != "running" || !slices.Equal(m.did, []string{"wake"}) || m.looks < 4 {
-		t.Errorf("%s after %d looks, did %v", m.phase, m.looks, m.did)
-	}
-}
-
-// After a power cut in the middle of it virtax never finishes a hibernation.
-func TestAStandbyThatIsStuckOnItsWayToSleep(t *testing.T) {
-	defer func(d time.Duration) { sleepPatience = d }(sleepPatience)
-	sleepPatience = 50 * time.Millisecond
+// It takes seconds, and after a power cut in the middle of it virtax never finishes it. A
+// takeover does not wait for it.
+func TestAStandbyOnItsWayToSleep(t *testing.T) {
 	f := &fakeMachines{phase: vx.ToBeHibernated, room: roomy()}
 	if err := (Runner{Machines: f, Log: t.Logf}).bringUp(context.Background(), "m"); err != nil || !slices.Equal(f.did, []string{"kill", "start"}) {
 		t.Errorf("a takeover did %v, %v", f.did, err)
@@ -311,6 +287,24 @@ func TestAutoLeavesAServerThatAnswersAlone(t *testing.T) {
 		if err := (Runner{Log: t.Logf}).auto(context.Background(), autoPlace(t, files...), "shop", silent, nil); !errors.Is(err, ErrNotAuto) {
 			t.Errorf("%v: %v", files, err)
 		}
+	}
+}
+
+// The standby is made ready before it is sure that the first server is gone.
+func TestAutoMakesTheStandbyReady(t *testing.T) {
+	f := &fakeMachines{phase: "hibernated"}
+	ctx, stop := context.WithTimeout(context.Background(), 3500*time.Millisecond)
+	defer stop()
+	p := autoPlace(t, "auto")
+	if err := writeJSON(p.file("setup.json"), Setup{Link: Link{Host: "192.0.2.1", Port: 1}}); err != nil { // nobody has this address
+		t.Fatal(err)
+	}
+	err := (Runner{Machines: f, Log: t.Logf}).auto(ctx, p, "shop", silent, func(context.Context, func() error) error {
+		t.Error("it took over")
+		return nil
+	})
+	if !errors.Is(err, context.DeadlineExceeded) || !slices.Equal(f.did, []string{"wake"}) {
+		t.Errorf("did %v, %v", f.did, err)
 	}
 }
 

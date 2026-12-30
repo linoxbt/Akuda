@@ -21,10 +21,6 @@ const (
 	replayPatience = time.Minute // without any progress
 )
 
-// sleepPatience is how long a standby may take to go to sleep when a takeover needs it. It
-// takes some seconds. If the server lost its power in the middle, virtax waits for ever.
-var sleepPatience = 10 * time.Second
-
 // lockPatience is how long a killed receiver or keeper may take to end.
 var lockPatience = 10 * time.Second
 
@@ -229,19 +225,16 @@ func (p Place) fence(ctx context.Context, name string) (last string, err error) 
 	return last, write(p.file("wal/"+standbyfiles.Stopped), nil, 0o644)
 }
 
-// bringUp returns once the machine runs, whatever it did before.
+// bringUp returns once the machine runs, whatever it did before. A machine that goes to sleep
+// cannot be woken before it sleeps, which takes up to 17 s on a slow disk, and for ever if the
+// server lost its power in the middle. A forced stop ends that in a second, and Postgres then
+// starts from its disk as after a power cut.
 func (r Runner) bringUp(ctx context.Context, machine string) error {
 	ctx, cancel := context.WithTimeout(ctx, wakePatience)
 	defer cancel()
 	var last error
-	var falling time.Time // asleep, since then
 	for {
 		phase, err := r.Machines.Phase(ctx, machine)
-		if phase != vx.ToBeHibernated {
-			falling = time.Time{}
-		} else if falling.IsZero() {
-			falling = time.Now()
-		}
 		switch {
 		case err != nil:
 			last = err
@@ -251,8 +244,8 @@ func (r Runner) bringUp(ctx context.Context, machine string) error {
 			last = r.Machines.Wake(ctx, machine)
 		case phase == "stopped":
 			last = r.Machines.Start(ctx, machine)
-		case !falling.IsZero() && time.Since(falling) > sleepPatience:
-			r.Log("the standby does not finish going to sleep, so it is stopped and started")
+		case phase == vx.ToBeHibernated:
+			r.Log("the standby is on its way to sleep, so it is stopped and started")
 			last = r.Machines.Kill(ctx, machine)
 		case phase == "":
 			return fmt.Errorf("machine %s is gone", machine)

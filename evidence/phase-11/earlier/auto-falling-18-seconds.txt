@@ -1,0 +1,59 @@
+test:         F11: power cuts while the standby goes to sleep, with the automatic takeover
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql SLEPT=falling test/zero-loss/cuts.sh akuda-3 akuda-2 4 auto
+directory:    the root of the repo
+commit:       89bb17cb42ef841d8a08f1f9f64deb5e118ab0ce
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 89bb17cb42ef, sha256 58a15b28500be443..., as it runs on the server
+akuda:        commit 89bb17cb42ef, sha256 b8131659e0b618b0...
+akuda-wal:    commit 89bb17cb42ef, sha256 ecf2dd7a1429d72d...
+akuda-guest:  commit 89bb17cb42ef, sha256 878b571d3b336f1a...
+writer:       commit 89bb17cb42ef, sha256 a709d42989f03959...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 89bb17cb42ef, sha256 58a15b28500be443..., as it runs on the server
+akuda:        commit 89bb17cb42ef, sha256 b8131659e0b618b0...
+akuda-wal:    commit 89bb17cb42ef, sha256 ecf2dd7a1429d72d...
+akuda-guest:  commit 89bb17cb42ef, sha256 878b571d3b336f1a...
+writer:       commit 89bb17cb42ef, sha256 a709d42989f03959...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T23:03:22.428Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+      watching the first server of zl-cut-1, 10.132.0.32
+      10.132.0.32 has not answered for 6.0 s, to 23 probes. Taking zl-cut-1 over
+      from now on this server confirms nothing for the old one. The last WAL is in 000000010000000000000006
+      the standby has everything up to 0/6033698, and is promoted
+      zl-cut-1 runs on this server now: machine mch_993de51227a40e938ba5, lineage lin_01MB4K3MK4JN93SCZSWRWKWSKW
+      it has all WAL that was received, up to 0/6033698
+      4.0 s: checked at 0.3, old server shut out at 1.7, awake at 2.0, replayed at 2.8, promoted at 3.4, recorded at 4.0
+      callers:     10.132.0.2/32
+      connection:  postgres://app@10.132.0.32:30128,10.132.0.35:30253/app?sslmode=verify-full&sslrootcert=zl-cut-1.crt&target_session_attrs=read-write&connect_timeout=2
+      The password is the one it had.
+      The database answers. Taking its first base backup: until that is done, it cannot be restored from the bucket
+      client: exit 1 ERROR:  cannot execute INSERT in a read-only transaction
+      superuser: exit 124 
+          1  akuda-3         220          0      0                         12.2                    12.2              4.0                    0
+          2  akuda-2         111          0      0                          9.4                     9.4              2.9                    0
+          3  akuda-3         550          0      0                         18.3                    18.3             11.6                    0
+          4  akuda-2         246          0      0                          9.7                     9.7              3.3                    0
+--- all rounds
+power cuts                                  4
+confirmed writes                            1127
+confirmed writes lost                       0
+holes                                       0
+from the cut to the first new write         median 10.9 s, worst 18.3 s
+akuda takeover itself                       median 3.6 s, worst 11.6 s
+FAIL  the first new write came within 15 s of the cut, in every round: got no, want yes
+POWER CUTS FAIL
+=== end of output
+ended:        2026-12-30T23:09:28.141Z
+exit code:    1

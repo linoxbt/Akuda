@@ -149,6 +149,8 @@ func (r Runner) auto(ctx context.Context, p Place, name string, open func() (pin
 		return err
 	}
 	heart := newPulse()
+	var early sync.WaitGroup
+	defer early.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	failed := make(chan error, 1)
@@ -160,7 +162,7 @@ func (r Runner) auto(ctx context.Context, p Place, name string, open func() (pin
 		}
 		return ErrAlive
 	}
-	said, retry := "", time.Time{}
+	said, retry, roused := "", time.Time{}, false
 	for {
 		select {
 		case err := <-failed:
@@ -176,7 +178,19 @@ func (r Runner) auto(ctx context.Context, p Place, name string, open func() (pin
 		if taken || (!on && !fenced) {
 			return ErrNotAuto
 		}
-		if silence := heart.silence(); time.Now().After(retry) && (fenced || policy.ServerGone(silence)) {
+		silence := heart.silence()
+		if maybe := policy.MaybeGone(silence); maybe && !roused {
+			r.Log("%s has not answered for %.1f s, so the standby is made ready", s.Link.Host, silence.For.Seconds())
+			early.Go(func() {
+				if err := r.bringUp(ctx, s.Machine); err != nil && ctx.Err() == nil {
+					r.Log("the standby is not ready: %v", err) // a takeover tries again
+				}
+			})
+			roused = true
+		} else if !maybe {
+			roused = false
+		}
+		if time.Now().After(retry) && (fenced || policy.ServerGone(silence)) {
 			if fenced {
 				r.Log("going on with the takeover of %s, which had begun", name)
 			} else {

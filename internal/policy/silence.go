@@ -10,7 +10,8 @@ type Silence struct {
 }
 
 const (
-	goneAfter = 6 * time.Second
+	maybeAfter = 2 * time.Second
+	goneAfter  = 6 * time.Second
 	// After the second server has started, both may have lost their power at the same time.
 	// Then the first one gets time to start too.
 	neverSeenAfter = 3 * time.Minute
@@ -25,4 +26,10 @@ func ServerGone(s Silence) bool {
 		needed = neverSeenAfter
 	}
 	return s.For >= needed && s.Unanswered >= int(needed.Seconds()*4*3/4)
+}
+
+// MaybeGone decides whether the second server gets its standby ready, which takes some
+// seconds if it sleeps. It changes nothing for the first server, so it needs less silence.
+func MaybeGone(s Silence) bool {
+	return s.For >= maybeAfter && s.Unanswered >= int(maybeAfter.Seconds()*4*3/4)
 }
