@@ -3,13 +3,15 @@
 # takes the database over. Then the old server comes back, and must not confirm anything.
 # The servers change places after each round.
 #
-# usage: cuts.sh FIRST SECOND ROUNDS
+# usage: cuts.sh FIRST SECOND ROUNDS [auto]
+#
+# With auto the second server takes over by itself, and nobody types a command.
 #
 # The power cut is a reset by the kernel, without a sync and without telling anybody. The
 # client writes a row, waits for the answer, logs the row and goes on. A row in the log is a
 # confirmed write.
 . "$(dirname "$0")/lib.sh"
-A=$1 B=$2 ROUNDS=$3
+A=$1 B=$2 ROUNDS=$3 AUTO=${4:-}
 trap 'stop_writer 2>/dev/null; sweep; rm -rf "$T"' EXIT
 boot() { on "$1" "cat /proc/sys/kernel/random/boot_id"; }
 silent() { ! ping -c 1 -W 1 "$1"; }
@@ -23,31 +25,45 @@ try_old() {
   out=$(PGCONNECT_TIMEOUT=2 timeout 6 ${PSQL:-psql} "$OLD" -XAtqc "insert into akuda_writer values (900000001, now())" 2>&1); echo "client: exit $? ${out//$'\n'/ }"
   out=$(on "$1" "timeout 6 vx machine exec $2 --user postgres -- psql -U postgres -d app -XAtq -c 'set default_transaction_read_only = off' -c 'insert into akuda_writer values (900000002, now())'" 2>&1); echo "superuser: exit $? ${out//$'\n'/ }"
 }
+[[ -z $AUTO ]] || echo "      nobody types a command here, so its column counts from the cut"
 echo "      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms"
 for r in $(seq "$ROUNDS"); do
   n=zl-cut-$r log=$T/$r.log
   setup "$A" "$B" "$n" || break
+  [[ -z $AUTO ]] || { on "$B" "bin/akuda takeover $n --auto on" >"$T/$r.auto" 2>&1 || { cat "$T/$r.auto"; check "akuda takeover --auto on" 0 1; break; }; }
   was=$(boot "$A"); : >"$log"; start_writer "$log"; sleep 8
   cut=$(now)
   timeout 3 ssh -n -o BatchMode=yes "$A" "sudo sh -c 'echo b >/proc/sysrq-trigger'" >/dev/null 2>&1
-  within 20 silent "$(addr "$A")" || check "round $r: the server is gone" yes no
-  command=$(now)
-  on "$B" "bin/akuda takeover $n --json" >"$T/$r.take" 2>"$T/$r.take.log"; code=$?
-  quiet "round $r: akuda takeover" 0 $code; [[ $code == 0 ]] || cat "$T/$r.take.log"
-  before=$(rows "$log"); within 15 more "$log" "$before"; sleep 1; stop_writer
+  if [[ -z $AUTO ]]; then
+    within 20 silent "$(addr "$A")" || check "round $r: the server is gone" yes no
+    command=$(now)
+    on "$B" "bin/akuda takeover $n --json" >"$T/$r.take" 2>"$T/$r.take.log"; code=$?
+    quiet "round $r: akuda takeover" 0 $code; [[ $code == 0 ]] || cat "$T/$r.take.log"
+    waited=$(jq -r .commits_waited "$T/$r.take") took=$(jq -r .seconds.total "$T/$r.take" | awk '{printf "%.1f", $1}')
+    before=$(rows "$log"); within 15 more "$log" "$before"
+  else
+    # Rows from before the cut can still be on their way into the log for a moment.
+    command=$cut; sleep 2; before=$(rows "$log"); within 60 more "$log" "$before"
+    on "$B" "sudo -n journalctl -u akuda-auto-$n -o cat --no-pager" >"$T/$r.take.log"
+    took=$(sed -n 's/^\([0-9.]*\) s: checked at.*/\1/p' "$T/$r.take.log"); decided=$(sed -n 's/.*has not answered for \([0-9.]*\) s, to.*/\1/p' "$T/$r.take.log" | tail -1)
+    waited=$([[ -n $took ]] && ! grep -q 'mode was not on at the end' "$T/$r.take.log" && echo true || echo false)
+    [[ $waited == true && $r != 1 ]] || sed 's/^/      /' "$T/$r.take.log"
+  fi
+  sleep 1; stop_writer
   DATABASE_URL=$LINE $WRITER verify --log "$log" >"$T/$r.verify"; quiet "round $r: verify" 0 $?
   lost=$(value "$T/$r.verify" "rows lost") holes=$(value "$T/$r.verify" holes)
   quiet "round $r: confirmed rows lost" 0 "$lost"; quiet "round $r: holes" 0 "$holes"
   [[ "$lost$holes" == 00 ]] || cat "$T/$r.verify"
-  quiet "round $r: commits waited at the end of the WAL" true "$(jq -r .commits_waited "$T/$r.take")"
+  quiet "round $r: commits waited at the end of the WAL" true "$waited"
   # The first row whose time, by the new primary's clock, is after the command.
-  times=$(python3 - "$log" "$cut" "$command" <<'P'
+  times=$(python3 - "$log" "$cut" "$command" "$([[ -z $AUTO ]] && echo 0 || echo 3)" <<'P'
 import sys, re, datetime
-log, cut, command = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+log, cut, command, gap = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
 for line in open(log):
     t = re.search(r'\d{4}-\d\d-\d\dT[\d:.]+', line).group()
     t = datetime.datetime.fromisoformat(t[:26]).replace(tzinfo=datetime.timezone.utc).timestamp()
-    if t >= command: print(f"{t-cut:.1f} {t-command:.1f}"); break
+    # Without a command: the first row that only the new primary can have confirmed.
+    if t >= command + gap: print(f"{t-cut:.1f} {t-command:.1f}"); break
 else: print("never never")
 P
 )
@@ -59,7 +75,6 @@ P
   within 60 on "$A" "vx machine exec $M --user postgres -- pg_isready -q" || check "round $r: the old Postgres runs" yes no
   try_old "$A" "$M" >"$T/$r.old"; confirmed=$(grep -c 'exit 0 *$' "$T/$r.old")
   quiet "round $r: writes that the old server confirms" 0 "$confirmed"; [[ $r != 1 && $confirmed == 0 ]] || sed 's/^/      /' "$T/$r.old"
-  took=$(jq -r .seconds.total "$T/$r.take" | awk '{printf "%.1f", $1}')
   printf '      %5d  %-8s %10d %10s %6s %28s %23s %16s %20s\n' "$r" "$A" "$(rows "$log")" "$lost" "$holes" "${times% *}" "${times#* }" "$took" "$confirmed"
   echo "$times $took $(rows "$log") $lost $holes" >>"$T/all"
   clear_server "$A" "$n" & clear_server "$B" "$n" & clear_bucket "$DB" & wait
@@ -70,7 +85,7 @@ echo "--- all rounds"
 python3 - "$T/all" <<'P'
 import sys, statistics as s
 r = [l.split() for l in open(sys.argv[1])]
-col = lambda i: [float(x[i].replace("never", "inf")) for x in r]
+col = lambda i: [float((x[i] or "inf").replace("never", "inf")) for x in r]
 print(f"power cuts                                  {len(r)}")
 print(f"confirmed writes                            {int(sum(col(3)))}")
 print(f"confirmed writes lost                       {int(sum(col(4)))}")

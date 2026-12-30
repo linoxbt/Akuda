@@ -101,6 +101,19 @@ func keeperUnit(name string) string   { return "akuda-keeper-" + name + ".servic
 
 // installUnits makes both services and starts neither.
 func installUnits(ctx context.Context, name string) error {
+	return errors.Join(
+		installUnit(ctx, receiverUnit(name), "receives the WAL of", "receiver", name, false),
+		installUnit(ctx, keeperUnit(name), "keeps the standby of", "keeper", name, true),
+		systemctl(ctx, "daemon-reload"))
+}
+
+func installAuto(ctx context.Context, name string) error {
+	return errors.Join(installUnit(ctx, autoUnit(name), "takes over by itself", "auto", name, true, "AmbientCapabilities=CAP_NET_RAW"), systemctl(ctx, "daemon-reload"))
+}
+
+// installUnit makes the service that runs akuda COMMAND NAME, with the settings of this
+// server if it needs them. They stay where they are, among them the API key of virtax.
+func installUnit(ctx context.Context, unit, what, command, name string, settings bool, more ...string) error {
 	self, err := os.Executable()
 	if err != nil {
 		return err
@@ -109,10 +122,14 @@ func installUnits(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	unit := func(what, command string) string {
-		return fmt.Sprintf(`# Made by akuda standby.
+	line := fmt.Sprintf("%q %s %s", self, command, name)
+	if settings {
+		line = fmt.Sprintf(`/bin/bash -c '[ ! -e ~/akuda-env.sh ] || . ~/akuda-env.sh; exec "%s" %s %s'`, self, command, name)
+	}
+	cmd := exec.CommandContext(ctx, "sudo", "-n", "tee", "/etc/systemd/system/"+unit)
+	cmd.Stdin = strings.NewReader(fmt.Sprintf(`# Made by akuda standby.
 [Unit]
-Description=Akuda %s of the zero-loss database %s
+Description=Akuda %s the zero-loss database %s
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -123,24 +140,23 @@ ExecStart=%s
 Restart=always
 RestartSec=1
 RestartPreventExitStatus=%d
-
+%s
 [Install]
 WantedBy=multi-user.target
-`, what, name, me.Username, command, ExitFenced)
+`, what, name, me.Username, line, ExitFenced, strings.Join(append(more, ""), "\n")))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("write %s: %w: %s", unit, err, out)
 	}
-	// The settings, among them the API key of virtax, stay where they are.
-	keeper := fmt.Sprintf(`/bin/bash -c '[ ! -e ~/akuda-env.sh ] || . ~/akuda-env.sh; exec "%s" keeper %s'`, self, name)
-	for file, text := range map[string]string{
-		receiverUnit(name): unit("receives the WAL", fmt.Sprintf("%q receiver %s", self, name)),
-		keeperUnit(name):   unit("keeps the standby", keeper),
-	} {
-		cmd := exec.CommandContext(ctx, "sudo", "-n", "tee", "/etc/systemd/system/"+file)
-		cmd.Stdin = strings.NewReader(text)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("write %s: %w: %s", file, err, out)
-		}
+	return nil
+}
+
+// stopUnit ends a service for good. It is not an error if there is none.
+func stopUnit(ctx context.Context, unit string) error {
+	err := systemctl(ctx, "disable", "--now", unit)
+	if err != nil && (strings.Contains(err.Error(), "does not exist") || strings.Contains(err.Error(), "not loaded")) {
+		return nil
 	}
-	return systemctl(ctx, "daemon-reload")
+	return err
 }
 
 // ExitFenced is the exit code of a receiver or a keeper that must not be started again.
@@ -272,7 +288,7 @@ func gatewayGroup() (string, error) {
 }
 
 func systemctlRemove(ctx context.Context, name string) error {
-	out, err := exec.CommandContext(ctx, "sudo", "-n", "rm", "-f", "/etc/systemd/system/"+receiverUnit(name), "/etc/systemd/system/"+keeperUnit(name)).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "sudo", "-n", "rm", "-f", "/etc/systemd/system/"+receiverUnit(name), "/etc/systemd/system/"+keeperUnit(name), "/etc/systemd/system/"+autoUnit(name)).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("remove the services: %w: %s", err, out)
 	}

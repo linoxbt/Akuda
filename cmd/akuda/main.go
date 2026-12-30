@@ -43,6 +43,7 @@ const usage = `usage:
       [--wake-every 6h] [--sleep-every 4h] [--wake-at 64]
   akuda standby NAME --remove
   akuda takeover NAME [--accept-loss] [--json]
+  akuda takeover NAME --auto on|off
   akuda mcp [--kits FOLDER] [--allow-fork] [--allow-restore] [--from CIDR... | --public]
 
 TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
@@ -57,6 +58,7 @@ PROTECTED or a drill fails. prune only lists what it would delete, until you giv
 zero-loss makes each commit wait until a second server has it too. on and off are run on
 the database's server, standby and takeover on the second one. takeover makes that the
 database's server, for when the first is lost, and can be run again if it is interrupted.
+With --auto on it happens by itself once the first server has not answered for 6 seconds.
 lock-check tells whether a bucket lock keeps backups from being deleted.
 mcp lets an AI agent look, back up and drill, over MCP on standard input and output. It
 finds the kits in FOLDER, as NAME.recovery.json. Forks and restores need their flags.
@@ -135,6 +137,8 @@ func main() {
 		runReceiver(name)
 	case "keeper":
 		runKeeper(ctx, name)
+	case "auto": // and this for the one that takeover --auto makes
+		runAuto(ctx, name)
 	default:
 		fail(exitBadInput, errors.New(usage))
 	}

@@ -23,6 +23,7 @@ type Report struct {
 	Room      vx.Room    `json:"room"`
 	DiskFree  uint64     `json:"disk_free_bytes"` // of the folder with the received WAL
 	Taken     bool       `json:"takeover_begun"`
+	Automatic bool       `json:"automatic_takeover"` // once the first server is gone
 	// Problems keep it from taking over in time, or stop the primary's writes.
 	Problems []string `json:"problems,omitempty"`
 }
@@ -90,6 +91,12 @@ func (r Runner) Look(ctx context.Context, name string, memory int64) (*Report, e
 		return nil, err
 	}
 	l.Last, l.Waiting = last, len(waiting(complete, notes.Replayed))
+	if l.Automatic, err = p.Automatic(); err != nil {
+		return nil, err
+	}
+	if l.Automatic && !active(ctx, autoUnit(name)) {
+		problem("the automatic takeover is on, but its service %s does not run", autoUnit(name))
+	}
 	if notes.Problem != "" {
 		problem("%s", notes.Problem)
 	}

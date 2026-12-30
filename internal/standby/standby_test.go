@@ -3,6 +3,7 @@ package standby
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -281,3 +282,83 @@ func TestAStandbyThatIsStuckOnItsWayToSleep(t *testing.T) {
 		t.Errorf("the keeper did %v", f.did)
 	}
 }
+
+// A takeover that was interrupted after its fence is finished, whatever the first server does.
+func TestAutoFinishesATakeoverThatHadBegun(t *testing.T) {
+	p := autoPlace(t, "auto", "fence")
+	tries := 0
+	err := (Runner{Log: t.Logf}).auto(context.Background(), p, "shop", silent, func(context.Context, func() error) error {
+		tries++
+		return write(p.file("taken"), nil, 0o600)
+	})
+	if err != nil || tries != 1 {
+		t.Errorf("%d tries, %v", tries, err)
+	}
+}
+
+func TestAutoLeavesAServerThatAnswersAlone(t *testing.T) {
+	p := autoPlace(t, "auto")
+	ctx, stop := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer stop()
+	err := (Runner{Log: t.Logf}).auto(ctx, p, "shop", answering, func(_ context.Context, lastLook func() error) error {
+		t.Error("it took over")
+		return lastLook()
+	})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Error(err)
+	}
+	for _, files := range [][]string{{}, {"auto", "fence", "taken"}} {
+		if err := (Runner{Log: t.Logf}).auto(context.Background(), autoPlace(t, files...), "shop", silent, nil); !errors.Is(err, ErrNotAuto) {
+			t.Errorf("%v: %v", files, err)
+		}
+	}
+}
+
+func TestPulse(t *testing.T) {
+	p := newPulse()
+	ctx, stop := context.WithTimeout(context.Background(), 700*time.Millisecond)
+	defer stop()
+	p.watch(ctx, answering, "127.0.0.1", 1)
+	if s := p.silence(); !s.Seen || s.For > 500*time.Millisecond || s.Unanswered > 2 {
+		t.Errorf("this computer does not answer itself: %+v", s)
+	}
+	if !knock(context.Background(), "127.0.0.1:1") {
+		t.Error("a refusal is an answer")
+	}
+}
+
+func autoPlace(t *testing.T, files ...string) Place {
+	p := newPlace(t)
+	if err := writeJSON(p.file("setup.json"), Setup{Link: Link{Host: "127.0.0.1", Port: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := write(p.file(f), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return p
+}
+
+// socket stands in for the socket for pings, which needs a right that tests do not have.
+type socket struct {
+	answers chan []byte
+	silent  bool
+}
+
+func answering() (pinger, error) { return &socket{answers: make(chan []byte, 100)}, nil }
+func silent() (pinger, error)    { return &socket{answers: make(chan []byte), silent: true}, nil }
+
+func (s *socket) WriteTo(b []byte, _ net.Addr) (int, error) {
+	if !s.silent {
+		b[0] = 0 // an echo reply
+		s.answers <- b
+	}
+	return len(b), nil
+}
+
+func (s *socket) ReadFrom(b []byte) (int, net.Addr, error) {
+	return copy(b, <-s.answers), &net.IPAddr{IP: net.IPv4(127, 0, 0, 1)}, nil
+}
+
+func (s *socket) Close() error { return nil }

@@ -25,6 +25,8 @@ type Runner struct {
 	Log      func(format string, args ...any)
 	// Host is where clients reach a port: a name or an IP address.
 	Host func(vx.Port) string
+	// LastLook is asked right before the fence. If it returns an error, nothing is changed.
+	LastLook func() error
 }
 
 const (
@@ -291,8 +293,8 @@ func (r Runner) Remove(ctx context.Context, name string) error {
 			return fmt.Errorf("whether the standby has taken over: %w", err)
 		}
 	}
-	for _, unit := range []string{keeperUnit(name), receiverUnit(name)} {
-		if err := systemctl(ctx, "disable", "--now", unit); err != nil && !strings.Contains(err.Error(), "does not exist") && !strings.Contains(err.Error(), "not loaded") {
+	for _, unit := range []string{autoUnit(name), keeperUnit(name), receiverUnit(name)} {
+		if err := stopUnit(ctx, unit); err != nil {
 			return err
 		}
 	}

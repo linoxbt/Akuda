@@ -21,7 +21,7 @@ These are goals, not results. The README publishes whatever is measured.
 
 **In scope:** create, continuous backup, restore to a time, safe forks, restore drills, failure tests, a CLI.
 
-**Out of scope:** automatic failover between nodes, a web dashboard, other databases, connection pooling. Zero-loss mode and the disk engine are stretch goals.
+**Out of scope:** automatic failover between nodes, except for the option in the zero-loss mode, a web dashboard, other databases, connection pooling. Zero-loss mode and the disk engine are stretch goals.
 
 ## Facts checked and tests to run first
 
@@ -741,6 +741,18 @@ If the receiver's disk was full, its last file can be shorter than a segment. Th
 The standby never takes WAL from the bucket that is newer than the first segment of the receiver. The old primary can still archive commits there that nobody confirmed.
 
 **Why two servers cannot both confirm.** The old primary confirms only with the receiver, and that is fenced before the new one takes its first write. This does not depend on whether the old primary is really dead.
+
+### Takeover by itself
+
+Optional, and off unless `akuda takeover shop --auto on` is run on the second server. It then starts a service of its own, which does the same takeover once the first server is gone. `--auto off` ends it.
+
+1. **What it watches** is the first server, not its Postgres. It sends a ping four times a second. After one second without an answer it also tries a connection to the receiver's port. Any answer counts, a refused connection too. So a restart of Postgres, or a server that is too busy for its database, is not a lost server.
+2. **When it decides.** After 6 seconds without any answer, and only if at least three quarters of the pings in that time were really sent. A second server that was itself held up therefore does not take its own pause for the other's silence. After its own start it has never heard the first server yet, and then waits 3 minutes: both may have lost their power, and the first one gets time to start.
+3. **What it does.** First every check that `akuda takeover` makes, then one more look at the first server, then the fence, and then the rest. It never uses `--accept-loss`. Until the fence is written, an answer of the first server stops it. After that it goes on, also after a kill or a restart of the second server.
+
+**A wrong guess** is possible, because a second server cannot tell a dead server from a lost network. It costs a switch: the first server's writes stop, and clients go on with the second. It cannot cost a confirmed write, because the fence comes first here too, and this does not depend on the guess.
+
+**What it does not do.** It does not act on a Postgres that hangs while its server answers. A planned restart of the first server takes longer than 6 seconds, so switch it off before. It works once: the new database has no standby until one is made.
 
 ### The connection line
 

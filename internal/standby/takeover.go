@@ -109,6 +109,12 @@ func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer, 
 	}
 	mark(&t.Seconds.Check)
 
+	if !t.Again && r.LastLook != nil {
+		if err := r.LastLook(); err != nil {
+			return t, err
+		}
+	}
+
 	Step("fence")
 	last, err := p.fence(ctx, name)
 	if err != nil {
@@ -167,6 +173,9 @@ func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer, 
 	}
 	mark(&t.Seconds.Port)
 	mark(&t.Seconds.Total)
+	if err := write(p.file("taken"), nil, 0o600); err != nil {
+		return t, err
+	}
 	Step("done")
 	return t, nil
 }

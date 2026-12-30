@@ -116,7 +116,32 @@ func runTakeover(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("takeover", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the result as JSON")
 	acceptLoss := flags.Bool("accept-loss", false, "take over even if commits did not wait for this server")
+	auto := flags.String("auto", "", "`on or off`: take over without being asked, once the first server is gone")
 	parse(flags, args)
+	if *auto != "" {
+		if (*auto != "on" && *auto != "off") || *asJSON || *acceptLoss {
+			fail(exitBadInput, errors.New(usage))
+		}
+		if err := standbyRunner().SetAuto(ctx, name, *auto == "on"); err != nil {
+			fail(exitCode(err), err)
+		}
+		if *auto == "off" {
+			fmt.Printf("this server takes %s over only when you say so: akuda takeover %s\n", name, name)
+			return
+		}
+		fmt.Printf("this server takes %s over by itself once the first server has not answered for 6 s. Before you restart that one: akuda takeover %s --auto off\n", name, name)
+		return
+	}
+	if _, err := standby.At(name).Setup(); err != nil {
+		fail(exitNotFound, fmt.Errorf("this server has no standby of %s: %w", name, err))
+	}
+	if err := takeOver(ctx, name, *acceptLoss, *asJSON, nil); err != nil {
+		fail(exitCode(err), err)
+	}
+}
+
+// takeOver makes this server's standby the database, and takes its first base backup.
+func takeOver(ctx context.Context, name string, acceptLoss, asJSON bool, lastLook func() error) error {
 	if stop := os.Getenv("AKUDA_TEST_DIE_AT"); stop != "" { // for the tests: like a kill at that step
 		standby.Step = func(step string) {
 			if step == stop {
@@ -125,26 +150,26 @@ func runTakeover(ctx context.Context, name string, args []string) {
 			}
 		}
 	}
-	r := standbyRunner()
-	r.Gateway = gatewayURL()
 	s, err := standby.At(name).Setup()
 	if err != nil {
-		fail(exitNotFound, fmt.Errorf("this server has no standby of %s: %w", name, err))
+		return err
 	}
+	r := standbyRunner()
+	r.Gateway, r.LastLook = gatewayURL(), lastLook
 	options, err := readOptions(name, s.Kit, "", "")
 	if err != nil {
-		fail(exitFailed, err)
+		return err
 	}
 	signer, err := store.NewSigner(options.Key)
 	if err != nil {
-		fail(exitFailed, err)
+		return err
 	}
-	t, err := r.Takeover(ctx, name, signer, *acceptLoss)
+	t, err := r.Takeover(ctx, name, signer, acceptLoss)
 	if err != nil {
-		fail(exitCode(err), fmt.Errorf("%w\nakuda takeover %s can be run again", err, name))
+		return fmt.Errorf("%w\nakuda takeover %s can be run again", err, name)
 	}
 	url := client.URLs([]string{s.Link.Clients, address(t.Port)}, "", name+".crt")
-	if !*asJSON {
+	if !asJSON {
 		sec := t.Seconds
 		fmt.Printf("%s runs on this server now: machine %s, lineage %s\nit has all WAL that was received, up to %s\n", name, t.Machine, t.Lineage, t.ReplayedTo)
 		fmt.Printf("%.1f s: checked at %.1f, old server shut out at %.1f, awake at %.1f, replayed at %.1f, promoted at %.1f, recorded at %.1f\n",
@@ -157,7 +182,7 @@ func runTakeover(ctx context.Context, name string, args []string) {
 	log("The database answers. Taking its first base backup: until that is done, it cannot be restored from the bucket")
 	backup := time.Now()
 	err = r.Backup(ctx, t)
-	if *asJSON {
+	if asJSON {
 		printJSON(struct {
 			standby.Taken
 			URL    string  `json:"url"`
@@ -165,11 +190,12 @@ func runTakeover(ctx context.Context, name string, args []string) {
 		}{t, url, time.Since(backup).Seconds()})
 	}
 	if err != nil {
-		fail(exitCode(err), fmt.Errorf("%s runs, but %w\nThe guest service tries again by itself, and akuda backup %s does it now", name, err, name))
+		return fmt.Errorf("%s runs, but %w\nThe guest service tries again by itself, and akuda backup %s does it now", name, err, name)
 	}
-	if !*asJSON {
+	if !asJSON {
 		fmt.Printf("first base backup: done in %.1f s\nThe zero-loss mode is off until this database has a second server again\n", time.Since(backup).Seconds())
 	}
+	return nil
 }
 
 // runReceiver and runKeeper are what the services of a standby run.
@@ -185,6 +211,20 @@ func runKeeper(ctx context.Context, name string) {
 	r := standby.Runner{Machines: openMachines(), Log: log, Host: host}
 	err := r.Keep(ctx, name)
 	if errors.Is(err, standby.ErrFenced) {
+		fail(standby.ExitFenced, err)
+	}
+	if err != nil && ctx.Err() == nil {
+		fail(exitFailed, err)
+	}
+}
+
+// runAuto is what the service of the automatic takeover runs.
+func runAuto(ctx context.Context, name string) {
+	r := standby.Runner{Log: log}
+	err := r.Auto(ctx, name, func(ctx context.Context, lastLook func() error) error {
+		return takeOver(ctx, name, false, false, lastLook)
+	})
+	if errors.Is(err, standby.ErrNotAuto) {
 		fail(standby.ExitFenced, err)
 	}
 	if err != nil && ctx.Err() == nil {

@@ -19,6 +19,10 @@ RULES = [
      "\tdefault:\n\t\t// Not signed itself.", "\t}\n\tswitch {\n\tdefault:\n\t\t// Not signed itself.", "./internal/store", "TestZeroLossIsKeptAndNotBelievedInAChangedRecord"),
     ("a receiver that has not answered for long counts as one that confirms", "internal/zeroloss/zeroloss.go",
      "s.Heard != nil && *s.Heard < 6", "s.Heard != nil", "./internal/zeroloss", "TestConfirms"),
+    ("a second server that was itself held up takes its own pause for the first one's silence", "internal/policy/silence.go",
+     "&& s.Unanswered >= int(needed.Seconds()*4*3/4)", "&& s.Unanswered >= 0", "./internal/policy", "TestServerGone"),
+    ("a second server takes over by itself although the first one answers", "internal/standby/auto.go",
+     "p.since, p.seen, p.unanswered = time.Now(), true, 0", "p.seen = true", "./internal/standby", "TestPulse"),
 ]
 run = lambda *a, cwd=None: subprocess.run(a, cwd=cwd, capture_output=True, text=True)
 missed = 0

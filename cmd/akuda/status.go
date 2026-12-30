@@ -35,6 +35,11 @@ func runStatus(ctx context.Context, name string, args []string) {
 			line("receiver", "not connected, last segment %s", l.Last)
 		}
 		line("standby", "%s, %d segments to replay, %d sleeps", l.Phase, l.Waiting, l.Sleeps)
+		if l.Automatic {
+			line("takeover", "by itself, once the first server has not answered for 6 s")
+		} else {
+			line("takeover", "only when you run akuda takeover %s", r.Name)
+		}
 		if l.Room.Pool > 0 {
 			line("server", "%.1f of %.1f GiB of the pool free, %.1f GiB of memory free", float64(l.Room.PoolFree)/(1<<30), float64(l.Room.Pool)/(1<<30), float64(l.Room.MemoryFree)/(1<<30))
 		}

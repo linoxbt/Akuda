@@ -12,7 +12,7 @@ check() { if [[ "$2" == "$3" ]]; then echo "ok    $1: $3"; else echo "FAIL  $1: 
 # quiet: a check that only speaks up when it fails, for tests with many rounds.
 quiet() { [[ "$2" == "$3" ]] || check "$@"; }
 on() { ssh -T -n -o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=3 -o ServerAliveCountMax=3 "$1" ". ~/akuda-env.sh; cd ~/akuda; $2"; }
-addr() { ssh -G "$1" | sed -n 's/^hostname //p'; }
+addr() { ssh -T -G "$1" | sed -n 's/^hostname //p'; }
 now() { date +%s.%N; }
 since() { awk -v a="$1" -v b="$(now)" 'BEGIN {printf "%.1f", b - a}'; }
 within() { local end=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do ((SECONDS < end)) || return 1; sleep 0.5; done; }
