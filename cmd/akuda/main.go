@@ -37,6 +37,7 @@ const usage = `usage:
   akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]
   akuda prune NAME --kit FILE --keep 7d [--copy] [--yes] [--json]
   akuda lock-check [--json]
+  akuda mcp [--kits FOLDER] [--allow-fork] [--allow-restore] [--from CIDR... | --public]
 
 TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
 database's port, and can be given several times. --public lets in everyone who gets
@@ -48,6 +49,8 @@ out what the bucket got after that time, for when somebody else had the bucket's
 watch runs until it is stopped, and runs COMMAND in a shell when the database is not
 PROTECTED or a drill fails. prune only lists what it would delete, until you give --yes.
 lock-check tells whether a bucket lock keeps backups from being deleted.
+mcp lets an AI agent look, back up and drill, over MCP on standard input and output. It
+finds the kits in FOLDER, as NAME.recovery.json. Forks and restores need their flags.
 
 The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
 R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
@@ -80,6 +83,10 @@ var databaseName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "lock-check" {
 		runLockCheck(context.Background(), os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		runMCP(os.Args[2:])
 		return
 	}
 	if len(os.Args) < 3 || strings.HasPrefix(os.Args[2], "-") {

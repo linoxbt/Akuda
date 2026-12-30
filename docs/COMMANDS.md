@@ -9,6 +9,7 @@
 | `akuda drill NAME --kit FILE` | A test restore that checks the data and removes itself |
 | `akuda watch NAME --kit FILE --alert COMMAND` | Runs until you stop it. Does a drill every day, and runs your command when the database is not PROTECTED, when a drill fails, and when it is well again |
 | `akuda prune NAME --kit FILE --keep 7d` | Lists the backups that no restore within the last 7 days needs, and deletes them with `--yes` |
+| `akuda mcp` | Tools for an AI agent, over MCP on standard input and output. `--allow-fork` and `--allow-restore` add those two. It has no tool that deletes, stops or shows a key |
 | `akuda lock-check` | Tries to delete a small new object among the backups, to show whether the bucket's lock works |
 | `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--replace` stops an original that still runs on this server. `--dry-run` only says what would be restored |
 
