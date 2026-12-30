@@ -7,7 +7,7 @@ in_shop() { in_machine "$M" -- bash -c "$1"; }
 declare -A ID LINEAGE PASS
 base() {
   local size=$1 first=$NAME
-  NAME=$NAME-$size KIT=$TMP/$NAME-$size.json; shop_up; NAME=$first
+  NAME=$NAME-$size; KIT=$TMP/$NAME.json; shop_up; NAME=$first
   ID[$size]=$M LINEAGE[$size]=$LIN PASS[$size]=$PASSWORD
   vx machine fs write "$M" /usr/local/bin/walbench <bin/walbench >/dev/null; in_shop "chmod 755 /usr/local/bin/walbench"
   if [[ $size != 16 ]]; then
