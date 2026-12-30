@@ -1,0 +1,424 @@
+test:         The one-line install, stopped five times and run again each time
+command:      AKUDA_BRANCH=agent-setup test/virtax/install.py akuda-2 stops
+directory:    the root of the repo
+commit:       8cbb3a413f7e09ff1d04cd2d0b272facf1677ca8
+server:       akuda-2. Its versions are in the output. This computer only drives the test
+started:      2026-12-30T10:47:11.552Z
+=== output, stdout and stderr
+--- the server before
+Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, 15 GiB, disk 484G, up since 2026-12-30 10:46:01 UTC
+home: .bash_logout .bashrc .cache .profile .ssh
+ls: cannot access '/opt/akuda': No such file or directory
+ls: cannot access '/var/lib/virtax': No such file or directory
+ls: cannot access '/etc/virtax': No such file or directory
+
+--- Ctrl-C in part 1, 20 s in
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket for the backups, and a key that is limited to it:
+R2 endpoint, https://ACCOUNT_ID.r2.cloudflarestorage.com: https://[removed].r2.cloudflarestorage.com
+Bucket: akuda-dev
+Access key ID: 
+Secret access key: 
+
+1 of 4: tools, and Akuda itself
+Scanning processes...                                                                                                                                                                                   
+Scanning linux images...                                                                                                                                                                                
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+go: downloading google.golang.org/grpc v1.86.0
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/jackc/pgx/v5 v5.14.1
+go: downloading github.com/modelcontextprotocol/go-sdk v1.9.1
+go: downloading golang.org/x/net v0.65.0
+go: downloading google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459
+go: downloading github.com/aws/aws-sdk-go-v2 v1.51.2
+go: downloading golang.org/x/sys v0.51.0
+go: downloading github.com/google/jsonschema-go v0.4.3
+go: downloading github.com/yosida95/uritemplate/v3 v3.0.2
+go: downloading golang.org/x/oauth2 v0.37.0
+go: downloading golang.org/x/sync v0.25.0
+go: downloading golang.org/x/time v0.15.0
+go: downloading github.com/jackc/pgpassfile v1.0.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading golang.org/x/text v0.45.0
+go: downloading github.com/aws/smithy-go v1.32.0
+go: downloading github.com/segmentio/encoding v0.5.4
+go: downloading github.com/segmentio/asm v1.1.3
+^Cmake: *** [Makefile:6: build] Interrupt
+----- exit code 130, 20.5 s
+ok    it was stopped: True
+
+--- Ctrl-C in part 2, 15 s in
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket's settings are in /home/g0xlinofx/.config/akuda/r2.env already.
+
+1 of 4: tools, and Akuda itself
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: converging control node 'ctl-0' on g0xlinofx@akuda-self (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+  virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[control]: the single node's network is made
+  virtax-node[control]: virtax-control.service started
+  virtax-node[control]: virtax-console.service started
+virtax-install: minting operator API key on 'ctl-0'...
+  saved operator API key to ./.virtax-state/api-key
+virtax-install: connected to control plane leader ctl-0
+virtax-install: adding worker node 'worker-0' on g0xlinofx@akuda-self...
+^C
+----- exit code 130, 42.7 s
+ok    it was stopped: True
+
+--- the connection is cut in part 2, 40 s in
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket's settings are in /home/g0xlinofx/.config/akuda/r2.env already.
+
+1 of 4: tools, and Akuda itself
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: adding worker node 'worker-0' on g0xlinofx@akuda-self...
+----- the connection was cut, 42.2 s
+ok    it was stopped: True
+
+--- Ctrl-C in part 3, 6 s in
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket's settings are in /home/g0xlinofx/.config/akuda/r2.env already.
+
+1 of 4: tools, and Akuda itself
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: adding worker node 'worker-0' on g0xlinofx@akuda-self...
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: worker binaries 0.1.27 are already installed
+  virtax-node[worker]: warning: kvm_intel has enable_ipiv=N and CPU does not advertise ipi_virt; skipping IPIv reload
+  virtax-node[worker]: warning: reloaded kvm_intel with /etc/modprobe.d/99-virtax-kvm-intel.conf, but kernel kept enable_apicv=N enable_ipiv=N
+  virtax-node[worker]: this host did not forward packets: forwarding turned on (net.ipv4.ip_forward = 1), and kept across a restart by /etc/sysctl.d/60-virtax-forward.conf
+  virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service started
+  virtax-node[worker]: virtax-worker.service started
+  joined worker 'worker-0' to cluster
+  worker 'worker-0' is healthy and ready
+virtax-install: adding ingress node 'ingress-0' on g0xlinofx@akuda-self...
+  virtax-node[ingress]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service started
+  joined ingress 'ingress-0' to cluster
+  ingress 'ingress-0' is healthy and ready
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.22:7400
+  web console: http://10.255.255.251:7480
+
+3 of 4: the gateway, which alone has the bucket's key
+The store sto_426afb2722ac078f71f4 holds r2-key-id.
+The store sto_426afb2722ac078f71f4 holds r2-key-id, r2-secret.
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: converging control node 'ctl-0' on g0xlinofx@akuda-self (control.toml changed)...
+  virtax-node[control]: control binaries 0.1.27 are already installed
+  virtax-node[control]: the single node's network is already up to date
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service is already up to date
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on g0xlinofx@akuda-self (worker.toml changed)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+^C
+----- exit code 130, 34.2 s
+ok    it was stopped: True
+
+--- the connection is cut in part 4, 12 s in
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket's settings are in /home/g0xlinofx/.config/akuda/r2.env already.
+
+1 of 4: tools, and Akuda itself
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on g0xlinofx@akuda-self (worker.toml changed)...
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: worker binaries 0.1.27 are already installed
+  virtax-node[worker]: warning: kvm_intel has enable_ipiv=N and CPU does not advertise ipi_virt; skipping IPIv reload
+  virtax-node[worker]: stopping virtax-worker to reload kvm_intel with APICv/IPIv enabled
+  virtax-node[worker]: warning: reloaded kvm_intel with /etc/modprobe.d/99-virtax-kvm-intel.conf, but kernel kept enable_apicv=N enable_ipiv=N
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: guest bundle 0.1.27 is already installed
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service is already up to date
+  virtax-node[worker]: virtax-worker.service started
+  worker 'worker-0' was already drained before rollout; leaving it drained (run 'vx node undrain worker-0' to return it to service)
+virtax-install: converging ingress node 'ingress-0' on g0xlinofx@akuda-self (ingress.toml changed)...
+  virtax-node[ingress]: ingress binary 0.1.27 is already installed
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service restarted
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.22:7400
+  web console: http://10.255.255.251:7480
+
+3 of 4: the gateway, which alone has the bucket's key
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: worker 'worker-0' is already up to date (release 0.1.27)
+virtax-install: ingress 'ingress-0' is already up to date (release 0.1.27)
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.22:7400
+  web console: http://10.255.255.251:7480
+
+4 of 4: the Postgres disk
+/tmp/tmp.EbgGyDSUNq/w.tgz: OK
+│ Waiting for the disk dsk_d2b62c1350f76093cd69…
+----- the connection was cut, 38.2 s
+ok    it was stopped: True
+
+--- the same line, to the end
+
+akuda-2 $ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/agent-setup/install.sh | AKUDA_BRANCH=agent-setup bash
+The bucket's settings are in /home/g0xlinofx/.config/akuda/r2.env already.
+
+1 of 4: tools, and Akuda itself
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: worker 'worker-0' is already up to date (release 0.1.27)
+virtax-install: ingress 'ingress-0' is already up to date (release 0.1.27)
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.22:7400
+  web console: http://10.255.255.251:7480
+
+3 of 4: the gateway, which alone has the bucket's key
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.22:7400
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.27)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: worker 'worker-0' is already up to date (release 0.1.27)
+virtax-install: ingress 'ingress-0' is already up to date (release 0.1.27)
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.22:7400
+  web console: http://10.255.255.251:7480
+
+4 of 4: the Postgres disk
+/tmp/tmp.qGkY1l4U7k/w.tgz: OK
+│ Waiting for the disk dsk_b32c5aac2d3796b6cd93…
+The disk dsk_b32c5aac2d3796b6cd93 is ready.
+{"failure":"exhausted","reason":"no worker has room for the machine","why":"no worker can take machines now: none is alive and taking them"}
+
+akuda install: it stopped at the error above. Mend the cause and run the same line again: it goes on from there
+----- exit code 1, 14.3 s
+FAIL  exit code: got 1, want 0
+FAIL  it says that Akuda is ready: got False, want True
+--- what is there now
+virtax vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 c4473dc9b62ba4b2  5-15
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   c4473dc9b62ba4b2  5-15
+worker-0   worker   x86-64        10.255.255.249  drained     included   alive   c4473dc9b62ba4b2  5-15
+NAME           ADDRESS        IMAGE
+akuda-gateway  10.64.255.200  docker.io/library/busybox:1.37
+ID                        NAME            SIZE    STATE  IMAGE
+dsk_d2b62c1350f76093cd69  akuda-postgres  10 GiB  ready  docker.io/library/postgres:17.12-trixie
+dsk_b32c5aac2d3796b6cd93  akuda-postgres  10 GiB  ready  docker.io/library/postgres:17.12-trixie
+ID                        NAME      SECRETS
+sto_426afb2722ac078f71f4  akuda-r2  2
+Akuda 8cbb3a413f7e09ff1d04cd2d0b272facf1677ca8
+ok    the private files are for this user only: 600 600 700
+ok    the gateway answers: yes
+FAIL  Postgres disks, secret stores, leftover machines and networks: got '2 1 0 2', want '1 1 0 0'
+INSTALL FAILED
+=== end of output
+ended:        2026-12-30T10:50:43.653Z
+exit code:    1

@@ -147,10 +147,30 @@ services() {
     mv cluster.toml.new cluster.toml
   fi
   ./virtax-install up cluster.toml </dev/null
+  # `up` drains the server before it changes it. One that was cut off leaves it drained,
+  # and the next one finds nothing to change and leaves it so.
+  if vx node list --json | jq -e '.members[] | select(.name == "worker-0") | .membership != "serving"' >/dev/null; then
+    vx node undrain worker-0
+  fi
+}
+
+# remove_all KIND LIST NAME: everything of this kind with this name.
+remove_all() {
+  local id
+  vx "$1" list --json | jq -r --arg n "$3" ".$2[] | select(.name == \$n) | .id" | while read -r id; do
+    [[ $1 != machine ]] || vx machine stop "$id" --force --wait >/dev/null 2>&1 </dev/null || :
+    for _ in 1 2 3 4 5 6 7 8 9; do vx "$1" remove "$id" >/dev/null 2>&1 </dev/null && break; sleep 1; done
+  done
 }
 
 postgres_disk() {
-  [[ -s ~/virtax/disk ]] || { (cd ~/akuda && deploy/postgres-disk.sh </dev/null) >~/virtax/disk.new && mv ~/virtax/disk.new ~/virtax/disk; }
+  [[ ! -s ~/virtax/disk ]] || return 0
+  # What a run that was cut off here has left.
+  remove_all machine machines akuda-image
+  remove_all network networks akuda-image
+  remove_all disk disks akuda-postgres
+  (cd ~/akuda && deploy/postgres-disk.sh </dev/null) >~/virtax/disk.new
+  mv ~/virtax/disk.new ~/virtax/disk
 }
 
 main() {

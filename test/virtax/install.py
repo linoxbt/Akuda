@@ -96,6 +96,7 @@ def result():
     say(there(""". ~/akuda-env.sh; echo "virtax $(vx version)"; vx node list; vx host-service list 2>/dev/null; vx disk list; vx secret store list; git -C ~/akuda log -1 --format='Akuda %H'"""))
     check("the private files are for this user only", "600 600 700", there("stat -c %a ~/.config/akuda/r2.env ~/virtax/.virtax-state/api-key ~/virtax | xargs"))
     check("the gateway answers", "yes", there("curl -s -m 5 -o /dev/null http://10.64.255.200:9000/ && echo yes || echo no"))
+    check("the server takes machines", "serving", there(". ~/akuda-env.sh; vx node list --json | jq -r '.members[] | select(.name == \"worker-0\").membership'"))
     check("Postgres disks, secret stores, leftover machines and networks", "1 1 0 0", there(""". ~/akuda-env.sh; echo $(vx disk list --json | jq '.disks | length') $(vx "secret" store list --json | jq '.stores | length') $(vx machine list --json | jq '.machines | length') $(vx network list --json | jq '.networks | length')"""))
 
 if what == "clean":
@@ -117,7 +118,7 @@ if what == "clean":
     print("\n--- the first commands, in the same terminal")
     ip = there("ip route get 1.1.1.1 | grep -oP 'src \\K\\S+'")
     ask = {r'Type "\w+" once you have saved it: $': "shop"}
-    for command, want in ((f"akuda create shop --from {ip}/32", "shop"), ("akuda status shop", "shop: PROTECTED"), (f"akuda fork shop --name shop-test --from {ip}/32", "shop-test"), ("akuda drill shop --kit shop.recovery.json", "holes"), ("akuda status shop", "shop: PROTECTED")):
+    for command, want in ((f"akuda create shop --from {ip}/32", "shop"), ("akuda status shop", "shop: PROTECTED"), (f"akuda fork shop --name shop-test --from {ip}/32", "shop-test"), ("akuda drill shop --kit shop.recovery.json", "the drill of shop passed"), ("akuda status shop", "shop: PROTECTED")):
         text, code, _ = t.run(command, ask)
         check("exit code", 0, code); check(f"it says {want!r}", True, want in text)
 else:
