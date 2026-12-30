@@ -23,6 +23,7 @@ keys() { operator GET "?list-type=2&prefix=$(sed 's|/|%2F|g' <<<"$1")" | grep -o
 # setup A B NAME: a database on A with its standby on B, and the mode on. It sets M, PW,
 # PORT, OLD, DB, LIN and LINE, which names both servers.
 setup() {
+  STARTED=$(date +%s) # what an older database of this name did is not of interest
   local a=$1 b=$2 n=$3 on_pid code=0
   on "$a" "bin/akuda create $n --disk ${DISK:-10G} --from $ME/32 --kit ~/$n.kit.json --kit-saved --json" >"$T/$n.create" 2>"$T/$n.log" || { cat "$T/$n.log"; check "akuda create $n" 0 1; return 1; }
   M=$(jq -r .machine "$T/$n.create") PW=$(jq -r .password "$T/$n.create") PORT=$(jq -r .port.port "$T/$n.create")
@@ -43,7 +44,7 @@ stop_writer() { kill -INT $WPID 2>/dev/null; wait $WPID; }
 value() { sed -n "s/^$2  *\([^ ,]*\).*/\1/p" "$1"; }
 
 # watcher SERVER NAME: what the automatic takeover said.
-watcher() { on "$1" "sudo -n journalctl -u akuda-auto-$2 -o cat --no-pager" | grep -v 'pam_unix\|COMMAND=\|systemd\|^Start\|Deactivated'; }
+watcher() { on "$1" "sudo -n journalctl -u akuda-auto-$2 --since @$STARTED -o cat --no-pager" | grep -v 'pam_unix\|COMMAND=\|systemd\|^Start\|Deactivated'; }
 
 # clear_server SERVER NAME...: removes what these databases have there.
 clear_server() {

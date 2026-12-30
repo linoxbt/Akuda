@@ -87,8 +87,9 @@ P
   x=$A A=$B B=$x
 done
 echo "--- all rounds"
-python3 - "$T/all" <<'P'
+python3 - "$T/all" "$AUTO" <<'P'
 import sys, statistics as s
+auto = sys.argv[2] != ""
 r = [l.split() for l in open(sys.argv[1])]
 col = lambda i: [float((x[i] or "inf").replace("never", "inf")) for x in r]
 print(f"power cuts                                  {len(r)}")
@@ -96,7 +97,9 @@ print(f"confirmed writes                            {int(sum(col(3)))}")
 print(f"confirmed writes lost                       {int(sum(col(4)))}")
 print(f"holes                                       {int(sum(col(5)))}")
 for i, name in enumerate(["from the cut to the first new write", "from the command to the first new write", "akuda takeover itself"]):
+    if auto and "command" in name: continue
     print(f"{name:43} median {s.median(col(i)):.1f} s, worst {max(col(i)):.1f} s")
 P
+quiet "the first new write came within 15 s of the $([[ -n $AUTO ]] && echo cut || echo command), in every round" yes "$(awk -v c=$([[ -n $AUTO ]] && echo 1 || echo 2) '$c == "never" || $c >= 15 {bad = 1} END {print bad ? "no" : "yes"}' "$T/all")"
 quiet "rounds" "$ROUNDS" "$(wc -l <"$T/all")"
 [[ $failed == 0 ]] && echo "POWER CUTS PASS" || { echo "POWER CUTS FAIL"; exit 1; }

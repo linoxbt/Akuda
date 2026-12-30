@@ -16,7 +16,8 @@ on "$B" "bin/akuda takeover $N --json" >"$T/take" 2>"$T/take.log"; check "akuda 
 check "status on $B" PROTECTED "$(state "$B")"
 echo "--- $A becomes the second server"
 echo "\$ akuda zero-loss on $N --receiver $(addr "$A") --link $N.link.json     (on $B)"
-on "$B" "umask 077; rm -f ~/$N.link.json; bin/akuda zero-loss on $N --receiver $(addr "$A") --link ~/$N.link.json --wait 6m" >"$T/on" 2>&1 & on_pid=$!
+on "$B" "rm -f ~/$N.link.json" # the one that it got as the second server
+on "$B" "umask 077; bin/akuda zero-loss on $N --receiver $(addr "$A") --link ~/$N.link.json --wait 6m" >"$T/on" 2>&1 & on_pid=$!
 within 60 on "$B" "test -s ~/$N.link.json"
 ssh -T -n "$B" "cat ~/$N.link.json" | ssh -T "$A" "umask 077; cat >~/$N.link.json"
 echo "\$ akuda standby $N --link $N.link.json --kit $N.kit.json --from $ME/32 --replace     (on $A)"

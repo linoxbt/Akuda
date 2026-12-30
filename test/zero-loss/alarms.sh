@@ -56,7 +56,7 @@ check "confirmed rows lost" 0 "$(value "$T/verify" "rows lost")"
 echo "--- it is still able to: the first server's power goes"
 n=$(rows "$T/log"); start_writer "$T/log"; sleep 3; cut=$(now)
 timeout 3 ssh -n -o BatchMode=yes "$A" "sudo sh -c 'echo b >/proc/sysrq-trigger'" >/dev/null 2>&1; sleep 2
-n=$(rows "$T/log"); check "the second server takes over by itself" yes "$(within 60 more "$n" && echo yes || echo no)"; echo "      a new write is confirmed $(since "$cut") s after the cut"
+n=$(rows "$T/log"); check "the second server takes over by itself" yes "$(within 60 more "$n" && echo yes || echo no)"; took=$(since "$cut"); echo "      a new write is confirmed $took s after the cut"; check "that is less than 15 s" yes "$(awk -v t="$took" 'BEGIN {print t < 15 ? "yes" : "no"}')"
 stop_writer; DATABASE_URL=$LINE $WRITER verify --log "$T/log" >"$T/verify"; check "verify" 0 $?; check "confirmed rows lost" 0 "$(value "$T/verify" "rows lost")"
 within 240 on "$A" "vx machine list" ; sleep 10
 clear_server "$A" "$N" & clear_server "$B" "$N" & clear_bucket "$DB" & wait
