@@ -6,14 +6,14 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It s
 
 **What that looks like:** on 27 December 2026 we had Google Cloud delete a server, disk and all, while a client was writing to its database. Then we asked for a new, empty server and followed this README on it, word for word. **4 minutes and 41 seconds** later the database was back and checked: 9,889 of 10,067 confirmed rows, the last **1.45 seconds** lost, and **no holes** ([the loss](evidence/phase-5/f8-part-1.txt#L77), [the recovery](evidence/phase-5/f8-part-2.txt#L410)).
 
-**Website and full guide:** [akuda-postgres.netlify.app](https://akuda-postgres.netlify.app) · **Every result:** [scorecard](evidence/README.md) · **How fast it is:** [RESULTS.md](RESULTS.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
+**Watch it happen:** [the demo video, 2:35](https://youtu.be/9uapHNQnhT4), recorded before TLS was added · **Website and full guide:** [akuda-postgres.netlify.app](https://akuda-postgres.netlify.app) · **Every result:** [scorecard](evidence/README.md) · **How fast it is:** [RESULTS.md](RESULTS.md) · **Check it yourself:** [no keys needed](#check-it-yourself-no-server-no-keys) · **Install it:** [quick start](#quick-start) · **What it cannot do:** [limits](#limits-and-safety) · **How it is designed:** [docs/SPEC.md](docs/SPEC.md)
 
 ## What it has done so far
 
 | | |
 | --- | --- |
 | Failure tests passed, on real virtax servers and a real R2 bucket | **10 of 10** |
-| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 8 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
+| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 11 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
 | Rows lost when restoring to a chosen time | **0**, in 6 of 6 runs |
 | Holes in restored data | **0**, in every restore we checked |
 | Time to restore, with the first new backup | **20 to 37 s** for a few thousand rows, **55 s** for 1 GB, **2 min 30 s** for 5 GB |

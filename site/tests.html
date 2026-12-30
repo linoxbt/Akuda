@@ -54,17 +54,17 @@
 
 <div class="band tint"><section class="rail" id="wrong">
   <div class="head"><h2 class="rv">What went wrong on the way</h2><p class="lead rv">We keep the failed runs, because they say as much as the good ones.</p></div>
-  <dl class="limits"><div class="rv"><dt>Three faults in Akuda</dt><dd>These tests found them, and they are fixed. In one, a fork inherited a half-finished upload, and 47 pieces of the change log waited behind it.</dd></div><div class="rv"><dt>A pass that was none</dt><dd>We once reported a pass for a check that had stopped before its verdict. Since then every output records its exit code.</dd></div><div class="rv"><dt>35 older and failed runs</dt><dd>All of them are kept, with what fixed them.</dd></div></dl><p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md#runs-that-failed">Runs that failed</a></p>
+  <dl class="limits"><div class="rv"><dt>Four faults in Akuda</dt><dd>These tests found them, and they are fixed. In one, a fork inherited a half-finished upload, and 47 pieces of the change log waited behind it.</dd></div><div class="rv"><dt>A pass that was none</dt><dd>We once reported a pass for a check that had stopped before its verdict. Since then every output records its exit code.</dd></div><div class="rv"><dt>67 older and failed runs</dt><dd>All of them are kept, with what fixed them.</dd></div></dl><p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md#runs-that-failed">Runs that failed</a></p>
 </section></div>
 
 <div class="band"><section class="rail" id="check">
   <div class="head"><h2 class="rv">Check it yourself</h2><p class="lead rv">You need no server and no keys. This checks the recordings. To repeat the tests you need a server and a bucket.</p></div>
   <div class="box rv"><div>On your own computer, with Go 1.27, a C compiler, Python 3 and git<button type="button" data-copy>Copy</button></div><pre>git clone https://github.com/linoxbt/Akuda.git &amp;&amp; cd Akuda
 make verify      # builds every program and runs the unit tests
-make evidence    # checks every recorded output</pre></div><div class="box out rv"><div>What make evidence prints</div><pre>recorded outputs:  67, from 12 commits
+make evidence    # checks every recorded output</pre></div><div class="box out rv"><div>What make evidence prints</div><pre>recorded outputs:  102, from 18 commits
 failure tests:     F1 F2 F3 F4 F5 F6 F7 F8 F9 F10
-restores verified: 31, with 0 holes and 0 changed rows
-forbidden writes:  17 tried, all refused
+restores verified: 58, with 0 holes and 0 changed rows
+forbidden writes:  42 tried, all refused
 <em>EVIDENCE OK</em></pre></div><p class="note"><a href="https://github.com/linoxbt/Akuda#run-the-tests-yourself">Repeat the tests on your own server</a></p>
 </section></div>
 
