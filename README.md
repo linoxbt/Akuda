@@ -2,6 +2,8 @@
 
 **Lose the server. Keep the database.**
 
+Your Postgres server dies. One command brings the database back, normally with only seconds lost, or at any second you choose. A copy of it can never damage its backups.
+
 Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It sends every change to your own Cloudflare R2 bucket, encrypted, normally within about 10 seconds. When the server dies, **one command** brings the database back on another one: as it was at the last archived second, or at any time you choose. You can also fork a running database, memory and all, and the fork **cannot touch the original's backups**.
 
 **What that looks like:** on 27 December 2026 we had Google Cloud delete a server, disk and all, while a client was writing to its database. Then we asked for a new, empty server and followed this README on it, word for word. **4 minutes and 41 seconds** later the database was back and checked: 9,889 of 10,067 confirmed rows, the last **1.45 seconds** lost, and **no holes** ([the loss](evidence/phase-5/f8-part-1.txt#L77), [the recovery](evidence/phase-5/f8-part-2.txt#L410)).
