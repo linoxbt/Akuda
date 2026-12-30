@@ -388,4 +388,34 @@ Written by `make evidence` from the recorded outputs:
 | [quiet database, 64 MB segments, written to the server's disk every 10 s](evidence/phase-8/wal-switch.txt) | 140 MB | 140 | 140 | 3 |
 | [quiet database, 64 MB segments, CPU for each push](evidence/phase-8/wal-switch.txt) | 0.4 s | 0.4 | 0.4 | 3 |
 | [quiet database, 64 MB segments, sent to the bucket for each](evidence/phase-8/wal-switch.txt) | 21 kB | 14 | 26 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, archived over load and catching up](evidence/phase-9/load-before-after.txt) | 11.5 MB/s | 11 | 11.8 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, archived during the load](evidence/phase-9/load-before-after.txt) | 8.9 MB/s | 8.1 | 9.2 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, archived after the load](evidence/phase-9/load-before-after.txt) | 12.3 MB/s | 11.8 | 12.6 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, the load took](evidence/phase-9/load-before-after.txt) | 41.3 s | 41.1 | 41.7 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, not in the bucket at most](evidence/phase-9/load-before-after.txt) | 1711 MB | 1694 | 1745 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, the oldest segment waited at most](evidence/phase-9/load-before-after.txt) | 128 s | 125 | 136.7 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, CPU used by all pushes](evidence/phase-9/load-before-after.txt) | 45.3 s | 44.8 | 45.5 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, CPU of the machine while catching up](evidence/phase-9/load-before-after.txt) | 50 % | 47 | 50 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, memory of the pushes at most](evidence/phase-9/load-before-after.txt) | 62 MB | 62 | 62 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, memory left in the machine at least](evidence/phase-9/load-before-after.txt) | 621 MB | 610 | 624 | 3 |
+| [the build before, 16 MB segments, 1 push at a time, longest commit of the small client](evidence/phase-9/load-before-after.txt) | 1222 ms | 1210 | 1318 | 3 |
+| [16 MB segments, 1 push at a time, archived over load and catching up](evidence/phase-9/load-before-after.txt) | 15.7 MB/s | 15.5 | 16 | 3 |
+| [16 MB segments, 1 push at a time, archived during the load](evidence/phase-9/load-before-after.txt) | 12.5 MB/s | 12 | 13.6 | 3 |
+| [16 MB segments, 1 push at a time, archived after the load](evidence/phase-9/load-before-after.txt) | 17.1 MB/s | 16.7 | 17.7 | 3 |
+| [16 MB segments, 1 push at a time, the load took](evidence/phase-9/load-before-after.txt) | 41.7 s | 41.4 | 41.9 | 3 |
+| [16 MB segments, 1 push at a time, not in the bucket at most](evidence/phase-9/load-before-after.txt) | 1544 MB | 1510 | 1577 | 3 |
+| [16 MB segments, 1 push at a time, the oldest segment waited at most](evidence/phase-9/load-before-after.txt) | 86 s | 84.2 | 87.6 | 3 |
+| [16 MB segments, 1 push at a time, CPU used by all pushes](evidence/phase-9/load-before-after.txt) | 44.2 s | 43.9 | 46 | 3 |
+| [16 MB segments, 1 push at a time, CPU of the machine while catching up](evidence/phase-9/load-before-after.txt) | 60 % | 60 | 62 | 3 |
+| [16 MB segments, 1 push at a time, memory of the pushes at most](evidence/phase-9/load-before-after.txt) | 61 MB | 61 | 61 | 3 |
+| [16 MB segments, 1 push at a time, memory left in the machine at least](evidence/phase-9/load-before-after.txt) | 638 MB | 629 | 658 | 3 |
+| [16 MB segments, 1 push at a time, longest commit of the small client](evidence/phase-9/load-before-after.txt) | 1215 ms | 1009 | 1482 | 3 |
+| [push, a new segment, the build before](evidence/phase-9/push.txt) | 1164 ms | 1018 | 1337 | 10 |
+| [push, a new segment, this build](evidence/phase-9/push.txt) | 766.5 ms | 627 | 1179 | 10 |
+| [push, already saved, the same, the build before](evidence/phase-9/push.txt) | 303.5 ms | 266 | 635 | 10 |
+| [push, already saved, the same, this build](evidence/phase-9/push.txt) | 651 ms | 562 | 691 | 10 |
+| [push, already saved, another one, the build before](evidence/phase-9/push.txt) | 238.5 ms | 213 | 372 | 10 |
+| [push, already saved, another one, this build](evidence/phase-9/push.txt) | 638 ms | 584 | 770 | 10 |
+| [push, no gateway, the build before](evidence/phase-9/push.txt) | 141 ms | 90 | 150 | 3 |
+| [push, no gateway, this build](evidence/phase-9/push.txt) | 547 ms | 475 | 582 | 3 |
 <!-- bench:end -->
