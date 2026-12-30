@@ -1,0 +1,47 @@
+test:         1,000 hibernations and wakes of one machine that writes to no disk
+command:      test/zero-loss/wakes.sh 1000
+directory:    the root of the repo
+commit:       05c7b3833c2c56fc1b55edde9249a634a311ce65
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit c9d83ca4b0f7, sha256 ec823ac1fe3d253c..., as it runs on the server
+akuda:        commit c9d83ca4b0f7, sha256 77f4b7c8fb7f37b2...
+akuda-wal:    commit c9d83ca4b0f7, sha256 678849db77490284...
+akuda-guest:  commit c9d83ca4b0f7, sha256 aab4cad02a874793...
+writer:       commit c9d83ca4b0f7, sha256 2f7adaa28ce8b067...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T16:35:30.333Z
+=== output, stdout and stderr
+      empty server:     Memory in use 3.3 GiB, Pool free 59.1 GiB, Disk used 8.9 GiB, 
+      one machine:      Memory in use 3 GiB, Pool free 58.9 GiB, Disk used 8.3 GiB, 
+      cycles   hibernate ms (median, worst)   wake ms (median, worst)   first command ms   pool free
+           1   910 910                        270 270                   150 150            58.8 GiB
+          50   220 330                        160 190                   130 160            58.7 GiB
+         100   210 300                        150 180                   130 170            58.6 GiB
+         150   200 260                        150 200                   130 160            58.4 GiB
+         200   210 330                        150 200                   140 170            58.7 GiB
+         250   210 250                        150 200                   130 170            58.6 GiB
+         300   220 260                        160 210                   140 180            58.4 GiB
+         350   220 300                        160 210                   140 190            58.7 GiB
+         400   220 240                        160 200                   140 180            58.6 GiB
+         450   220 290                        160 210                   140 170            58.4 GiB
+         500   220 280                        160 190                   140 180            58.7 GiB
+         550   220 270                        160 190                   140 190            58.6 GiB
+         600   220 280                        160 230                   140 180            58.4 GiB
+         650   220 300                        160 200                   140 180            58.7 GiB
+         700   220 300                        150 210                   140 170            58.6 GiB
+         750   220 290                        160 190                   140 180            58.4 GiB
+         800   220 290                        150 190                   140 180            58.7 GiB
+         850   220 260                        160 200                   140 180            58.6 GiB
+         900   220 310                        160 190                   140 190            58.4 GiB
+         950   220 270                        160 200                   140 200            58.7 GiB
+        1000   220 280                        160 200                   140 180            58.6 GiB
+      after 1000 cycles:  Memory in use 4 GiB, Pool free 58.6 GiB, Disk used 8.5 GiB, 
+      failures: 0
+WAKES MEASURED
+=== end of output
+ended:        2026-12-30T16:44:20.457Z
+exit code:    0

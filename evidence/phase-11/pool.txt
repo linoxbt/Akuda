@@ -1,0 +1,53 @@
+test:         What 100 hibernations of a Postgres machine keep in the pool, and what gives it back
+command:      test/zero-loss/pool.sh 100
+directory:    the root of the repo
+commit:       05c7b3833c2c56fc1b55edde9249a634a311ce65
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit c9d83ca4b0f7, sha256 ec823ac1fe3d253c..., as it runs on the server
+akuda:        commit c9d83ca4b0f7, sha256 77f4b7c8fb7f37b2...
+akuda-wal:    commit c9d83ca4b0f7, sha256 678849db77490284...
+akuda-guest:  commit c9d83ca4b0f7, sha256 aab4cad02a874793...
+writer:       commit c9d83ca4b0f7, sha256 2f7adaa28ce8b067...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T16:35:30.681Z
+=== output, stdout and stderr
+      empty server:           Memory in use 2.6 GiB, Pool free 59.1 GiB, Disk used 11.2 GiB, Not in the pool yet 0 B, 
+      database, never slept:  Memory in use 3 GiB, Pool free 58.7 GiB, Disk used 11.2 GiB, Not in the pool yet 0 B, 
+      cycles   hibernate ms (median, worst)   wake ms (median, worst)   first query ms   pool free
+           1   7730 7730                      160 160                   340 340          57.9 GiB
+           5   4880 4900                      190 210                   540 560          56.7 GiB
+          10   4960 5060                      230 240                   430 740          55.4 GiB
+          15   4930 5220                      240 280                   540 580          54.3 GiB
+          20   4880 4960                      250 260                   550 580          52.6 GiB
+          25   4960 5230                      250 260                   480 610          51.5 GiB
+          30   5010 5430                      250 300                   570 660          50.3 GiB
+          35   5010 5160                      250 520                   450 1030         49.1 GiB
+          40   5060 5190                      260 290                   400 950          47.9 GiB
+          45   4970 5020                      260 320                   340 1030         46.7 GiB
+          50   4960 5080                      250 280                   360 600          45 GiB
+          55   4970 5790                      270 270                   350 550          43.9 GiB
+          60   5010 5640                      250 280                   350 540          42.8 GiB
+          65   5030 5890                      270 280                   490 610          41.6 GiB
+          70   4930 5640                      280 400                   350 1170         40.3 GiB
+          75   4970 6310                      280 330                   370 550          39.1 GiB
+          80   4980 5000                      290 310                   370 580          37.4 GiB
+          85   4960 6780                      290 290                   340 520          36.4 GiB
+          90   5020 7180                      290 330                   350 530          35.1 GiB
+          95   5150 7080                      330 400                   420 520          33.9 GiB
+         100   4980 9270                      330 350                   470 610          32.9 GiB
+      failures: 0
+      after 100 cycles:     Memory in use 4.3 GiB, Pool free 32.9 GiB, Disk used 30.2 GiB, Not in the pool yet 0 B, 
+      one minute later:       Memory in use 3.6 GiB, Pool free 32.7 GiB, Disk used 30.6 GiB, Not in the pool yet 0 B, 
+      stopped and started, and one minute:  Memory in use 2.9 GiB, Pool free 33.3 GiB, Disk used 31 GiB, Not in the pool yet 0 B, 
+      now its parts go, one by one:
+      machine removed:        Memory in use 2.8 GiB, Pool free 33.1 GiB, Disk used 30.5 GiB, Not in the pool yet 0 B, 
+      boot disk removed:      Memory in use 2.8 GiB, Pool free 45.9 GiB, Disk used 30.5 GiB, Not in the pool yet 0 B, 
+      data disk removed:      Memory in use 2.8 GiB, Pool free 59.1 GiB, Disk used 30.5 GiB, Not in the pool yet 0 B, 
+POOL MEASURED
+=== end of output
+ended:        2026-12-30T16:48:18.182Z
+exit code:    0

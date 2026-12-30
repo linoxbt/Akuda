@@ -21,6 +21,7 @@ import (
 	"github.com/linoxbt/akuda/internal/gateway"
 	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/identity"
+	"github.com/linoxbt/akuda/internal/zeroloss"
 )
 
 const (
@@ -130,6 +131,18 @@ func (s *service) settle(ctx context.Context) (string, error) {
 	if !isCopy(was, now) {
 		return "the same machine as before", nil
 	}
+	// A copy of a zero-loss database woke with the setting that makes commits wait, and
+	// with the receiver's connection, on which nobody answers. This comes first, because
+	// even the statement below can wait for a commit.
+	mode, err := zeroloss.Read(ctx, psql)
+	if err != nil {
+		return "", err
+	}
+	if mode.On || mode.Prepared {
+		if err := zeroloss.Disable(ctx, psql); err != nil {
+			return "", fmt.Errorf("commits still wait for the receiver of %s: %w", was.Machine, err)
+		}
+	}
 	if _, err := psql(ctx, "alter system set archive_command = '"+noArchiving+"'", "select pg_reload_conf()"); err != nil {
 		return "", err
 	}
@@ -153,7 +166,11 @@ func (s *service) settle(ctx context.Context) (string, error) {
 	if err := identity.Write(now); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("a copy of %s, now %s: archiving is off, uploads ended: %d", was.Machine, now.Machine, ended), nil
+	waits := ""
+	if mode.On {
+		waits = ", commits do not wait for a second server"
+	}
+	return fmt.Sprintf("a copy of %s, now %s: archiving is off, uploads ended: %d%s", was.Machine, now.Machine, ended, waits), nil
 }
 
 // endUploads ends each wal-g that writes to the archive, and returns how many. It
@@ -242,6 +259,9 @@ func (s *service) round(ctx context.Context) error {
 	if _, err := s.settle(ctx); err != nil {
 		return err
 	}
+	if err := s.oldPrimary(ctx); err != nil {
+		return err
+	}
 	if state, err := psql(ctx, "select pg_is_in_recovery()"); err != nil || state != "f" {
 		return nil // nothing to back up yet
 	}
@@ -258,6 +278,27 @@ func (s *service) round(ctx context.Context) error {
 	s.mu.Unlock()
 	if due {
 		_, err = s.start(*id.Own)
+	}
+	return err
+}
+
+// oldPrimary looks again whether another server has taken a zero-loss database over.
+func (s *service) oldPrimary(ctx context.Context) error {
+	if on, err := zeroloss.Configured(); err != nil || !on {
+		return err
+	}
+	before, _ := os.ReadFile(zeroloss.ReadOnly)
+	env, err := databaseEnv("/proc")
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "/usr/local/bin/akuda-wal", "old-primary")
+	cmd.Env = env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: %w", last(string(out), 2), err)
+	}
+	if after, _ := os.ReadFile(zeroloss.ReadOnly); string(after) != string(before) {
+		_, err = psql(ctx, "select pg_reload_conf()")
 	}
 	return err
 }

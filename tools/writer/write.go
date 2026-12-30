@@ -5,19 +5,22 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
 	createTable = `create table if not exists akuda_writer (n bigint primary key, at timestamptz not null)`
 
-	// A row whose commit was not confirmed may be there already. Then keep it as
-	// it is, and return the time that it has.
-	insertRow = `with new as (
-	    insert into akuda_writer values ($1, clock_timestamp()) on conflict do nothing returning at
-	  ) select at from new union all select at from akuda_writer where n = $1 limit 1`
+	// A row whose commit was not confirmed may be there already. Then keep it as it is, and
+	// return the time that it has. The update changes nothing, but it makes this commit wait
+	// for a second server like any other. Without it Postgres would confirm at once, and the
+	// row could still be missing there.
+	insertRow = `insert into akuda_writer values ($1, clock_timestamp())
+	  on conflict (n) do update set at = akuda_writer.at returning at`
 
 	answerTime = 10 * time.Second
 )
@@ -94,7 +97,7 @@ func insert(conn **pgx.Conn, url string, last int64) (Row, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), answerTime)
 	defer cancel()
 	if *conn == nil {
-		c, err := pgx.Connect(ctx, url)
+		c, err := connect(ctx, url)
 		if err != nil {
 			return Row{}, err
 		}
@@ -119,8 +122,33 @@ func insert(conn **pgx.Conn, url string, last int64) (Row, error) {
 		}
 	}
 	row := Row{N: last + 1}
+	cancelled = false
 	err := (*conn).QueryRow(ctx, insertRow, row.N).Scan(&row.At)
+	if err == nil && cancelled {
+		err = errOnlyHere
+	}
 	return row, err
+}
+
+// cancelled is set when Postgres warns that a commit stopped waiting for the second server.
+// The writer has one connection at a time, and pgx calls onNotice before the query returns.
+var cancelled bool
+
+var errOnlyHere = errors.New("Postgres stopped waiting for the second server, so the row may be on one server only")
+
+func onNotice(_ *pgconn.PgConn, n *pgconn.Notice) {
+	if strings.Contains(n.Message, "synchronous replication") {
+		cancelled = true
+	}
+}
+
+func connect(ctx context.Context, url string) (*pgx.Conn, error) {
+	config, err := pgx.ParseConfig(url)
+	if err != nil {
+		return nil, errors.New("DATABASE_URL is not valid")
+	}
+	config.OnNotice = onNotice
+	return pgx.ConnectConfig(ctx, config)
 }
 
 func closeConn(conn *pgx.Conn) {

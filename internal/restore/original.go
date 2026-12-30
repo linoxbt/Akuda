@@ -21,9 +21,9 @@ var ErrNotArchived = errors.New("the bucket does not have all that the original 
 
 const afterTimeout = 2 * time.Minute
 
-// living returns the machines that own a lineage of the database and are on this
+// Living returns the machines that own a lineage of the database and are on this
 // server and not stopped. Nobody can see the machines of another server from here.
-func (r Runner) living(ctx context.Context, db store.Database) ([]string, error) {
+func (r Runner) Living(ctx context.Context, db store.Database) ([]string, error) {
 	var found []string
 	for _, t := range db.History {
 		l, err := r.lineage(ctx, t.Lineage)

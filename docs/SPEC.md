@@ -707,17 +707,20 @@ Optional, and off unless it is switched on. A second server confirms each commit
 
 1. `akuda zero-loss on shop --receiver ADDRESS --link FILE`, on the first server, makes the role, the slot and the port, and writes the link file for the second server. Then it waits.
 2. `akuda standby shop --link FILE --kit KIT --from CIDR`, on the second server, starts the receiver and makes the standby.
-3. The first command sees that the receiver streams and has all WAL. Only then does it make commits wait for it. If the time is up before that, nothing waits, and the same command goes on where it was.
+3. Until the standby is finished, the receiver uses the name `akuda_receiver_preparing`, for which no commit ever waits. Then it starts again as `akuda_receiver`. The first command sees that, and that the receiver has all WAL. Only then does it make commits wait for it. If the time is up before that, nothing waits, and the same command goes on where it was.
 
-`akuda zero-loss off shop` empties the setting first, which releases every waiting commit, and then removes the slot, the role and the port.
+`akuda zero-loss off shop` empties the setting first, which releases every waiting commit, and then removes the slot, the role and the port. `akuda standby shop --remove` takes the standby away. After a takeover it leaves the machine alone, because that is the database then.
+
+Once commits wait, the mode leaves a mark in the WAL: a comment on the receiver's role. A takeover reads it, and warns if commits did not wait at the end of the received WAL.
 
 ### Sleeping
 
-Measured by hand on virtax 0.1.27: each hibernation keeps at least 128 MiB of the pool for every disk that was written to since the last one, and gives it back only when that disk is removed. The memory itself leaves nothing. So a standby that wakes every five minutes would take tens of GiB a day.
+Measured by hand on virtax 0.1.27 ([`pool.txt`](../evidence/phase-11/pool.txt), [`wakes.txt`](../evidence/phase-11/wakes.txt)): 100 hibernations of a Postgres machine that wrote to both its disks took 25.8 GiB of the pool, about 0.26 GiB each. Stopping the machine did not give that back, only removing its disks did. 1,000 sleeps and wakes of a machine with a read-only root all worked. So a standby that woke every five minutes would fill a 60 GiB pool in a day.
 
 * The standby's root disk is read-only, so that only its data disk counts.
 * It wakes every 6 hours, or once 64 WAL segments (1 GiB) wait, so that a takeover never has much to replay.
-* It sleeps again when it has caught up and its last sleep began an hour ago or more. A busy database therefore keeps its standby awake, and it sleeps at most 24 times a day.
+* It sleeps again when it has caught up and its last sleep began four hours ago or more. A busy database therefore keeps its standby awake, and it sleeps at most 6 times a day.
+* With less than 35% of the pool free it does not sleep any more, and stays awake. `akuda standby --remove`, and making it again, gives the space back.
 * `status` and `watch` warn when the pool or the free memory gets low, when the standby is behind, and when a wake failed.
 
 WAL is deleted only below the segment that the standby would begin with after a crash: that of its last restartpoint, which the keeper asks for before each sleep.
@@ -726,11 +729,14 @@ WAL is deleted only below the segment that the standby would begin with after a 
 
 `akuda takeover shop`, on the second server. Each step can be done again, so the command can be killed anywhere and run again.
 
+0. **Check**, before anything changes: the standby was finished, the bucket answers, and no other server has taken the database over.
 1. **Fence.** Write the fence file and flush it and its folder. Stop the receiver. Take the lock that the receiver holds for as long as it lives. The receiver takes that lock first, then looks for the fence, and only then runs `pg_receivewal`. So once `takeover` has the lock, the old primary can never get another confirmation, also after a reboot. If the lock does not come, `takeover` stops here.
 2. **Wake** the standby, or start it if it has ended.
 3. **Replay.** Only now does the gateway also hand out the last, partial segment. The standby must reach the end of what was received. After that point the received file must hold no complete record. If it does, `takeover` refuses.
-4. **Promote**, and give the machine a lineage of its own, as a restore does.
+4. **Promote**, and give the machine a lineage of its own, as a restore does. Its machine record has named that lineage since it was made, so only the lineage's own record and the database's record are written now.
 5. **Open the port** and print the connection line. The first base backup follows. Until it is done, `status` says UNPROTECTED.
+
+If the receiver's disk was full, its last file can be shorter than a segment. The receiver gives a file its full length before it writes to it, so nothing in such a file was confirmed, and it is removed.
 
 The standby never takes WAL from the bucket that is newer than the first segment of the receiver. The old primary can still archive commits there that nobody confirmed.
 

@@ -493,6 +493,86 @@ func (c *cli) Alive(ctx context.Context, id string) (bool, error) {
 	return s.Phase != "stopped" && s.Ended == nil, err
 }
 
+func (c *cli) Phase(ctx context.Context, id string) (string, error) {
+	s, err := c.state(ctx, id)
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == notFound {
+		return "", nil
+	}
+	if s.Ended != nil {
+		return "stopped", err
+	}
+	return s.Phase, err
+}
+
+func (c *cli) Hibernate(ctx context.Context, id string) error {
+	_, err := c.run(ctx, "", "machine", "hibernate", id, "--wait")
+	return err
+}
+
+func (c *cli) Wake(ctx context.Context, id string) error {
+	_, err := c.run(ctx, "", "machine", "wake", id, "--wait")
+	return err
+}
+
+func (c *cli) Room(ctx context.Context) (Room, error) {
+	nodes, err := c.run(ctx, "", "node", "list", "--json")
+	if err != nil {
+		return Room{}, err
+	}
+	machines, err := c.run(ctx, "", "machine", "list", "--json")
+	if err != nil {
+		return Room{}, err
+	}
+	return parseRoom(nodes, machines)
+}
+
+func parseRoom(nodes, machines []byte) (r Room, err error) {
+	var n struct {
+		Members []struct {
+			Kind        string  `json:"kind"`
+			Pool        int64   `json:"pool"`
+			PoolFree    int64   `json:"poolFree"`
+			MemoryTotal int64   `json:"memoryTotal"`
+			Overcommit  float64 `json:"overcommit"`
+		} `json:"members"`
+	}
+	var m struct {
+		Machines []struct {
+			Phase string `json:"phase"`
+			Shape struct {
+				Memory int64 `json:"memory"`
+			} `json:"shape"`
+		} `json:"machines"`
+	}
+	if err := errors.Join(json.Unmarshal(nodes, &n), json.Unmarshal(machines, &m)); err != nil {
+		return r, fmt.Errorf("vx node list or machine list: %w", err)
+	}
+	for _, w := range n.Members {
+		if w.Kind == "worker" {
+			r.Pool += w.Pool
+			r.PoolFree += w.PoolFree
+			r.MemoryFree += int64(float64(w.MemoryTotal) * max(1, w.Overcommit))
+		}
+	}
+	if r.Pool == 0 {
+		return r, errors.New("vx node list shows no worker with a pool")
+	}
+	for _, x := range m.Machines {
+		if x.Phase != "stopped" && x.Phase != "hibernated" {
+			r.MemoryFree -= x.Shape.Memory
+		}
+	}
+	return r, nil
+}
+
+func (c *cli) ReleasePort(ctx context.Context, db string) error {
+	port, err := c.FindPort(ctx, db)
+	if err != nil || port.ID == "" {
+		return err
+	}
+	return c.remove(ctx, "port", "release", port.ID)
+}
+
 func (c *cli) Shutdown(ctx context.Context, id string) (string, error) {
 	// Before the stop, because virtax keeps no log of a machine that has stopped.
 	f, err := follow(id)

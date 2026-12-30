@@ -130,11 +130,11 @@ func (w *watcher) look(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	wrong, reason := false, "is PROTECTED again"
+	wrong, reason := false, "is "+r.State+" again"
 	switch {
 	case err != nil:
 		wrong, reason = true, "may not be protected, because its state cannot be read: "+err.Error()
-	case r.State != status.Protected:
+	case r.State != status.Protected && r.State != status.StandbyReady:
 		wrong, reason = true, "is "+r.State+": "+r.Reason
 	case r.Copy != nil && len(r.Warnings) > 0 && strings.Contains(strings.Join(r.Warnings, " "), "the second bucket"):
 		wrong, reason = true, "is PROTECTED, but "+strings.Join(r.Warnings, "; ")

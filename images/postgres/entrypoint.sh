@@ -4,6 +4,13 @@
 # AKUDA_RESTORE_TARGET, or all WAL if there is no target.
 set -euo pipefail
 
+if [[ -n "${AKUDA_STANDBY:-}" ]]; then
+  # Each sleep of a machine keeps space in the pool for every disk that was written to
+  # since the last one, so a standby writes only to its data disk.
+  for folder in /tmp /var/tmp /run; do mountpoint -q $folder || mount -t tmpfs -o mode=1777 tmpfs $folder; done
+  chmod 755 /run; install -d -o postgres -g postgres -m 3775 /run/postgresql
+  mount -o remount,ro /
+fi
 mkdir -p /run/akuda # /run can be empty after a boot
 
 if [[ -n "${AKUDA_ARCHIVE_TIMEOUT:-}" ]]; then
@@ -21,7 +28,8 @@ if [[ ! -s "$PGDATA/PG_VERSION" ]]; then
     rm -rf "$PGDATA.part"
     install -d -o postgres -g postgres -m 700 "$PGDATA.part"
     PGDATA="$PGDATA.part" gosu postgres akuda-wal fetch-backup "$AKUDA_RESTORE_BACKUP"
-    gosu postgres touch "$PGDATA.part/recovery.signal"
+    if [[ -n "${AKUDA_STANDBY:-}" ]]; then signal=standby.signal; else signal=recovery.signal; fi
+    gosu postgres touch "$PGDATA.part/$signal"
     sync
     mv -T "$PGDATA.part" "$PGDATA"
   fi
@@ -44,10 +52,22 @@ if [[ -e "$PGDATA/recovery.signal" ]]; then
     -c "recovery_target_time=${AKUDA_RESTORE_TARGET:-}"
 fi
 
+if [[ -e "$PGDATA/standby.signal" ]]; then
+  # The second server of a zero-loss database. It replays what the receiver there has,
+  # until akuda takeover promotes it.
+  set -- "$@" \
+    -c "restore_command=/usr/local/bin/akuda-wal fetch-received \"%f\" \"%p\"" \
+    -c "recovery_target_timeline=current" \
+    -c "wal_retrieve_retry_interval=500ms"
+fi
+# If this was the first server of such a database, another one may have taken over.
+akuda-wal old-primary
+
 # Only the owner of a lineage archives. A fork or a drill would keep all its WAL
 # for ever, because the gateway refuses it. This wins over any other setting.
+# A standby does not archive before it is promoted, and owns a lineage by then.
 role=$(akuda-wal role)
-[[ "$role" == owner ]] || set -- "$@" -c "archive_command=/bin/true"
+[[ "$role" == owner || -e "$PGDATA/standby.signal" ]] || set -- "$@" -c "archive_command=/bin/true"
 
 # This shell stays process 1 and Postgres is its child. Process 1 inherits every
 # process that loses its parent. If that is Postgres, and such a process is

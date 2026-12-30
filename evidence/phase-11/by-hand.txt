@@ -1,0 +1,80 @@
+test:         The receiver, the standby and a takeover, by hand, before the mode was built
+command:      PSQL=~/p10/pg/psql test/zero-loss/byhand.sh akuda-3 akuda-2
+directory:    the root of the repo
+commit:       05c7b3833c2c56fc1b55edde9249a634a311ce65
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit c9d83ca4b0f7, sha256 ec823ac1fe3d253c..., as it runs on the server
+akuda:        commit c9d83ca4b0f7, sha256 77f4b7c8fb7f37b2...
+akuda-wal:    commit c9d83ca4b0f7, sha256 678849db77490284...
+akuda-guest:  commit c9d83ca4b0f7, sha256 aab4cad02a874793...
+writer:       commit c9d83ca4b0f7, sha256 2f7adaa28ce8b067...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit c9d83ca4b0f7, sha256 ec823ac1fe3d253c..., as it runs on the server
+akuda:        commit c9d83ca4b0f7, sha256 77f4b7c8fb7f37b2...
+akuda-wal:    commit c9d83ca4b0f7, sha256 678849db77490284...
+akuda-guest:  commit c9d83ca4b0f7, sha256 aab4cad02a874793...
+writer:       commit c9d83ca4b0f7, sha256 2f7adaa28ce8b067...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T16:34:38.344Z
+=== output, stdout and stderr
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+--- the primary, on the first server
+CREATE ROLE
+--- a) the receiver, on the second server
+ok    a slot is made over TLS: 0
+      akuda_receiver|streaming|async|0/5000F58|t
+      200 commits, one after the other, from this computer:
+        without waiting for the receiver: 292 ms
+ok    the receiver is synchronous: sync
+        waiting for the receiver: 953 ms
+ok    a commit without the receiver is confirmed: no
+ok    it is confirmed once the receiver is back: yes
+        after its start: 922 ms
+--- b) the standby, on the second server
+NOTICE:  all required WAL segments have been archived
+      base backup: 1710 ms
+│ Waiting for the disk dsk_1dac38f4614906a3e2ca…
+│ Waiting for the disk dsk_3aaa615f945cd39a7cb7…
+│ Creating machine mch_48ddf9d48f8089ffc538
+      standby machine: mch_48ddf9d48f8089ffc538
+Wrote 703 B to /start.sh.
+Wrote 30.4 MiB to /var/lib/postgresql/data/base.tar.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.000000010000000000000005.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.000000010000000000000006.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.000000010000000000000007.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.000000010000000000000008.
+      replayed 0/9000000, the primary is at 0/9000000, in recovery: t
+│ Hibernating machine mch_48ddf9d48f8089ffc538
+ok    it hibernates: 0
+      hibernate: 3093 ms
+      while it sleeps, the primary gets rows: 299406 in all, 0/B782D10
+--- the takeover, by hand
+│ Waking machine mch_48ddf9d48f8089ffc538
+ok    it wakes: 0
+      wake: 311 ms
+Wrote 16 MiB to /var/lib/postgresql/data/in/.000000010000000000000009.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.00000001000000000000000A.
+Wrote 16 MiB to /var/lib/postgresql/data/in/.00000001000000000000000B.
+      give it 7 files, with the last, partial one: 1286 ms
+ok    it promotes: t
+      replay what is left and promote: 809 ms
+      replay ended at 0/B782D10|1
+      open a port: 244 ms
+      from the wake to the first confirmed write, by a client on this computer: 4027 ms
+ok    that is under 15 s: yes
+ok    rows, with the new one: 299407
+BY HAND PASS
+--- cleaning up
+=== end of output
+ended:        2026-12-30T16:35:29.234Z
+exit code:    0

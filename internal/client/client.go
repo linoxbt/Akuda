@@ -5,6 +5,8 @@ package client
 import (
 	"fmt"
 	"net/url"
+	"slices"
+	"strings"
 )
 
 // Role owns Database and is no superuser. images/postgres/client.sql makes both,
@@ -26,4 +28,14 @@ func URL(address, password, rootFile string) string {
 		user += ":" + password
 	}
 	return fmt.Sprintf("postgres://%s@%s/%s?sslmode=verify-full&sslrootcert=%s", user, address, Database, url.QueryEscape(rootFile))
+}
+
+// URLs is the connection string for a database that can be on either of two servers. A
+// client tries them in turn and stays with the one that takes writes. An address can be "".
+func URLs(addresses []string, password, rootFile string) string {
+	addresses = slices.DeleteFunc(slices.Clone(addresses), func(a string) bool { return a == "" })
+	if len(addresses) == 0 {
+		return ""
+	}
+	return URL(strings.Join(addresses, ","), password, rootFile) + "&target_session_attrs=read-write&connect_timeout=2"
 }

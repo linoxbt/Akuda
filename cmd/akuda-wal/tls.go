@@ -15,10 +15,9 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"os/user"
-	"path/filepath"
-	"strconv"
 	"time"
+
+	"github.com/linoxbt/akuda/internal/pgfile"
 )
 
 // Outside of PGDATA, so that no base backup has it, and on the data disk, so that it
@@ -46,17 +45,10 @@ func tlsRequest() error {
 	if err != nil {
 		return err
 	}
-	uid, gid, err := postgresUser()
-	if err != nil {
+	if err := pgfile.Folder(tlsDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(tlsDir, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chown(tlsDir, uid, gid); err != nil {
-		return err
-	}
-	if err := writeOwned(tlsNewKey, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw}), uid, gid); err != nil {
+	if err := pgfile.Write(tlsNewKey, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw})); err != nil {
 		return err
 	}
 	return pem.Encode(os.Stdout, &pem.Block{Type: "CERTIFICATE REQUEST", Bytes: request})
@@ -77,14 +69,10 @@ func tlsInstall(encoded string) error {
 	if err != nil {
 		return err
 	}
-	uid, gid, err := postgresUser()
-	if err != nil {
+	if err := pgfile.Write(tlsFile, append(key, cert...)); err != nil {
 		return err
 	}
-	if err := writeOwned(tlsFile, append(key, cert...), uid, gid); err != nil {
-		return err
-	}
-	if err := writeOwned(tlsConfig, []byte(tlsSettings), uid, gid); err != nil {
+	if err := pgfile.Write(tlsConfig, []byte(tlsSettings)); err != nil {
 		return err
 	}
 	if err := os.Remove(tlsNewKey); err != nil {
@@ -132,28 +120,4 @@ func servedCertificate(address string) ([]byte, error) {
 		return nil, err
 	}
 	return secure.ConnectionState().PeerCertificates[0].Raw, nil
-}
-
-func postgresUser() (uid, gid int, err error) {
-	u, err := user.Lookup("postgres")
-	if err != nil {
-		return 0, 0, err
-	}
-	uid, err1 := strconv.Atoi(u.Uid)
-	gid, err2 := strconv.Atoi(u.Gid)
-	return uid, gid, errors.Join(err1, err2)
-}
-
-// writeOwned replaces a file at once. Nobody but its owner can ever read it.
-func writeOwned(name string, content []byte, uid, gid int) error {
-	f, err := os.CreateTemp(filepath.Dir(name), ".new-*") // with mode 0600
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(content)
-	if err = errors.Join(err, f.Chown(uid, gid), f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), name)
 }

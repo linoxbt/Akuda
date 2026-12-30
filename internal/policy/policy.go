@@ -4,6 +4,7 @@
 package policy
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -29,6 +30,10 @@ type Facts struct {
 	MachineID string   // who virtax says is calling, "" if it does not know
 	Machine   *Machine // nil only if the record does not exist
 	Own       *Lineage // record of Machine.Own, nil only if it does not exist
+
+	// Received means that this machine is the standby of a zero-loss database, and that
+	// its receiver's files are on this server.
+	Received bool
 
 	// LookupErr is set if any lookup failed. A failed lookup is not a missing
 	// record: it refuses everything, including whoami.
@@ -106,6 +111,19 @@ func Decide(f Facts, req Request, now time.Time) Decision {
 		return Decision{Allow: true, Role: f.RoleIn(f.OwnedLineage(), now), Reason: "own identity"}
 	}
 
+	switch req.Action {
+	case ActionCurrent:
+		if f.OwnedLineage() == "" {
+			return refuse(http.StatusForbidden, RoleNone, "owns no lineage")
+		}
+		return Decision{Allow: true, Role: RoleOwner, Reason: "own lineage"}
+	case ActionGetReceived:
+		if !f.Received {
+			return refuse(http.StatusForbidden, RoleNone, "is not the standby")
+		}
+		return Decision{Allow: true, Role: RoleReader, Reason: "is the standby"}
+	}
+
 	role := f.RoleIn(req.Lineage, now)
 	if req.Lineage == "" {
 		return refuse(http.StatusForbidden, role, "outside a lineage archive")
@@ -134,4 +152,26 @@ func Decide(f Facts, req Request, now time.Time) Decision {
 		return refuse(http.StatusForbidden, role, "machines may not copy")
 	}
 	return refuse(http.StatusForbidden, role, "operation is not allowed")
+}
+
+// Received names the file to hand to the standby for a WAL segment, or "" if it has to
+// wait. The receiver still writes to a partial file, so that one counts only after it was
+// stopped for good.
+func Received(name string, complete, partial, stopped bool) string {
+	switch {
+	case complete:
+		return name
+	case partial && stopped:
+		return name + ".partial"
+	}
+	return ""
+}
+
+// MayTakeOver decides whether a standby can become the database. The current lineage must
+// be the one that it follows, or already its own.
+func MayTakeOver(current, follows, own string) error {
+	if follows == "" || own == "" || (current != follows && current != own) {
+		return fmt.Errorf("the database has gone on in lineage %q, which this standby does not follow", current)
+	}
+	return nil
 }

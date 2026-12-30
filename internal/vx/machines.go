@@ -48,6 +48,14 @@ func (p Port) Callers() string {
 	return strings.Join(p.From, ", ")
 }
 
+// Room is what the server's worker has, in bytes.
+type Room struct {
+	Pool     int64 `json:"pool"`
+	PoolFree int64 `json:"pool_free"`
+	// MemoryFree is what no machine that runs was promised.
+	MemoryFree int64 `json:"memory_free"`
+}
+
 // Machines creates database machines and works in them.
 type Machines interface {
 	// Create starts a machine from the Postgres image on a private network, with
@@ -67,6 +75,17 @@ type Machines interface {
 	// Alive says whether the machine is on this cluster and has not ended. One that is
 	// paused or starting is alive: it can go on at any moment.
 	Alive(ctx context.Context, id string) (bool, error)
+	// Phase is what the machine does now, such as running or hibernated, or "" if it is not
+	// on this cluster.
+	Phase(ctx context.Context, id string) (string, error)
+	// Hibernate puts a running machine's memory away, and returns when that is done.
+	Hibernate(ctx context.Context, id string) error
+	// Wake goes on with a machine that was hibernated.
+	Wake(ctx context.Context, id string) error
+	// Room is what this server has left.
+	Room(ctx context.Context) (Room, error)
+	// ReleasePort gives a database's port back. It is not an error if there is none.
+	ReleasePort(ctx context.Context, db string) error
 	// Shutdown asks the machine to shut down, waits until it has ended, and returns
 	// the last lines of its log. Its disks stay.
 	Shutdown(ctx context.Context, id string) (log string, err error)

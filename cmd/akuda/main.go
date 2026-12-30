@@ -37,6 +37,12 @@ const usage = `usage:
   akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]
   akuda prune NAME --kit FILE --keep 7d [--copy] [--yes] [--json]
   akuda lock-check [--json]
+  akuda zero-loss on NAME --receiver ADDRESS [--link FILE] [--wait 30m]
+  akuda zero-loss off NAME
+  akuda standby NAME --link FILE --kit FILE (--from CIDR... | --public) [--replace]
+      [--wake-every 6h] [--sleep-every 4h] [--wake-at 64]
+  akuda standby NAME --remove
+  akuda takeover NAME [--json]
   akuda mcp [--kits FOLDER] [--allow-fork] [--allow-restore] [--from CIDR... | --public]
 
 TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
@@ -48,6 +54,9 @@ out what the bucket got after that time, for when somebody else had the bucket's
 
 watch runs until it is stopped, and runs COMMAND in a shell when the database is not
 PROTECTED or a drill fails. prune only lists what it would delete, until you give --yes.
+zero-loss makes each commit wait until a second server has it too. on and off are run on
+the database's server, standby and takeover on the second one. takeover makes that the
+database's server, for when the first is lost, and can be run again if it is interrupted.
 lock-check tells whether a bucket lock keeps backups from being deleted.
 mcp lets an AI agent look, back up and drill, over MCP on standard input and output. It
 finds the kits in FOLDER, as NAME.recovery.json. Forks and restores need their flags.
@@ -89,6 +98,12 @@ func main() {
 		runMCP(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "zero-loss" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		runZeroLoss(ctx, os.Args[2:])
+		return
+	}
 	if len(os.Args) < 3 || strings.HasPrefix(os.Args[2], "-") {
 		fail(exitBadInput, errors.New(usage))
 	}
@@ -112,6 +127,14 @@ func main() {
 		runPrune(ctx, name, args)
 	case "restore":
 		runRestore(ctx, name, args)
+	case "standby":
+		runStandby(ctx, name, args)
+	case "takeover":
+		runTakeover(ctx, name, args)
+	case "receiver": // these two are for the services that standby makes
+		runReceiver(name)
+	case "keeper":
+		runKeeper(ctx, name)
 	default:
 		fail(exitBadInput, errors.New(usage))
 	}

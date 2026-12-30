@@ -7,12 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/linoxbt/akuda/internal/guest"
 	"github.com/linoxbt/akuda/internal/restore"
+	"github.com/linoxbt/akuda/internal/standby"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
+	"github.com/linoxbt/akuda/internal/zeroloss"
 )
 
 // The states of a database.
@@ -20,6 +24,12 @@ const (
 	Protected   = "PROTECTED"
 	Unprotected = "UNPROTECTED" // no complete base backup in its lineage
 	Lagging     = "LAGGING"     // unarchived writes are too old, or their age is not known
+	// Blocked is for the zero-loss mode: commits wait for the second server, which does not
+	// confirm them.
+	Blocked = "WRITES STOPPED"
+	// These two are what a second server says, which has only the standby.
+	StandbyReady    = "STANDBY READY"
+	StandbyNotReady = "STANDBY NOT READY"
 )
 
 // lagLimit is how old the oldest unarchived write may get.
@@ -49,6 +59,11 @@ type Report struct {
 	Guest *guest.Status `json:"guest"`
 	// Copy is about the second bucket, or null if there is none.
 	Copy *Copy `json:"copy"`
+	// ZeroLoss is what the primary says about its second server, or null if the mode was
+	// never prepared.
+	ZeroLoss *zeroloss.State `json:"zero_loss"`
+	// Standby is set on the second server.
+	Standby *standby.Report `json:"standby"`
 	// Warnings do not change the state.
 	Warnings []string `json:"warnings,omitempty"`
 
@@ -184,7 +199,50 @@ func Get(ctx context.Context, bucket, second *store.Bucket, machines vx.Machines
 		r.AtRisk, askErr = atRisk(ctx, machines, r.Machine, plan.Through, archive.Segments[plan.Through])
 	}
 	r.State, r.Reason = judge(covered, gap, r.Running, r.AtRisk, askErr)
+	if r.Running {
+		if err := r.askZeroLoss(ctx, machines); err != nil {
+			r.Warnings = append(r.Warnings, "it is not known whether commits wait for a second server: "+err.Error())
+		}
+		return r, nil
+	}
+	if r.Standby, err = (standby.Runner{Machines: machines}).Look(ctx, name, bytesOf(db.Memory)); err != nil {
+		return Report{}, fmt.Errorf("the standby on this server: %w", err)
+	}
+	if r.Standby != nil {
+		r.State, r.Reason = StandbyReady, ""
+		if len(r.Standby.Problems) > 0 {
+			r.State, r.Reason = StandbyNotReady, strings.Join(r.Standby.Problems, "; ")
+		}
+	}
 	return r, nil
+}
+
+func (r *Report) askZeroLoss(ctx context.Context, machines vx.Machines) error {
+	out, code, err := machines.Exec(ctx, r.Machine, "postgres", "psql", "-U", "postgres", "-XAtc", zeroloss.StateQuery)
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("psql returned %d: %s", code, out)
+	}
+	s, err := zeroloss.Parse(out)
+	if err != nil || (!s.On && !s.Prepared) {
+		return err
+	}
+	r.ZeroLoss = &s
+	switch {
+	case s.On && !s.Confirms():
+		r.State, r.Reason = Blocked, fmt.Sprintf("the second server does not confirm commits, and %d of them wait, the oldest for %.0f s. If it does not come back, akuda zero-loss off %s lets them go on", s.Waiting, s.Oldest, r.Name)
+	case !s.On:
+		r.Warnings = append(r.Warnings, fmt.Sprintf("the zero-loss mode is prepared and not on, and %d MiB of WAL are kept for the second server", s.Behind>>20))
+	}
+	return nil
+}
+
+// bytesOf reads a size such as 512M or 1G.
+func bytesOf(size string) int64 {
+	n, _ := strconv.ParseInt(strings.TrimRight(size, "MGT"), 10, 64)
+	return n << map[byte]int{'M': 20, 'G': 30, 'T': 40}[size[max(0, len(size)-1)]]
 }
 
 // guestPatience is short, because status must also answer without the service.

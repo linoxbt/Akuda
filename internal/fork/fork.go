@@ -50,8 +50,11 @@ type Report struct {
 	Root []byte `json:"-"`
 	// ArchivingOff is false if the fork still tries to archive. The gateway then
 	// refuses each try, and WAL piles up on the fork's disk.
-	ArchivingOff bool    `json:"archiving_off"`
-	Seconds      Timings `json:"seconds"`
+	ArchivingOff bool `json:"archiving_off"`
+	// CommitsWait is true if the original is a zero-loss database and the fork still waits
+	// for its second server.
+	CommitsWait bool    `json:"commits_wait"`
+	Seconds     Timings `json:"seconds"`
 }
 
 // Timings are in seconds from the start.
@@ -118,14 +121,24 @@ func (r Runner) finish(ctx context.Context, report *Report, from []string) error
 		r.Log("warning: the guest service did not switch archiving off in %s. The gateway refuses what the fork archives, so the archive of %s is safe, but WAL piles up on the fork's disk until it is started again", settleTime, report.Of)
 	}
 
-	report.Password = randomPassword()
-	verifier, err := scramVerifier(report.Password)
+	waits, err := r.psql(ctx, report.Machine, "show synchronous_standby_names")
+	if err != nil {
+		return fmt.Errorf("ask the fork whether its commits wait: %w: %s", err, waits)
+	}
+	if report.CommitsWait = waits != ""; report.CommitsWait {
+		r.Log("warning: commits in the fork wait for the second server of %s, which never confirms them, because the guest service did not switch that off", report.Of)
+	}
+
+	report.Password = RandomPassword()
+	verifier, err := ScramVerifier(report.Password)
 	if err != nil {
 		return err
 	}
 	// Only the verifier, because other users of this computer can read a command
 	// line, and Postgres can log a statement.
-	if out, err := r.psql(ctx, report.Machine, "alter role "+client.Role+" password '"+verifier+"'"); err != nil {
+	// Only on the fork's own disk, because its commits can still wait for the original's
+	// second server.
+	if out, err := r.psql(ctx, report.Machine, "set synchronous_commit = local; alter role "+client.Role+" password '"+verifier+"'"); err != nil {
 		return fmt.Errorf("set the fork's password: %w: %s", err, out)
 	}
 	// It woke with the key and the certificate of the original. The authority of the
@@ -180,14 +193,14 @@ func (r Runner) psql(ctx context.Context, machine, statement string) (string, er
 	return out, err
 }
 
-func randomPassword() string {
+func RandomPassword() string {
 	raw := make([]byte, 16)
 	rand.Read(raw)
 	return hex.EncodeToString(raw)
 }
 
-// scramVerifier returns what Postgres stores for a password, see RFC 5803.
-func scramVerifier(password string) (string, error) {
+// ScramVerifier returns what Postgres stores for a password, see RFC 5803.
+func ScramVerifier(password string) (string, error) {
 	salt := make([]byte, 16)
 	rand.Read(salt)
 	return scramWith(password, salt, 4096)

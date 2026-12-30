@@ -24,6 +24,7 @@ import (
 
 	"github.com/linoxbt/akuda/internal/gateway"
 	"github.com/linoxbt/akuda/internal/mirror"
+	"github.com/linoxbt/akuda/internal/policy"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -72,8 +73,8 @@ func run(log *slog.Logger) error {
 	if c.Port < 1 || c.Port > 65535 || c.MetricsPort < 1 || c.MetricsPort > 65535 {
 		return errors.New("config: port or metrics_port is missing or not valid")
 	}
-	if c.Bucket == "whoami" {
-		return errors.New("config: a bucket cannot be called whoami, which is a path of the gateway")
+	if policy.ReservedBucket(c.Bucket) {
+		return fmt.Errorf("config: a bucket cannot be called %s, which is a path of the gateway", c.Bucket)
 	}
 	bucket, err := store.NewBucket(c.Endpoint, c.Bucket, os.Getenv("R2_KEY_ID"), os.Getenv("R2_SECRET"))
 	if err != nil {

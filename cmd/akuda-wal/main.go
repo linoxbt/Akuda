@@ -22,7 +22,11 @@ const usage = `usage:
   akuda-wal check-new          fail if this machine must not begin a new database
   akuda-wal role               print owner or none, as of the last start
   akuda-wal tls-request        make a new key for Postgres and print a signing request
-  akuda-wal tls-install CERT   use that key with this certificate, in base64`
+  akuda-wal tls-install CERT   use that key with this certificate, in base64
+  akuda-wal zero-loss ...      prepare [VERIFIER], enable or disable waiting for a second server
+  akuda-wal old-primary        keep writers away if another server has taken over
+  akuda-wal fetch-received NAME FILE   get a WAL file as a standby (restore_command)
+  akuda-wal replayed NAME      say whether a standby has replayed all WAL up to this file`
 
 func main() {
 	args := os.Args[1:]
@@ -86,6 +90,18 @@ func main() {
 
 	case len(args) == 2 && args[0] == "tls-install":
 		exitOn(tlsInstall(args[1]))
+
+	case len(args) > 1 && args[0] == "zero-loss":
+		exitOn(zeroLoss(args[1:]))
+
+	case len(args) == 1 && args[0] == "old-primary":
+		exitOn(oldPrimary(20 * time.Second))
+
+	case len(args) == 3 && args[0] == "fetch-received":
+		os.Exit(fetchReceived(args[1], args[2]))
+
+	case len(args) == 2 && args[0] == "replayed":
+		exitOn(replayed(args[1]))
 
 	default:
 		logf("%s", usage)

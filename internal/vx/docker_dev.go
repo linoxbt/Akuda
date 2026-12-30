@@ -149,6 +149,28 @@ func (d DockerMachines) Fork(context.Context, ForkSpec) (string, error) {
 	return "", errors.New("containers cannot be forked")
 }
 
+func (d DockerMachines) Phase(ctx context.Context, id string) (string, error) {
+	alive, err := d.Alive(ctx, id)
+	if alive {
+		return "running", err
+	}
+	return "stopped", err
+}
+
+func (d DockerMachines) Hibernate(context.Context, string) error {
+	return errors.New("containers cannot be hibernated")
+}
+
+func (d DockerMachines) Wake(context.Context, string) error {
+	return errors.New("containers cannot be hibernated")
+}
+
+func (d DockerMachines) Room(context.Context) (Room, error) {
+	return Room{}, errors.New("containers have no pool")
+}
+
+func (d DockerMachines) ReleasePort(context.Context, string) error { return nil }
+
 func (d DockerMachines) Call(context.Context, string, string, string, any, any) error {
 	return ErrNoGuestServices
 }

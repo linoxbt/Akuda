@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/linoxbt/akuda/internal/policy"
+	"github.com/linoxbt/akuda/internal/standbyfiles"
 	"github.com/linoxbt/akuda/internal/store"
 	"github.com/linoxbt/akuda/internal/vx"
 )
@@ -31,8 +33,10 @@ type Gateway struct {
 	callers vx.Callers
 	bucket  *store.Bucket
 	copies  Copies // nil if there is no second bucket
-	log     *slog.Logger
-	metrics *Metrics
+	// received has a folder for each standby on this server, by its machine's ID.
+	received string
+	log      *slog.Logger
+	metrics  *Metrics
 
 	// owned maps a machine ID to the lineage it owns. Ownership is never
 	// changed or taken away, so an entry cannot go stale. Nothing else is kept:
@@ -53,7 +57,7 @@ type Copies interface {
 func (g *Gateway) WithCopies(c Copies) *Gateway { g.copies = c; return g }
 
 func New(callers vx.Callers, bucket *store.Bucket, log *slog.Logger, metrics *Metrics) *Gateway {
-	return &Gateway{callers: callers, bucket: bucket, log: log, metrics: metrics}
+	return &Gateway{callers: callers, bucket: bucket, log: log, metrics: metrics, received: standbyfiles.Received}
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +97,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.fail(w, e, http.StatusForbidden, "AccessDenied", e.decision.Reason)
 	case req.Action == policy.ActionWhoAmI:
 		g.whoAmI(w, e, facts, now)
+	case req.Action == policy.ActionCurrent:
+		g.current(w, r, e, facts.OwnedLineage())
+	case req.Action == policy.ActionGetReceived:
+		g.getReceived(w, e, facts.MachineID, req.Key)
 	default:
 		g.forward(w, r, e, req)
 	}
@@ -126,9 +134,13 @@ func (g *Gateway) lookUp(ctx context.Context, id string, req policy.Request) pol
 		}
 	}
 
+	facts := policy.Facts{MachineID: id}
+	if req.Action == policy.ActionGetReceived { // no record in the bucket says anything about it
+		facts.Received, facts.LookupErr = isFolder(filepath.Join(g.received, id))
+		return facts
+	}
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	facts := policy.Facts{MachineID: id}
 	m, err := g.bucket.GetMachine(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return facts
@@ -355,6 +367,7 @@ type entry struct {
 	in                      atomic.Int64
 	out                     int64
 	err                     error
+	quiet                   bool // too frequent for the log
 }
 
 func (e *entry) finish(g *Gateway) {
@@ -370,6 +383,9 @@ func (e *entry) finish(g *Gateway) {
 		"bytes_in", e.in.Load(), "bytes_out", e.out, "ms", time.Since(e.start).Milliseconds(),
 	}
 	level := slog.LevelInfo
+	if e.quiet && e.err == nil {
+		level = slog.LevelDebug
+	}
 	if !e.decision.Allow {
 		level = slog.LevelWarn
 	}

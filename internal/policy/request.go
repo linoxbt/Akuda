@@ -14,6 +14,8 @@ type Action string
 const (
 	ActionUnknown           Action = "unknown"
 	ActionWhoAmI            Action = "whoami"
+	ActionCurrent           Action = "current"
+	ActionGetReceived       Action = "get_received"
 	ActionGetObject         Action = "get_object"
 	ActionHeadObject        Action = "head_object"
 	ActionListObjects       Action = "list_objects"
@@ -29,11 +31,16 @@ const (
 
 const (
 	whoAmIPath    = "/whoami"
+	currentPath   = "/current"
+	receivedPath  = "/received/"
 	lineagePrefix = "akuda/v1/lineages/"
 	walgFolder    = "walg"
 )
 
 var (
+	// What a receiver writes: WAL segments, and the histories of timelines.
+	receivedName = regexp.MustCompile(`^([0-9A-F]{24}|[0-9A-F]{8}\.history)$`)
+
 	// Lineage IDs are "lin_" and a ULID. A fixed length means that no ID can be
 	// a prefix of another one.
 	lineageID = regexp.MustCompile(`^lin_[0-9A-HJKMNP-TV-Z]{26}$`)
@@ -43,6 +50,11 @@ var (
 	// decode in different ways.
 	safeKey = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 )
+
+// ReservedBucket reports whether a bucket's name is a path of the gateway itself.
+func ReservedBucket(name string) bool {
+	return "/"+name == whoAmIPath || "/"+name == currentPath || "/"+name+"/" == receivedPath
+}
 
 // ValidLineageID reports whether id has the form of a lineage ID.
 func ValidLineageID(id string) bool { return lineageID.MatchString(id) }
@@ -73,6 +85,19 @@ func Classify(method, escapedPath, rawQuery string, header http.Header, bucket s
 	if path == whoAmIPath {
 		if method == http.MethodGet && len(req.Query) == 0 {
 			req.Action = ActionWhoAmI
+		}
+		return req, nil
+	}
+
+	if path == currentPath {
+		if method == http.MethodGet && len(req.Query) == 0 {
+			req.Action = ActionCurrent
+		}
+		return req, nil
+	}
+	if name, ok := strings.CutPrefix(path, receivedPath); ok {
+		if method == http.MethodGet && len(req.Query) == 0 && receivedName.MatchString(name) {
+			req.Action, req.Key = ActionGetReceived, name
 		}
 		return req, nil
 	}

@@ -179,7 +179,7 @@ func (r Runner) Run(ctx context.Context, o Options) (Report, error) {
 		r.Log("WAL segment %s is missing after that. If the target lies in it, this restore will fail", plan.Gap.Missing)
 	}
 	r.Log("Akuda sees only this server, not originals on other servers. If %s still runs on another one, stop it there: its clients would go on writing to the old copy", db.Name)
-	originals, err := r.living(ctx, db)
+	originals, err := r.Living(ctx, db)
 	if err != nil {
 		return Report{}, err
 	}
@@ -268,7 +268,7 @@ func (r Runner) finish(ctx context.Context, db store.Database, version string, p
 	}
 
 	// Somebody can have started one since.
-	if originals, err := r.living(ctx, db); err != nil {
+	if originals, err := r.Living(ctx, db); err != nil {
 		return err
 	} else if len(originals) > 0 {
 		return fmt.Errorf("%w again: machine %s", ErrOriginalRuns, strings.Join(originals, ", "))

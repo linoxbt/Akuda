@@ -28,6 +28,29 @@ func runStatus(ctx context.Context, name string, args []string) {
 	if r.Reason != "" {
 		line("reason", "%s", r.Reason)
 	}
+	if l := r.Standby; l != nil {
+		if l.Receiving > 0 {
+			line("receiver", "connected for %.0f s, last segment %s", l.Receiving, l.Last)
+		} else {
+			line("receiver", "not connected, last segment %s", l.Last)
+		}
+		line("standby", "%s, %d segments to replay, %d sleeps", l.Phase, l.Waiting, l.Sleeps)
+		if l.Room.Pool > 0 {
+			line("server", "%.1f of %.1f GiB of the pool free, %.1f GiB of memory free", float64(l.Room.PoolFree)/(1<<30), float64(l.Room.Pool)/(1<<30), float64(l.Room.MemoryFree)/(1<<30))
+		}
+		line("primary", "on another server. Ask there for the rest")
+		return
+	}
+	if z := r.ZeroLoss; z != nil {
+		switch {
+		case z.On && z.Confirms():
+			line("zero loss", "on, every confirmed commit is on the second server too")
+		case z.On:
+			line("zero loss", "on, but the second server does not confirm")
+		default:
+			line("zero loss", "prepared, and not on")
+		}
+	}
 	switch {
 	case r.AtRisk == nil:
 		line("at risk", "not known")
