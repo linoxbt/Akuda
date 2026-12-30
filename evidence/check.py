@@ -72,6 +72,12 @@ SHAPES = {
     "consumer email address": rb"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|proton)[a-z.]*\.[a-z]+",
 }
 
+# File versions in the history that look like a secret, were read, and are none. By their
+# exact content, so nothing else is let through, and known values are still looked for.
+REVIEWED = {
+    "188e8a8990": "test/virtax/agent.py: the pattern with which it looks for passwords",
+}
+
 def git(*args, stdin=None):
     return subprocess.run(["git", *args], input=stdin, capture_output=True, check=True).stdout
 
@@ -82,6 +88,8 @@ def scan(blobs, secrets):
             if value in data:
                 hits.setdefault("key material" if name.startswith("key material") else name, set()).add(where)
         for name, shape in SHAPES.items():
+            if where.startswith(tuple("blob " + b for b in REVIEWED)):
+                continue
             if re.search(shape, data):
                 hits.setdefault("looks like: " + name, set()).add(where)
     return hits

@@ -194,9 +194,10 @@ main() {
   touch ~/virtax/.akuda-done
   say "Akuda is ready."
   cat <<END
-Make a database. --from says who may connect to it: this server is $IP.
+Make a database. --from says which computers may connect to it, at $IP. It has to be
+another computer: a port never answers the server that it is on.
 
-  akuda create shop --from $IP/32
+  akuda create shop --from ADDRESS/32
 
 Keep ~/virtax/.virtax-state private and safe: every later change of virtax needs it.
 END

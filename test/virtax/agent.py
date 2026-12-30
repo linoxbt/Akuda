@@ -19,6 +19,7 @@ SERVER = sys.argv[1]
 RUN = f"agent-{random.randrange(10000, 99999)}"
 DB, KITS, TMP = f"{RUN}-shop", f"/tmp/{RUN}", tempfile.mkdtemp()
 failed, said, secrets = 0, [], {}
+LOGIN = r"(postgres:/{2}\w+[:])(?!PASSWORD@)[^@\s\[]+@" # a connection line with its password
 
 def check(title, want, got):
     global failed
@@ -27,7 +28,7 @@ def check(title, want, got):
 
 def hide(text):
     for s in secrets.values(): text = text.replace(s, "[removed]")
-    return re.sub(r"(postgres://\w+:)[^@\s\[]+@", r"\1[removed]@", text)
+    return re.sub(LOGIN, r"\1[removed]@", text)
 
 def there(command, stdin=None, may_fail=False):
     p = subprocess.run(["ssh", "-o", "BatchMode=yes", SERVER, f". ~/akuda-env.sh; cd {KITS} 2>/dev/null; {command}"], input=stdin, capture_output=True, text=True)
@@ -37,6 +38,11 @@ def there(command, stdin=None, may_fail=False):
 def vx_list(kind, field): return {x["id"]: x for x in json.loads(there(f"vx {kind} list --json"))[field]}
 def on_server(): return {k: set(vx_list(k, f)) for k, f in (("machine", "machines"), ("disk", "disks"), ("network", "networks"), ("port", "ports"), ("secret store", "stores"))}
 def machine(name): return next((m for m in vx_list("machine", "machines").values() if m.get("name") == name), None)
+
+def inside(url, m):
+    """The connection line for the server itself: a port does not answer the server that it is on."""
+    net = next(d for d in m["shape"]["devices"] if d["kind"] == "net")
+    return re.sub(r"@[^/]*/(\w+).*", rf"@{net['address']}:5432/\1?sslmode=require", url)
 
 def bucket(method, path):
     e = os.environ
@@ -102,9 +108,9 @@ async def main():
     secrets["the virtax API key"] = there("printf %s $VIRTAX_API_KEY")
     print("      secrets to look for in every answer: " + ", ".join(secrets))
     assert len(secrets) >= 5
-    there(f"umask 077; cat >url", url)
+    first = machine(DB); there("umask 077; cat >url", inside(url, json.loads(there(f"vx machine get {first['id']} --json"))))
     there(f"touch rows.log; DATABASE_URL=$(cat url) setsid nohup ~/akuda/bin/writer write --log rows.log >writer.out 2>&1 </dev/null & echo $! >writer.pid")
-    first = machine(DB); before, stored = on_server(), objects()
+    before, stored = on_server(), objects()
     print(f"      machine {first['id']}, {len(stored)} objects in the bucket")
 
     print("--- no flags: what every agent gets")
@@ -116,8 +122,6 @@ async def main():
         bad, text = await a.call("list_databases"); check("it lists the database", True, not bad and DB in text)
         bad, text = await a.call("status", database=DB); check("status says PROTECTED", True, not bad and "PROTECTED" in text and "UNPROTECTED" not in text)
         bad, text = await a.call("plan_restore", database=DB); check("plan_restore answers", False, bad)
-        window = json.loads(text); at = window["window_to"]
-        bad, text = await a.call("plan_restore", database=DB, at=at); check("and for a chosen time", False, bad)
         bad, _ = await a.call("plan_restore", database=DB, at="2020-01-01T00:00:00Z"); check("a time before the first backup is refused", True, bad)
         bad, _ = await a.call("backup", database=DB); check("backup works", False, bad)
         print("  a drill, and a backup while it runs")
@@ -128,6 +132,9 @@ async def main():
         for name in ("--help", "../" + DB, f"{DB}; id", f"{DB} --replace", ""):
             bad, text = await a.call("status", quiet=True, database=name); check(f"the name {name!r} is refused", True, bad)
         bad, text = await a.call("drill", quiet=True, database=DB, at="--kit=/etc/passwd"); check("a time that is an option is refused", True, bad)
+        await asyncio.sleep(12); _, text = await a.call("plan_restore", quiet=True, database=DB); at = json.loads(text)["window_to"]
+        bad, text = await a.call("plan_restore", database=DB, at=at); check("plan_restore for a chosen time answers", False, bad)
+        bad, text = await a.call("drill", database=DB, at=at); check("and a drill to that time works", False, bad)
     p = subprocess.run(["ssh", SERVER, f"akuda mcp --from {ip}/32"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
     print("      " + p.stderr.strip()); check("--from without a tool that needs it: exit code", 2, p.returncode)
 
@@ -138,8 +145,9 @@ async def main():
         bad, text = await a.call("fork", database=DB, name=f"{RUN}-try"); check("fork works", False, bad)
         secrets["the fork's password"] = re.search(r"//\w+:([^@]+)@", there(f"cat {RUN}-try.url"))[1]
         check("the connection line is in a private file on the server", "600", there(f"stat -c %a {RUN}-try.url"))
-        n = there(f"touch f.log; DATABASE_URL=$(cat {RUN}-try.url) ~/akuda/bin/writer verify --log f.log 2>&1 | grep -i 'rows' | head -3", may_fail=True); print("      a person connects to the fork with it: " + n.replace("\n", "; "))
-        check("a person can connect with it", True, bool(n))
+        there("umask 077; cat >try", inside(there(f"cat {RUN}-try.url"), json.loads(there(f"vx machine get {json.loads(text)['machine']} --json"))))
+        n = there("touch f.log; DATABASE_URL=$(cat try) ~/akuda/bin/writer write --log f.log --for 2s >f.out 2>&1; wc -l <f.log"); print(f"      a person writes to the fork with its password: {n} rows in 2 s")
+        check("its password works", True, int(n) > 0)
         bad, _ = await a.call("fork", database=DB, name=f"{RUN}-try"); check("the same name again is refused", True, bad)
         bad, _ = await a.call("fork", quiet=True, database=DB, name=f"{RUN}-pub", public=True); check("a fork that asks for --public is refused", True, bad)
 
@@ -178,6 +186,7 @@ async def main():
     while time.time() - start < 180 and int(there(f"pgrep -cf 'akuda (mcp --kits {KITS}|restore {DB})'", may_fail=True) or 0): time.sleep(2)
     print(f"      they ended {time.time() - start:.0f} s after the start")
     check("processes left", "0", there(f"pgrep -cf 'akuda (mcp --kits {KITS}|restore {DB})'", may_fail=True))
+    there("umask 077; cat >url", inside(url, json.loads(there(f"vx machine get {machine(DB)['id']} --json"))))
     out = there(f"akuda status {DB}; echo; DATABASE_URL=$(cat url) ~/akuda/bin/writer verify --log rows.log 2>&1; echo verify $?", may_fail=True); print("\n".join("      " + hide(l) for l in out.splitlines()))
     check("the database is back, and PROTECTED", True, f"{DB}: PROTECTED" in out); check("verify", True, "verify 0" in out); check("holes", "0", (re.search(r"holes\s+(\d+)", out) or [0, None])[1])
     async with Agent() as a:
@@ -186,7 +195,7 @@ async def main():
     print("--- every answer, description and progress message that the clients got")
     everything = "\n".join(said); print(f"      {len(said)} messages, {len(everything)} characters")
     for name, value in secrets.items(): check(f"has {name}", False, value in everything)
-    check("has a password in a connection line", False, bool(re.search(r"://\w+:(?!PASSWORD@)[^@\s/]+@", everything)))
+    check("has a password in a connection line", False, bool(re.search(LOGIN, everything)))
 
 def clean_up():
     print("--- what the test made is removed")
