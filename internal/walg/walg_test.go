@@ -1,6 +1,9 @@
 package walg
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -38,5 +41,31 @@ func TestEnviron(t *testing.T) {
 	}
 	if last("AWS_ENDPOINT") != "http://g" || !slices.Contains(pushSettings, "TOTAL_BG_UPLOADED_LIMIT=1") {
 		t.Error("settings are missing")
+	}
+}
+
+// Only the upload that does not ask first may tell WAL-G not to, and nothing may leak
+// from one to the other: they are given the same slice.
+func TestPushSettings(t *testing.T) {
+	dir := t.TempDir()
+	program := "#!/bin/sh\necho \"$WALG_PREVENT_WAL_OVERWRITE $S3_MAX_RETRIES $TOTAL_BG_UPLOADED_LIMIT $*\" >>" + dir + "/log\n"
+	if err := os.WriteFile(filepath.Join(dir, "wal-g"), []byte(program), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	env, err := Config{Gateway: "http://g", Bucket: "b", Key: strings.Repeat("a", 64)}.Environ(lineage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env = slices.Grow(env, 20)
+	for _, push := range []func(context.Context, []string, string) (int, error){PushUnasked, Push, PushUnasked, Push} {
+		if code, err := push(t.Context(), env, "x"); code != 0 || err != nil {
+			t.Fatal(code, err)
+		}
+	}
+	got, _ := os.ReadFile(dir + "/log")
+	want := strings.Repeat("false 2 1 wal-push x\ntrue 2 1 wal-push x\n", 2)
+	if string(got) != want {
+		t.Errorf("WAL-G was run with\n%swant\n%s", got, want)
 	}
 }

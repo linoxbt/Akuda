@@ -225,11 +225,13 @@ AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED
 AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED
 WALG_COMPRESSION_METHOD=zstd
 WALG_LIBSODIUM_KEY_TRANSFORM=hex
-WALG_PREVENT_WAL_OVERWRITE=true
+WALG_PREVENT_WAL_OVERWRITE=true     # false in the first try of a WAL push, see below
 TOTAL_BG_UPLOADED_LIMIT=1            # each WAL push confirms its own file, see below
 # WALG_LIBSODIUM_KEY comes from the database's own virtax secret
 # WALG_S3_PREFIX is set by akuda-wal from the machine's lineage
 ```
+
+`akuda-wal push` runs WAL-G up to twice. The first try has `WALG_PREVENT_WAL_OVERWRITE=false`, so WAL-G does not ask eight times whether the object exists, which is a third of the time of a push. That overwrites nothing: the gateway sends every upload with `If-None-Match: *`. If the first try fails, for whatever reason, the second one runs with `true`, and its result counts. WAL-G then reads an object that is there: the same content is a success, which is needed after an answer that was lost, and other content is an error.
 
 `akuda-wal` refuses to run without a valid key, because WAL-G would upload plaintext and report success. It also turns WAL-G's background uploads off. WAL-G notes those in a file in the data directory and later trusts it without asking the bucket, but a fork or a restored copy has that file and a different archive.
 

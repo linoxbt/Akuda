@@ -4,13 +4,17 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 in_shop() { in_machine "$M" -- bash -c "$1"; }
 # base SIZE: a database with segments of SIZE MB, stopped after that. ID[SIZE] and so on keep it.
+# "before" is one with segments of 16 MB and the akuda-wal that $BEFORE names.
 declare -A ID LINEAGE PASS
 base() {
   local size=$1 first=$NAME
   NAME=$NAME-$size; KIT=$TMP/$NAME.json; shop_up; NAME=$first
   ID[$size]=$M LINEAGE[$size]=$LIN PASS[$size]=$PASSWORD
   vx machine fs write "$M" /usr/local/bin/walbench <bin/walbench >/dev/null; in_shop "chmod 755 /usr/local/bin/walbench"
-  if [[ $size != 16 ]]; then
+  if [[ $size == before ]]; then
+    vx machine fs write "$M" /usr/local/bin/akuda-wal <"$BEFORE" >/dev/null; in_shop "chmod 755 /usr/local/bin/akuda-wal"
+    echo "      its akuda-wal is now that of $(go version -m "$BEFORE" | sed -n 's/.*vcs.revision=//p' | cut -c1-12)"
+  elif [[ $size != 16 ]]; then
     # Postgres fixes the size when a database is made, and akuda create has no option for
     # it. pg_resetwal changes it while Postgres is stopped, so it runs in the next start.
     # The WAL goes on at 1/0, because the names of 64 MB segments begin again at 0 and

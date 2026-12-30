@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/linoxbt/akuda/internal/policy"
@@ -115,9 +116,17 @@ func FetchBackup(ctx context.Context, environ []string, name, dataDir string) (i
 }
 
 // Push archives a WAL file. It returns WAL-G's exit code, or -1 if WAL-G did not
-// start or was killed.
+// start or was killed. If the object exists, WAL-G compares it with the file and
+// succeeds only if they are the same.
 func Push(ctx context.Context, environ []string, path string) (int, error) {
-	return run(ctx, append(environ, pushSettings...), "wal-push", path)
+	return run(ctx, slices.Concat(environ, pushSettings), "wal-push", path)
+}
+
+// PushUnasked is Push without the eight questions whether the object exists, which
+// take a third of the time of a push. It never overwrites one: the gateway makes every
+// upload conditional, and this then fails even if the object is the same.
+func PushUnasked(ctx context.Context, environ []string, path string) (int, error) {
+	return run(ctx, slices.Concat(environ, pushSettings, []string{"WALG_PREVENT_WAL_OVERWRITE=false"}), "wal-push", path)
 }
 
 // Fetch gets a WAL file. It returns what Push returns.

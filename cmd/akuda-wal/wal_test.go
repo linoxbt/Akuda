@@ -70,13 +70,31 @@ func TestFetchExitCodes(t *testing.T) {
 }
 
 func TestPushExitCodes(t *testing.T) {
+	ok, bad := result{0, nil, ""}, result{1, nil, ""}
 	for _, c := range []struct {
-		r    result
-		want int
-	}{{result{0, nil, ""}, 0}, {result{1, nil, ""}, 1}, {result{74, nil, ""}, 1}, {result{255, nil, ""}, 1}, {result{-1, nil, ""}, 1}, {result{0, errors.New("odd"), ""}, 1}} {
-		attempts := 0
-		if got := push(script(t, &attempts, c.r), "pg_wal/x"); got != c.want {
-			t.Errorf("%+v: exit %d, want %d", c.r, got, c.want)
+		name                 string
+		noQuestion, question result
+		want, attempts       int // how often it asks
+	}{
+		{"new segment", ok, bad, 0, 0},
+		{"already saved, the same", bad, ok, 0, 1},
+		{"already saved, another one", bad, bad, 1, 1},
+		{"74", bad, result{74, nil, ""}, 1, 1},
+		{"255", bad, result{255, nil, ""}, 1, 1},
+		{"killed, then works", result{-1, nil, ""}, ok, 0, 1},
+		{"killed twice", result{-1, nil, ""}, result{-1, nil, ""}, 1, 1},
+		{"an error next to 0", result{0, errors.New("odd"), ""}, result{0, errors.New("odd"), ""}, 1, 1},
+		{"the first cannot start", result{-1, errors.New("odd"), ""}, ok, 0, 1},
+	} {
+		first, second := 0, 0
+		got := push(func(ctx context.Context, args ...string) (int, error) {
+			if args[0] == unasked && second == 0 {
+				return script(t, &first, c.noQuestion)(ctx, args...)
+			}
+			return script(t, &second, c.question)(ctx, args...)
+		}, "pg_wal/x")
+		if got != c.want || first != 1 || second != c.attempts {
+			t.Errorf("%s: exit %d after %d and %d attempts, want %d after 1 and %d", c.name, got, first, second, c.want, c.attempts)
 		}
 	}
 }

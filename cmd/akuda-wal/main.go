@@ -101,7 +101,10 @@ func walgFor(pick func(gateway.Identity) (string, error)) (runner, error) {
 		return nil, err
 	}
 	return func(ctx context.Context, args ...string) (int, error) {
-		if args[0] == "wal-push" {
+		switch args[0] {
+		case unasked:
+			return walg.PushUnasked(ctx, environ, args[1])
+		case asked:
 			return walg.Push(ctx, environ, args[1])
 		}
 		return walg.Fetch(ctx, environ, args[1], args[2])

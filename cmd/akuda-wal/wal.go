@@ -28,18 +28,36 @@ const walgMissing = 74
 
 const attemptTimeout = 10 * time.Minute
 
+// The two ways to push, as a runner's first argument.
+const (
+	unasked = "wal-push without asking whether the object exists"
+	asked   = "wal-push"
+)
+
 // runner runs WAL-G and returns its exit code.
 type runner func(ctx context.Context, args ...string) (int, error)
 
+// push uploads without asking first, because nearly every segment is new. Whatever
+// goes wrong, the second attempt asks: only that can tell a segment that is already
+// saved, after an answer that was lost, from another one with the same name.
 func push(run runner, path string) int {
-	ctx, cancel := context.WithTimeout(context.Background(), attemptTimeout)
-	defer cancel()
-	code, err := run(ctx, "wal-push", path)
+	code, err := pushOnce(run, unasked, path)
+	if code == 0 && err == nil {
+		return exitOK
+	}
+	logf("push of %s without asking first failed: wal-g returned %d, error %v. Asking what is there", path, code, err)
+	code, err = pushOnce(run, asked, path)
 	if code == 0 && err == nil {
 		return exitOK
 	}
 	logf("push of %s failed: wal-g returned %d, error %v. Postgres will try again", path, code, err)
 	return exitRetry
+}
+
+func pushOnce(run runner, how, path string) (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), attemptTimeout)
+	defer cancel()
+	return run(ctx, how, path)
 }
 
 // Five retries over 63 seconds. virtax waits up to 30 seconds before it starts
