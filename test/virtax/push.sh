@@ -25,12 +25,12 @@ done
 check "they differ" yes "$(in_shop "cmp -s $W/one $W/two && echo no || echo yes")"
 
 n=0; new() { n=$((n + 1)); SEG=$(printf '0000000100000002%08X' $n); }
-# push FILE [PROGRAM [ENV]]: pushes it as $SEG. Sets CODE and MS.
+# push FILE [PROGRAM [ENV]]: pushes it as $SEG. Sets GOT and MS.
 push() {
   local file=$1 program=${2:-akuda-wal} env=${3:-X=1} out
   LINE=$(sudo stat -c %s $GATEWAY_LOG)
   out=$(in_machine "$M" --user postgres -- bash -c "cd $W; ln -sf $W/$file $SEG; TIMEFORMAT=%R; time env $env $program push $W/$SEG 2>/tmp/said; echo \$?" 2>&1 | xargs)
-  read -r MS CODE <<<"$(awk '{ if ($1 ~ /\./) printf "%.0f %s", $1 * 1000, $2; else printf "%.0f %s", $2 * 1000, $1 }' <<<"$out")"
+  read -r MS GOT <<<"$(awk '{ if ($1 ~ /\./) printf "%.0f %s", $1 * 1000, $2; else printf "%.0f %s", $2 * 1000, $1 }' <<<"$out")"
 }
 said() { in_shop "grep '^akuda-wal' /tmp/said" | cut -c1-230 | show; }
 # asked: what the gateway logged about $SEG in the last push, in order.
@@ -42,16 +42,16 @@ there() {
 }
 
 echo "--- a new segment"
-new; push one; check "exit code" 0 $CODE
+new; push one; check "exit code" 0 $GOT
 check "the gateway saw one upload and no question before it" "1 x put_object 200" "$(asked)"
 first=$(there); echo "      the object: $first"
 
 echo "--- the same segment again, as after an answer that was lost"
-push one; check "exit code" 0 $CODE; said
+push one; check "exit code" 0 $GOT; said
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 
 echo "--- another segment with the same name"
-push two; check "exit code" 1 $CODE; said; in_shop "grep -v '^akuda-wal' /tmp/said | tail -1" | cut -c1-230 | show
+push two; check "exit code" 1 $GOT; said; in_shop "grep -v '^akuda-wal' /tmp/said | tail -1" | cut -c1-230 | show
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 check "uploads over it that the bucket accepted" 0 "$(sudo tail -c +$((LINE + 1)) $GATEWAY_LOG | grep "$SEG" | jq 'select((.action | test("put|part")) and .status < 300) | .status' | wc -l)"
 
@@ -83,21 +83,21 @@ in_shop "rm -f /tmp/lost"
 new; lossy first; push one akuda-wal AKUDA_GATEWAY=http://127.0.0.1:9100
 echo "      lost: $(in_shop "cat /tmp/lost" | xargs)"; echo "      the gateway saw: $(asked)"; said
 check "one answer was lost, and it was a success" "PUT 200" "$(in_shop "cat /tmp/lost" | xargs)"
-check "exit code" 0 $CODE
+check "exit code" 0 $GOT
 echo "    and so is every answer after it"
 in_shop "rm -f /tmp/lost"; new; lossy all; push one akuda-wal AKUDA_GATEWAY=http://127.0.0.1:9100
 echo "      lost: $(in_shop "sort /tmp/lost | uniq -c" | xargs), after $MS ms"
-check "exit code, so that Postgres tries again" 1 $CODE
+check "exit code, so that Postgres tries again" 1 $GOT
 in_shop "pkill -f '[l]ossy.pl'; true"; first=$(there); check "but the object is there" yes "$([[ "$first" != none ]] && echo yes || echo no)"
-push one; check "exit code of the next try, straight to the gateway" 0 $CODE
+push one; check "exit code of the next try, straight to the gateway" 0 $GOT
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 
 echo "--- the gateway is away"
 new; gateway_stop
-for i in 1 2 3; do push one; check "exit code, so that Postgres tries again" 1 $CODE; away+=("$MS"); push one akuda-wal.before; awaybefore+=("$MS"); done
+for i in 1 2 3; do push one; check "exit code, so that Postgres tries again" 1 $GOT; away+=("$MS"); push one akuda-wal.before; awaybefore+=("$MS"); done
 said; gateway_start
 check "nothing was stored" none "$(there)"
-push one; check "exit code when it is back" 0 $CODE
+push one; check "exit code when it is back" 0 $GOT
 echo "    the same with Postgres's own archiver"
 sql "alter system reset archive_command" >/dev/null; sql "select pg_reload_conf()" >/dev/null
 drained "$M"; count() { sql "select failed_count from pg_stat_archiver"; }; had=$(count); tried() { [[ $(count) -gt $had ]]; }
@@ -128,9 +128,9 @@ bad=0
 for i in $(seq "$RUNS"); do
   for b in after before; do
     p=akuda-wal; [[ $b == after ]] || p=akuda-wal.before
-    new; push one $p; echo "$b new $MS" >>"$TMP/times"; [[ $CODE == 0 ]] || bad=$((bad + 1))
-    push one $p; echo "$b same $MS" >>"$TMP/times"; [[ $CODE == 0 ]] || bad=$((bad + 1))
-    push two $p; echo "$b other $MS" >>"$TMP/times"; [[ $CODE == 1 ]] || bad=$((bad + 1))
+    new; push one $p; echo "$b new $MS" >>"$TMP/times"; [[ $GOT == 0 ]] || bad=$((bad + 1))
+    push one $p; echo "$b same $MS" >>"$TMP/times"; [[ $GOT == 0 ]] || bad=$((bad + 1))
+    push two $p; echo "$b other $MS" >>"$TMP/times"; [[ $GOT == 1 ]] || bad=$((bad + 1))
   done
 done
 check "pushes with another exit code than above" 0 $bad
