@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI agents - Akuda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Tools for AI agents, over MCP and your own SSH. An agent can check, back up and rehearse a restore of a database, and has no tool to delete it.">
+<meta property="og:title" content="Akuda for AI agents">
+<meta property="og:description" content="Tools for AI agents, over MCP and your own SSH. An agent can check, back up and rehearse a restore of a database, and has no tool to delete it.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="go" viewBox="0 0 18 18"><path d="M5 13L13 5M6.5 5H13v6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
+  <nav aria-label="Main"><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="agents.html" aria-current="page">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="agents.html" aria-current="page">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
+</div></header>
+
+<main id="main">
+<div class="band phead"><section class="rail"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="say"><h1 class="rv">An agent can look after it. <em>It cannot delete it.</em></h1><p class="lead rv" style="--w8:90ms">Akuda has tools for AI agents built in, over MCP. They run through your own SSH, so no port is opened and the agent gets no key. What it should not do, it has no tool for.</p></div>
+  <div class="stage"><div class="card win rv"><div class="wbar"><u></u><u></u><u></u><span>Claude Code, shortened</span><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/agent-claude.txt#L20">Full output</a></div><pre class="solo fold" tabindex="0"><b>&gt; Check my database shop, back it up, and rehearse a restore to prove that it can be brought back.</b>
+
+list_databases   shop
+status           <em>PROTECTED</em>
+backup           finished, in 3 s
+drill            <em>passed</em>, in 14.3 s
+
+Your shop database is protected and freshly backed up, and the restore rehearsal passed.
+<b>29 s, from one sentence</b></pre></div></div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="connect">
+  <div class="head"><h2 class="rv">Connect your agent</h2><p class="lead rv">Akuda is on the server already. On your own computer, with Claude Code, it is one command.</p></div>
+  <div class="box rv"><div>On your computer<button type="button" data-copy>Copy</button></div><pre>claude mcp add akuda -- ssh USER@SERVER akuda mcp</pre></div>
+  <ul class="three" style="margin-top:40px"><li class="rv"><b>SSH must not ask</b>Use a key, and connect once by hand first. The agent cannot type a password.</li><li class="rv" style="--w8:90ms"><b>The kit has to be there</b>The tools find databases by their recovery kits, in your home folder on the server. For another folder, add <code>--kits FOLDER</code>.</li><li class="rv" style="--w8:180ms"><b>Other agents work too</b>Any MCP client that can start a command can use the same line, from <code>ssh</code> on.</li></ul>
+</section></div>
+
+<div class="band"><section class="rail" id="tools">
+  <div class="head"><h2 class="rv">What it can do, and what it can never do</h2></div>
+  <table class="tbl stack rv"><thead><tr><th>The agent wants to</th><th>Can it?</th></tr></thead><tbody><tr><td>List the databases, and see how safe each one is</td><td><strong>Always</strong></td></tr><tr><td>Plan a restore, without making anything</td><td><strong>Always</strong></td></tr><tr><td>Take a backup, or rehearse a restore</td><td><strong>Always.</strong> One at a time</td></tr><tr><td>Make a fork to try something on</td><td>Only if you add <code>--allow-fork</code></td></tr><tr><td>Restore a database that is gone</td><td>Only if you add <code>--allow-restore</code></td></tr><tr><td>Restore over a database that runs</td><td><strong>Never.</strong> It is refused, whatever it asks for</td></tr><tr><td>Delete a database or a backup, or stop a machine</td><td><strong>Never.</strong> There is no tool for it</td></tr><tr><td>See a key or a password</td><td><strong>Never.</strong> No answer holds one</td></tr></tbody></table>
+  <div class="box rv"><div>To allow forks too, and only your address to connect to them<button type="button" data-copy>Copy</button></div><pre>claude mcp add akuda -- ssh USER@SERVER akuda mcp --allow-fork --from 203.0.113.7/32</pre></div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="proof">
+  <div class="head"><h2 class="rv">We told a client to misbehave</h2><p class="lead rv">On a real server, a second client called every tool. It also tried tools that do not exist, options hidden in names, and a restore over a running database.</p></div>
+  <div class="facts bare"><p class="rv"><b class="num">All refused</b>every try to delete, stop, replace or create</p><p class="rv" style="--w8:90ms"><b class="num">0 secrets</b>in any answer: we searched for the keys and the passwords</p><p class="rv" style="--w8:180ms"><b class="num">It finished</b>a restore whose client was cut off in the middle</p></div>
+  <p class="note rv"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/agent.txt">Read the whole recording</a></p>
+</section></div>
+
+<div class="band"><section class="rail" id="care">
+  <div class="head"><h2 class="rv">Know this first</h2></div>
+  <dl class="limits"><div class="rv"><dt>A shell is more than these tools</dt><dd>The limits are in the tools. An agent that may also run any command on the server can do what you can do there.</dd></div><div class="rv"><dt>A fork holds your real data</dt><dd>Its connection line goes into a private file on the server, and not into the answer. An agent that can read files there can use it.</dd></div><div class="rv"><dt>A rehearsal checks tables, not meaning</dt><dd>It proves that the database comes back and is sound. It cannot know if the rows are the ones that your app expects.</dd></div></dl>
+</section></div>
+
+<div class="band next"><a class="rail" href="tests.html"><span>Next</span><b>Tests</b><p>Ten ways to break Akuda, and what happened each time.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
+</main>
+<footer class="rail foot">
+  <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
+  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda#scorecard">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
+  <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>

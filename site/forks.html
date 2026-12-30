@@ -18,18 +18,18 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
   <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
-  <nav aria-label="Main"><a href="how-it-works.html">How it works</a><a href="forks.html" aria-current="page">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
-  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="forks.html" aria-current="page">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
+  <nav aria-label="Main"><a href="how-it-works.html">How it works</a><a href="forks.html" aria-current="page">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="forks.html" aria-current="page">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
 </div></header>
 
 <main id="main">
 <div class="band phead"><section class="rail"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="say"><h1 class="rv">Copy a live database. <em>Its backups stay safe.</em></h1><p class="lead rv" style="--w8:90ms">A fork is a full copy of a running database, memory included. It wakes up believing that it is the original, and one wrong file from it could ruin a restore. So Akuda never asks the machine who it is. It asks virtax.</p></div>
   <div class="rv" style="--w8:160ms"><div class="gate">
-    <div class="a"><b>Original</b><code>mch_3d4909…</code><span>writes its backups</span></div><i class="i1" aria-hidden="true"></i>
+    <div class="a"><b>Original</b><code>mch_354d7a…</code><span>writes its backups</span></div><i class="i1" aria-hidden="true"></i>
     <div class="gw"><b>Akuda gateway</b><span>The only way from a machine to the bucket. It asks virtax for the caller's machine ID on every request.</span></div><i class="i3" aria-hidden="true"></i>
     <div class="c ok"><b class="code">200</b><span>stored in the bucket</span></div>
-    <div class="b"><b>Fork</b><code>mch_d58c47…</code><span>tries the same, with the same key</span></div><i class="i2 no" aria-hidden="true"></i>
+    <div class="b"><b>Fork</b><code>mch_4999bf…</code><span>tries the same, with the same key</span></div><i class="i2 no" aria-hidden="true"></i>
     <i class="i4 stop" aria-hidden="true"><svg viewBox="0 0 26 26"><path d="M6 6l14 14M20 6L6 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></i>
     <div class="d no"><b class="code">403</b><span>refused: not its archive</span></div>
   </div></div>
@@ -42,12 +42,12 @@
 
 <div class="band"><section class="rail" id="get">
   <div class="head"><h2 class="rv">What you get</h2><p class="lead rv">Use one to try a migration, look for a slow query or repeat a bug, on real data.</p></div>
-  <table class="tbl stack rv"><thead><tr><th></th><th>A fork</th></tr></thead><tbody><tr><td>Has the data</td><td>Every row from before the fork, and the memory of that moment</td></tr><tr><td>Has its own way in</td><td>A new password for <code>app</code>, a new port and its own list of callers</td></tr><tr><td>Can be broken</td><td>Drop a table in it, and the original&rsquo;s table is still there</td></tr><tr><td>Is not backed up</td><td>Its archiving is switched off. Keep nothing in it that you need</td></tr><tr><td>Cannot reach the backups</td><td>Every write is refused, also with the original&rsquo;s key and identity file</td></tr></tbody></table><div class="box rv"><div>On the server<button type="button" data-copy>Copy</button></div><pre>bin/akuda fork shop --name shop-test --from $IP/32</pre></div><p class="note"><a href="guide.html#recipes">See how to try a migration on a fork</a></p>
+  <table class="tbl stack rv"><thead><tr><th></th><th>A fork</th></tr></thead><tbody><tr><td>Has the data</td><td>Every row from before the fork, and the memory of that moment</td></tr><tr><td>Has its own way in</td><td>A new password for <code>app</code>, a new port and its own list of callers</td></tr><tr><td>Can be broken</td><td>Drop a table in it, and the original&rsquo;s table is still there</td></tr><tr><td>Is not backed up</td><td>Its archiving is switched off. Keep nothing in it that you need</td></tr><tr><td>Cannot reach the backups</td><td>Every write is refused, also with the original&rsquo;s key and identity file</td></tr></tbody></table><div class="box rv"><div>On the server<button type="button" data-copy>Copy</button></div><pre>akuda fork shop --name shop-test --from 203.0.113.7/32</pre></div><p class="note"><a href="guide.html#recipes">See how to try a migration on a fork</a></p>
 </section></div>
 
 <div class="band tint"><section class="rail" id="proof">
   <div class="head"><h2 class="rv">We let a fork try</h2><p class="lead rv">In a recorded test, a fork used its original&rsquo;s own key and identity file to write into the archive.</p></div>
-  <div class="stage"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="card win rv"><div class="wbar"><u></u><u></u><u></u><span>Test F2, shortened</span><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/f2.txt#L47">Full output</a></div><pre class="solo" tabindex="0"><b>$ akuda-wal push …, in the fork, with the original&rsquo;s identity file</b>
+  <div class="stage"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="card win rv"><div class="wbar"><u></u><u></u><u></u><span>Test F2, shortened</span><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/f2.txt#L64">Full output</a></div><pre class="solo" tabindex="0"><b>$ akuda-wal push …, in the fork, with the original&rsquo;s identity file</b>
 exit code                                     <s>1</s>
 a direct PUT of a new object                  <s>403 Forbidden</s>
 a direct PUT over an existing object          <s>403 Forbidden</s>
@@ -55,13 +55,13 @@ writes from the fork that were let through    <em>0</em>
 
 <b>The original&rsquo;s archive, afterwards</b>
 objects from before that are gone or differ   <em>0</em>
-machines that wrote to it                     mch_3d4909…
+machines that wrote to it                     mch_354d7a…
 state of the original                         <em>PROTECTED</em></pre></div></div>
 </section></div>
 
 <div class="band"><section class="rail" id="cost">
   <div class="head"><h2 class="rv">What it costs the original</h2><p class="lead rv">A fork makes its original wait for a moment. These are medians of 5 runs, made with an earlier build.</p></div>
-  <table class="tbl stack rv"><thead><tr><th>While the original is</th><th>The fork takes</th><th>Longest wait of a write</th></tr></thead><tbody><tr><td>Lightly used</td><td data-l="The fork takes">10 s</td><td data-l="Longest wait of a write">0.3 s</td></tr><tr><td>Busy, with 4 clients at full speed</td><td data-l="The fork takes">16 s</td><td data-l="Longest wait of a write">0.5 s, 1.2 s at worst</td></tr><tr><td>Loading 20 MB a second</td><td data-l="The fork takes">22 s</td><td data-l="Longest wait of a write">6 s, 11 s at worst. It was already 5 s without a fork</td></tr></tbody></table><div class="tip bad rv"><p><strong>It depends on the disk.</strong> With two forks at once, one write waited 2.5 seconds. It was 40.6 seconds before a fix. Akuda does not warn you before it forks a busy database.</p></div><p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-5/bench-fork.txt">The measurements</a> and <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-7/f2-with-f3-3.txt">the longest wait</a></p>
+  <table class="tbl stack rv"><thead><tr><th>While the original is</th><th>The fork takes</th><th>Longest wait of a write</th></tr></thead><tbody><tr><td>Lightly used</td><td data-l="The fork takes">10 s</td><td data-l="Longest wait of a write">0.3 s</td></tr><tr><td>Busy, with 4 clients at full speed</td><td data-l="The fork takes">16 s</td><td data-l="Longest wait of a write">0.5 s, 1.2 s at worst</td></tr><tr><td>Loading 20 MB a second</td><td data-l="The fork takes">22 s</td><td data-l="Longest wait of a write">6 s, 11 s at worst. It was already 5 s without a fork</td></tr></tbody></table><div class="tip bad rv"><p><strong>It depends on the disk.</strong> In our newest tests the longest wait was <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/f3-alone-1.txt#L37">1.6 seconds</a> with one fork at a time, and <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/f2.txt#L34">5.1 seconds</a> with two at once. It was 40.6 seconds before a fix. Akuda does not warn you before it forks a busy database.</p></div><p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-5/bench-fork.txt">The measurements</a> and <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-7/f2-with-f3-3.txt">the longest wait</a></p>
 </section></div>
 
 <div class="band tint"><section class="rail" id="care">
@@ -69,12 +69,12 @@ state of the original                         <em>PROTECTED</em></pre></div></di
   <dl class="limits"><div class="rv"><dt>It knows every secret</dt><dd>It holds what the original held at that moment: the encryption key, the passwords of other roles, and data in memory.</dd></div><div class="rv"><dt>It shares random numbers</dt><dd>Its programs begin with the original&rsquo;s random state. Restart anything in it that makes keys or tokens.</dd></div><div class="rv"><dt>It stays until you remove it</dt><dd>Akuda has no command yet to list or delete forks.</dd></div></dl>
 </section></div>
 
-<div class="band next"><a class="rail" href="tests.html"><span>Next</span><b>Tests</b><p>Ten ways to break Akuda, and what happened each time.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
+<div class="band next"><a class="rail" href="agents.html"><span>Next</span><b>AI agents</b><p>Let an agent look after a database, without a way to delete it.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
 </main>
 <footer class="rail foot">
   <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
-  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
-  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/README.md">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="forks.html">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda#scorecard">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
   <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
   <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
 </footer>

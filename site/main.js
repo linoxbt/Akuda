@@ -2,7 +2,7 @@
 // come from the recordings in evidence/ of https://github.com/linoxbt/Akuda.
 {
   const $ = id => document.getElementById(id), $$ = (s, e = document) => [...e.querySelectorAll(s)];
-  const root = document.documentElement, repo = 'https://github.com/linoxbt/Akuda/blob/main/evidence/phase-6/';
+  const root = document.documentElement, repo = 'https://github.com/linoxbt/Akuda/blob/main/evidence/phase-10/';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ok = '<svg aria-hidden="true"><use href="#ok"/></svg>';
   let paused = false, color = {};
@@ -62,16 +62,16 @@
     g.beginPath(); g.roundRect(-w / 2, -w / 2, w, w, w * .16); g.fill(); g.restore();
   };
 
-  // The first screen: rows on a server, copies in a bucket. 120 squares for 9,699 rows.
+  // The first screen: rows on a server, copies in a bucket. 120 squares for 10,645 rows.
   if ($('sim')) {
-    const N = 120, COLS = 10, KEPT = N * 9325 / 9699, whole = Math.floor(KEPT);
+    const N = 120, COLS = 10, KEPT = N * 9673 / 10645, whole = Math.floor(KEPT);
     const LEN = [4300, 3900, 3700, 7200], cv = $('sim'), g = cv.getContext('2d'), buttons = $$('.stages button');
     const CMD = ['akuda create shop', 'akuda status shop', 'gcloud compute instances delete', 'akuda restore shop --latest'];
-    const TOLD = ['<b>A client writes to the database.</b> 9,699 rows are confirmed before the server dies.',
+    const TOLD = ['<b>A client writes to the database.</b> 10,645 rows are confirmed before the server dies.',
       '<b>Every change is copied to your bucket,</b> encrypted, normally within about 10 seconds.',
       '<b>Google Cloud deletes the server and its disk.</b> What is left is the bucket and the recovery kit.',
       '<b>One command builds it again</b> on another server, from the bucket.',
-      '<b>9,325 of 9,699 rows are back.</b> The last 374, or 2.79 seconds, are lost. There are no holes before them.'];
+      '<b>9,673 of 10,645 rows are back.</b> The last 972, or 6.26 seconds, are lost. There are no holes before them.'];
     const arc = i => (i < 50 ? -1 : 1) * (26 + noise(i) * 34);
     const at = (i, left) => [left + (i % COLS) * 23.4 + 9, 74 + Math.floor(i / COLS) * 23.4];
     const L = 23, R = 308;
@@ -92,7 +92,7 @@
       const px = Math.max(14, 13 / (cv.clientWidth / 560));
       g.font = `500 ${px}px Inter, sans-serif`; g.textBaseline = 'middle';
       const text = (x, a, b, alpha = 1) => { g.fillStyle = color.ink; g.textAlign = 'left'; g.fillText(a, x, 38); g.globalAlpha = alpha; g.fillStyle = color.soft; g.textAlign = 'right'; g.fillText(b, x + 229, 38); g.globalAlpha = 1; };
-      text(L, ['Server', 'Server', 'Deleted', 'New server'][stage], ['writing', '9,699 rows', 'disk too', part4 ? '9,325 rows' : 'restoring'][stage]);
+      text(L, ['Server', 'Server', 'Deleted', 'New server'][stage], ['writing', '10,645 rows', 'disk too', part4 ? '9,673 rows' : 'restoring'][stage]);
       text(R, 'Your bucket', stage ? 'encrypted' : 'empty');
       for (let i = 0; i < N; i++) { // the empty places
         const [x, y] = at(i, L), [u, v] = at(i, R);
@@ -152,41 +152,41 @@
 
   if ($('steps')) {
     const STEPS = [
-      ['Create', 'Postgres starts in a virtax machine of its own, with no internet access.', 'Your server', 'f8-part-1.txt#L29', `<b>$ akuda create shop --disk 5G --from $IP/32</b>
+      ['Create', 'Postgres starts in a virtax machine of its own, with no internet access.', 'Your server', 'f8-part-1.txt#L26', `<b>$ akuda create shop --disk 5G --from 10.132.0.26/32</b>
 The recovery kit is in shop.recovery.json.
 It holds the only key to the backups.
 Type "shop" once you have saved it: <b>shop</b>
-machine mch_1762af… will own lin_01MAY1F6…
+machine mch_371da9… will own lin_01MB3DC2…
 Postgres runs, taking the first base backup
-<em>created shop in 15 s</em> on machine mch_1762af…
+<em>created shop in 10 s</em> on machine mch_371da9…
 first base backup:  done, so it can be restored
-callers:            10.132.0.10/32`, ['A Postgres 17 database', 'A recovery kit with its only key', 'A first backup in your bucket']],
-      ['Watch', 'Status says whether it is protected, and how many seconds a crash would cost now.', 'Your server', 'f8-part-1.txt#L48', `<b>$ akuda status shop</b>
+callers:            10.132.0.26/32`, ['A Postgres 17 database', 'A recovery kit with its only key', 'A first backup in your bucket']],
+      ['Watch', 'Status says whether it is protected, and how many seconds a crash would cost now.', 'Your server', 'f8-part-1.txt#L40', `<b>$ akuda status shop</b>
 <em>shop: PROTECTED</em>
   at risk   0 s, every commit is in the bucket
-  window    the end of its backup, 10:00:07Z
-  backups   1, the last finished at 10:00:06Z
-  machine   mch_1762af…, running
+  window    the end of its backup, 12:04:15Z
+  backups   1, the last finished at 12:04:14Z
+  machine   mch_371da9…, running
   disk      4.8 of 4.9 GiB free
-  port      open to 10.132.0.10/32`, ['One word that tells you if you are safe', 'The seconds at risk', 'The times you can go back to']],
-      ['Rehearse', 'A drill restores the real backups on a spare machine and checks every table.', 'Your server', 'f8-part-1.txt#L63', `<b>$ akuda drill shop --kit shop.recovery.json</b>
-shop can be restored to 10:00:07Z to 10:00:16Z
-machine mch_ce8aef… will own nothing
-recovery has ended after 16 s, verifying
+  port      open to 10.132.0.26/32`, ['One word that tells you if you are safe', 'The seconds at risk', 'The times you can go back to']],
+      ['Rehearse', 'A drill restores the real backups on a spare machine and checks every table.', 'Your server', 'f8-part-1.txt#L56', `<b>$ akuda drill shop --kit shop.recovery.json</b>
+shop can be restored to 12:04:15Z to 12:04:24Z
+machine mch_07a949… will own nothing
+recovery has ended after 14 s, verifying
 verified, removing the machine
 <em>the drill of shop passed</em>: it can be restored
-recovery 16.4 s, verification 0.7 s, total 17.6 s
+recovery 14.2 s, verification 0.5 s, total 15.0 s
 Its machine is removed.`, ['Proof that the backups work', 'Proof that your kit is the right one', 'Nothing left behind']],
-      ['Restore', 'On another server, with the kit. Nobody can connect before the data is checked.', 'Another server', 'f8-part-2.txt#L328', `<b>$ akuda restore shop --latest --from $IP/32 --kit …</b>
-machine mch_681063… will own lin_01MAY1TC…
-recovery has ended after 27 s, verifying
+      ['Restore', 'On another server, with the kit. Nobody can connect before the data is checked.', 'Another server', 'f8-part-2.txt#L209', `<b>$ akuda restore shop --latest --from 10.132.0.27/32 --kit …</b>
+machine mch_523e3e… will own lin_01MB3DS1…
+recovery has ended after 34 s, verifying
 verified, taking the first base backup
-<em>restored shop</em> on machine mch_681063…
-recovery 26.9 s, verification 0.5 s, total 31.2 s
+<em>restored shop</em> on machine mch_523e3e…
+recovery 33.6 s, verification 0.8 s, total 37.9 s
 
 <b>$ writer verify --log rows.log</b>
-rows lost     <s>374</s>
-seconds lost  <s>2.79</s>
+rows lost     <s>972</s>
+seconds lost  <s>6.26</s>
 holes         <em>0</em>`, ['The database, on a new machine', 'The same passwords as before', 'A new first backup, so it is protected again']],
     ];
     $('steps').innerHTML = STEPS.map((s, i) => `<button type="button" role="tab" id="s${i}" aria-controls="win"><b>${s[0]}</b><span><q>${s[1]}</q></span><i></i></button>`).join('');
@@ -208,21 +208,21 @@ holes         <em>0</em>`, ['The database, on a new machine', 'The same password
 
   if ($('tabs')) {
     const MORE = [
-      ['Undo a mistake', `<b>$ akuda restore shop --at "2026-12-28T10:01:14Z" \\
-    --from $IP/32 --replace --kit shop.recovery.json</b>
-stopping the original, machine mch_681063…
-recovery has ended after 21 s, verifying
-<em>restored shop</em> on machine mch_fe5f27…
-last commit: 2026-12-28T10:01:13.993171Z
-original:    stopped, and its disks are kept`, ['0 of 4,848 rows lost up to the chosen time', 'Nothing from after it', 'The old machine is stopped and kept, not deleted']],
+      ['Undo a mistake', `<b>$ akuda restore shop --at "2026-12-30T12:05:16Z" \\
+    --from 10.132.0.27/32 --replace --kit shop.recovery.json</b>
+stopping the original, machine mch_523e3e…
+recovery has ended after 19 s, verifying
+<em>restored shop</em> on machine mch_13cd6f…
+last commit: 2026-12-30T12:05:16.525607Z
+original:    stopped, and its disks are kept`, ['0 of 5,321 rows lost up to the chosen time', 'Nothing from after it', 'The old machine is stopped and kept, not deleted']],
       ['Look first', `<b>$ akuda restore shop --latest --dry-run \\
     --kit shop.recovery.json</b>
 lin_01MAXZEK… can be restored to
   2026-12-28T09:24:55Z to 2026-12-28T09:25:01Z
 backup base_…04, WAL up to …06`, ['Shows the times you can restore to', 'Makes nothing and changes nothing', 'Works while the database runs']],
-      ['Test on real data', `<b>$ akuda fork shop --name shop-test --from $IP/32</b>
-machine mch_513498… is a copy of mch_1762af…
-<em>forked shop as shop-test in 11.5 s</em>
+      ['Test on real data', `<b>$ akuda fork shop --name shop-test --from 10.132.0.26/32</b>
+machine mch_64d557… is a copy of mch_371da9…
+<em>forked shop as shop-test in 9.3 s</em>
 It owns no lineage: nothing it writes is
 backed up, and it cannot touch the backups of shop.
 archiving:  off`, ['A running copy with a password of its own', 'Break it freely: the original is not touched', 'It is not backed up, so keep nothing in it']],
