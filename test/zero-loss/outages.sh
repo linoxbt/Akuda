@@ -60,12 +60,13 @@ receiver)
   echo "--- it comes back"
   on "$B" "sudo systemctl start akuda-receiver-$N"; goes_on "with the receiver"
   sleep 4; says "on the first server" "$A" PROTECTED; says "on the second server" "$B" "STANDBY READY"
-  verify
+  stop_writer; verify; start_writer "$T/log"; sleep 2
+  check "the record in the bucket says that commits wait" "$LIN" "$(operator GET "/akuda/v1/databases/$DB.json" | jq -r .zero_loss)"
   echo "--- it dies again, and the mode is switched off"
   on "$B" "sudo systemctl stop akuda-receiver-$N"; frozen "without a receiver"
   on "$A" "bin/akuda zero-loss off $N"; check "akuda zero-loss off" 0 $?
   goes_on "without the mode"
-  check "a takeover is refused after that" 1 "$(on "$B" "bin/akuda takeover $N" >"$T/take" 2>&1; echo $?)"; tail -1 "$T/take" | cut -c1-250
+  check "a takeover is refused after that" 1 "$(on "$B" "bin/akuda takeover $N" >"$T/take" 2>&1; echo $?)"; head -1 "$T/take" | cut -c1-250; check "because commits do not wait" yes "$(grep -q 'commits do not wait for this server' "$T/take" && echo yes || echo no)"
   check "and has not shut the first server out" no "$(on "$B" "test -e /var/lib/akuda/standby/$N/fence && echo yes || echo no")"
   stop_writer; verify ;;
 disk)

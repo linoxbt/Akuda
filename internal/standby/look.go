@@ -74,6 +74,9 @@ func (r Runner) Look(ctx context.Context, name string, memory int64) (*Report, e
 		l.Receiving = since.Seconds()
 	} else {
 		why := lastWords(ctx, receiverUnit(name))
+		if why == "" {
+			why = "its service " + receiverUnit(name) + " does not run, or has only just started"
+		}
 		if l.DiskFree < segmentSize {
 			why = "the disk with the received WAL is full"
 		}

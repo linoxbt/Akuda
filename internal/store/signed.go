@@ -151,6 +151,9 @@ func (b *Bucket) LoadDatabase(ctx context.Context, id string, s Signer) (d Datab
 		notes = append(notes, "the record of "+d.Name+" is gone from the bucket. The signed records are used in its place")
 	case !readable || !d.equal(record):
 		notes = append(notes, "the record of "+d.Name+" in the bucket does not agree with the signed records, so somebody changed it. It is not believed")
+	default:
+		// Not signed itself. A takeover also looks for the mode's mark in the WAL.
+		d.ZeroLoss = record.ZeroLoss
 	}
 	return d, version, notes, nil
 }
