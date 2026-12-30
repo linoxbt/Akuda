@@ -60,23 +60,46 @@ Postgres archives its log, WAL-G packs it and R2 keeps it. Those parts are well 
 
 ## Quick start
 
-You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB disk, and an R2 bucket with a key limited to it. **[Set up the server](docs/INSTALL.md)** first: four blocks to paste, which took 218 s on a new Google Cloud server. Then, in `~/akuda`:
+You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB disk, and an R2 bucket with a key limited to it. On the server, one line installs virtax and Akuda. It asks for the bucket and its key, and goes on where it stopped if you run it again:
 
 ```bash
-bin/akuda create shop --from 203.0.113.7/32               # who may connect
-bin/akuda status shop                                     # PROTECTED, and how many seconds are at risk
-bin/akuda fork shop --name shop-test --from 203.0.113.7/32   # a running copy to try things on
-bin/akuda drill shop --kit shop.recovery.json             # a rehearsed restore that removes itself
+curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/main/install.sh | bash
+```
+
+It needs a user with passwordless `sudo`, and stops if virtax is there already. [install.sh](install.sh) is short enough to read first, and [the same steps by hand](docs/INSTALL.md) are four blocks to paste. Then:
+
+```bash
+akuda create shop --from 203.0.113.7/32                   # who may connect
+akuda status shop                                         # PROTECTED, and how many seconds are at risk
+akuda fork shop --name shop-test --from 203.0.113.7/32    # a running copy to try things on
+akuda drill shop --kit shop.recovery.json                 # a rehearsed restore that removes itself
 ```
 
 **Copy `shop.recovery.json` off the server.** It holds the only key to the backups. When the server is gone, set up another one, copy the kit there, and restore one way or the other:
 
 ```bash
-bin/akuda restore shop --latest --from 203.0.113.7/32 --kit shop.recovery.json
-bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from 203.0.113.7/32 --kit shop.recovery.json
+akuda restore shop --latest --from 203.0.113.7/32 --kit shop.recovery.json
+akuda restore shop --at "2026-12-30T14:32:07+01:00" --from 203.0.113.7/32 --kit shop.recovery.json
 ```
 
 **[All commands](docs/COMMANDS.md)** · **[Before it holds data that matters](docs/INSTALL.md)**: lock the backups, keep a second copy, get alerts · **[Problems and fixes](https://akuda-postgres.netlify.app/guide)**
+
+## For AI agents
+
+`akuda mcp` gives an AI agent tools over [MCP](https://modelcontextprotocol.io), through your own SSH. No port is opened, and the agent gets no key. With Claude Code, on your computer:
+
+```bash
+claude mcp add akuda -- ssh USER@SERVER akuda mcp
+```
+
+| The agent can | |
+| --- | --- |
+| List the databases, see how safe each one is, plan a restore, take a backup, rehearse a restore | Always |
+| Make a fork to try something on | Only with `--allow-fork` |
+| Restore a database | Only with `--allow-restore`, and never over one that runs |
+| Delete a database or a backup, stop a machine, read a key or a password | **Never. There is no tool for it** |
+
+So an agent can try a risky migration on a fork of the real data, and cannot reach the backups from there.
 
 ## How it works
 
