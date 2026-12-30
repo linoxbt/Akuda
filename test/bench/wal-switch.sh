@@ -36,7 +36,7 @@ m() { of "$1" "$2" | sort -g | awk '{v[NR] = $1} END {print v[int((NR + 1) / 2)]
 echo "      so 64 MB segments write $(calc %.1f "$(m 64 2) - $(m 16 2)") MB more every 10 s, $(calc %.0f "($(m 64 2) - $(m 16 2)) * 8.64") GB a day"
 echo "--- Akuda's own commands on the database with 64 MB segments, as they are today"
 echo "      This archive has 16 MB segments from before the change too, which no real one would have"
-use 64; KIT=$TMP/kit64.json; N=$RUN-shop64
+use 64; KIT=$TMP/$NAME-64.json; N=$NAME-64
 sql "insert into bulk select gen_random_bytes(1000) from generate_series(1, 1000)" >/dev/null; drained "$M" || true
 try() { echo "\$ $*"; local c=0; "$@" >"$TMP/try" 2>&1 || c=$?; cut -c1-220 "$TMP/try" | show; echo "      exit code $c"; }
 try bin/akuda status "$N"

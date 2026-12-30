@@ -8,15 +8,23 @@
 SIZE=${1:-2000}; shift || true
 ORDERS=("${@:-}"); [[ -n "${ORDERS[0]}" ]] || ORDERS=(1,2,4,8,64 64,8,4,2,1 4,1,64,8,2)
 DISK=20G
-base 16; get_pgbench "$M"; base 64
 echo "insert into probe default values;" >"$TMP/probe.sql"
-for s in 16 64; do use $s; sql "create table probe (n bigserial primary key, at timestamptz default clock_timestamp()); alter table probe owner to app" >/dev/null; done
+free_pool() { vx node get worker-0 --json | jq '.poolFree / 1e9 | round'; }
+# New databases for every round: rewriting the same WAL files again and again uses up
+# virtax's pool, and then every write waits. That stopped the first recording of this.
+both() { # ROUND
+  local s first=$NAME
+  [[ $1 == 0 ]] || remove_machines "${ID[@]}"
+  NAME=$RUN-r$1; base 16; [[ -d "$TMP/pg" ]] || get_pgbench "$M"; base 64; NAME=$first
+  for s in 16 64; do use $s; sql "create table probe (n bigserial primary key, at timestamptz default clock_timestamp()); alter table probe owner to app" >/dev/null; done
+}
 name_of() { case $1 in 1) echo "16 MB segments, 1 push at a time (as today)" ;; 64) echo "64 MB segments, 1 push at a time" ;; *) echo "16 MB segments, $1 pushes at once" ;; esac; }
 
 measure() { # KIND
-  local kind=$1 seg=16 n=$1 probe watcher from mid to wal g0 g1 s line
+  local kind=$1 seg=16 n=$1 fails free probe watcher from mid to wal g0 g1 s line
   [[ $kind != 64 ]] || { seg=64 n=1; }
-  use $seg; pushes "$n"
+  use $seg; pushes "$n"; free=$(free_pool); fails=$(sql "select failed_count from pg_stat_archiver")
+  [[ $free -gt 30 ]] || { check "GB free in virtax's pool, more than 30" yes "$free"; exit 1; }
   sql "set client_min_messages = warning; drop table if exists walbench; truncate probe" >/dev/null
   vx machine exec "$M" -- bash -c 'exec walbench watch /tmp/watch' >/dev/null 2>&1 & watcher=$!
   rm -f "$TMP"/probe-log*
@@ -44,13 +52,14 @@ measure() { # KIND
   echo "      CPU of the machine: $cpu_load % during the load, $cpu_after % after. All pushes: $push_cpu CPU s. The gateway: $gw CPU s. Memory: pushes $memory MB at most, $available MB left at least, killed for lack of memory: $oom"
   echo "      the small client's longest commit: $longest ms, 99 of 100 within $p99 ms. Written to the disks: $written MB"
   for line in "during=$during" "after=$after" "whole=$whole" "load=$t1" "drain=$t2" "max=$backlog_max" "oldest=$oldest_max" "cpu=$push_cpu" "busy=$cpu_after" "memory=$memory" "left=$available" "longest=$longest" "gw=$gw"; do echo "$kind $line" >>"$TMP/all"; done
-  echo "      failed pushes, by Postgres's count: $(sql "select failed_count from pg_stat_archiver")"
+  echo "      failed pushes, by Postgres's count: $(($(sql "select failed_count from pg_stat_archiver") - fails)). Free in virtax's pool before the run: $free GB"
 }
+both 0
 check "the clocks of the machine and this server differ by less than 0.1 s" yes "$(a=$(now); b=$(in_shop 'date +%s.%N'); c=$(now); awk -v a="$a" -v b="$b" -v c="$c" 'BEGIN {print (b > a - .1 && b < c + .1) ? "yes" : "no"}')"
 echo "--- a first round to warm up, not counted"; SAVE=$SIZE SIZE=300; for k in 1 64; do echo "    $(name_of $k)"; measure $k; done; SIZE=$SAVE; rm "$TMP/all"
 round=0
 for order in "${ORDERS[@]}"; do
-  round=$((round + 1)); echo "--- round $round: $order"
+  round=$((round + 1)); echo "--- round $round: $order"; both $round
   for k in ${order//,/ }; do echo "    $(name_of "$k"), run $round"; measure "$k"; done
 done
 of() { awk -v k="$1" -v w="$2" '$1 == k && $2 ~ "^" w "=" {sub(/.*=/, "", $2); print $2}' "$TMP/all"; }
