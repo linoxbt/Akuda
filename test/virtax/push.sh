@@ -51,7 +51,7 @@ push one; check "exit code" 0 $CODE; said
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 
 echo "--- another segment with the same name"
-push two; check "exit code" 1 $CODE; said; in_shop "grep -i error /tmp/said | tail -1" | cut -c1-230 | show
+push two; check "exit code" 1 $CODE; said; in_shop "grep -v '^akuda-wal' /tmp/said | tail -1" | cut -c1-230 | show
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 check "uploads over it that the bucket accepted" 0 "$(sudo tail -c +$((LINE + 1)) $GATEWAY_LOG | grep "$SEG" | jq 'select((.action | test("put|part")) and .status < 300) | .status' | wc -l)"
 
@@ -76,7 +76,7 @@ while (my $c = $s->accept) {
 }
 P
 lossy() { # MODE
-  in_shop "pkill -f lossy.pl; true"
+  in_shop "pkill -f '[l]ossy.pl'; true"
   vx machine exec "$M" --user postgres -- perl /tmp/lossy.pl "${AKUDA_GATEWAY#http://}" "$1" >/dev/null 2>&1 & within 10 in_shop "exec 3<>/dev/tcp/127.0.0.1/9100"
 }
 in_shop "rm -f /tmp/lost"
@@ -88,7 +88,7 @@ echo "    and so is every answer after it"
 in_shop "rm -f /tmp/lost"; new; lossy all; push one akuda-wal AKUDA_GATEWAY=http://127.0.0.1:9100
 echo "      lost: $(in_shop "sort /tmp/lost | uniq -c" | xargs), after $MS ms"
 check "exit code, so that Postgres tries again" 1 $CODE
-in_shop "pkill -f lossy.pl; true"; first=$(there); check "but the object is there" yes "$([[ "$first" != none ]] && echo yes || echo no)"
+in_shop "pkill -f '[l]ossy.pl'; true"; first=$(there); check "but the object is there" yes "$([[ "$first" != none ]] && echo yes || echo no)"
 push one; check "exit code of the next try, straight to the gateway" 0 $CODE
 echo "      the gateway saw: $(asked)"; check "the object is unchanged" "$first" "$(there)"
 
@@ -100,7 +100,8 @@ check "nothing was stored" none "$(there)"
 push one; check "exit code when it is back" 0 $CODE
 echo "    the same with Postgres's own archiver"
 sql "alter system reset archive_command" >/dev/null; sql "select pg_reload_conf()" >/dev/null
-gateway_stop; seg=$(segment 3); tried() { [[ $(sql "select last_failed_wal >= '$seg' from pg_stat_archiver") == t ]]; }
+drained "$M"; count() { sql "select failed_count from pg_stat_archiver"; }; had=$(count); tried() { [[ $(count) -gt $had ]]; }
+gateway_stop; seg=$(segment 3)
 check "it fails, and Postgres counts that" yes "$(yes_no within 90 tried)"
 gateway_start; check "$seg is archived in the end" yes "$(yes_no within 120 archived "$seg")"
 
