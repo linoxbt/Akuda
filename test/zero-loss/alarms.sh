@@ -49,7 +49,7 @@ load=
 each restart "Postgres and its machine are stopped and started"
 each break_ "the network between the servers is away for 4 s"
 each busy "the server is busy"; echo "      load of the first server after 15 s, with 4 CPUs:$load"
-echo "      what the watcher said:"; on "$B" "sudo -n journalctl -u akuda-auto-$N -o cat --no-pager" | grep -v '^Start\|systemd' | sed 's/^/      /'
+echo "      what the watcher said:"; watcher "$B" "$N" | sed 's/^/      /'
 stop_writer
 DATABASE_URL=$LINE $WRITER verify --log "$T/log" >"$T/verify"; check "verify" 0 $?; sed 's/^/      /' "$T/verify"
 check "confirmed rows lost" 0 "$(value "$T/verify" "rows lost")"

@@ -227,7 +227,11 @@ func runAuto(ctx context.Context, name string) {
 	if errors.Is(err, standby.ErrNotAuto) {
 		fail(standby.ExitFenced, err)
 	}
-	if err != nil && ctx.Err() == nil {
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
 		fail(exitFailed, err)
 	}
+	os.Exit(standby.ExitFenced) // its work is done, and the service is not started again
 }

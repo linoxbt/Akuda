@@ -44,7 +44,7 @@ network|wrong)
   (i=0; while [[ ! -e $T/enough ]]; do i=$((i + 1)); echo "$(old 4 $i) $(head -c 90 "$T/old" | tr '\n' ' ')"; sleep 0.5; done >"$T/split") & split=$!
   if [[ $WHAT == wrong ]]; then
     goes_on "by the second server, and nobody typed a command"
-    on "$B" "sudo -n journalctl -u akuda-auto-$N -o cat --no-pager" | grep -v systemd | sed 's/^/      /'
+    watcher "$B" "$N" | sed 's/^/      /'
   else
     echo "\$ akuda takeover $N, on the second server"
     on "$B" "bin/akuda takeover $N --json" >"$T/take" 2>"$T/take.log"; check "akuda takeover" 0 $?

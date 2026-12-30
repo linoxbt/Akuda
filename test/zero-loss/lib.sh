@@ -42,6 +42,9 @@ start_writer() { DATABASE_URL=$LINE $WRITER write --log "$1" --every "${EVERY:-1
 stop_writer() { kill -INT $WPID 2>/dev/null; wait $WPID; }
 value() { sed -n "s/^$2  *\([^ ,]*\).*/\1/p" "$1"; }
 
+# watcher SERVER NAME: what the automatic takeover said.
+watcher() { on "$1" "sudo -n journalctl -u akuda-auto-$2 -o cat --no-pager" | grep -v 'pam_unix\|COMMAND=\|systemd\|^Start\|Deactivated'; }
+
 # clear_server SERVER NAME...: removes what these databases have there.
 clear_server() {
   local s=$1; shift

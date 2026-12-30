@@ -108,7 +108,7 @@ func installUnits(ctx context.Context, name string) error {
 }
 
 func installAuto(ctx context.Context, name string) error {
-	return errors.Join(installUnit(ctx, autoUnit(name), "takes over by itself", "auto", name, true, "AmbientCapabilities=CAP_NET_RAW"), systemctl(ctx, "daemon-reload"))
+	return errors.Join(installUnit(ctx, autoUnit(name), "takes over by itself", "auto", name, true, "AmbientCapabilities=CAP_NET_RAW", fmt.Sprintf("SuccessExitStatus=%d", ExitFenced)), systemctl(ctx, "daemon-reload"))
 }
 
 // installUnit makes the service that runs akuda COMMAND NAME, with the settings of this

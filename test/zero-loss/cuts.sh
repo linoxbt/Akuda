@@ -44,7 +44,7 @@ for r in $(seq "$ROUNDS"); do
   else
     # Rows from before the cut can still be on their way into the log for a moment.
     command=$cut; sleep 2; before=$(rows "$log"); within 60 more "$log" "$before"
-    on "$B" "sudo -n journalctl -u akuda-auto-$n -o cat --no-pager" >"$T/$r.take.log"
+    watcher "$B" "$n" >"$T/$r.take.log"
     took=$(sed -n 's/^\([0-9.]*\) s: checked at.*/\1/p' "$T/$r.take.log"); decided=$(sed -n 's/.*has not answered for \([0-9.]*\) s, to.*/\1/p' "$T/$r.take.log" | tail -1)
     waited=$([[ -n $took ]] && ! grep -q 'mode was not on at the end' "$T/$r.take.log" && echo true || echo false)
     [[ $waited == true && $r != 1 ]] || sed 's/^/      /' "$T/$r.take.log"
