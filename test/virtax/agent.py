@@ -145,9 +145,9 @@ async def main():
         bad, text = await a.call("fork", database=DB, name=f"{RUN}-try"); check("fork works", False, bad)
         secrets["the fork's password"] = re.search(r"//\w+:([^@]+)@", there(f"cat {RUN}-try.url"))[1]
         check("the connection line is in a private file on the server", "600", there(f"stat -c %a {RUN}-try.url"))
-        there("umask 077; cat >try", inside(there(f"cat {RUN}-try.url"), json.loads(there(f"vx machine get {json.loads(text)['machine']} --json"))))
-        n = there("touch f.log; DATABASE_URL=$(cat try) ~/akuda/bin/writer write --log f.log --for 2s >f.out 2>&1; wc -l <f.log"); print(f"      a person writes to the fork with its password: {n} rows in 2 s")
-        check("its password works", True, int(n) > 0)
+        fork = json.loads(text)["machine"]
+        n = there(f"""PW=$(sed 's|.*//app:||; s|@.*||' {RUN}-try.url); vx machine exec {fork} -- bash -c 'PGPASSWORD=$1 psql -h "$(hostname -I | cut -d" " -f1)" -U app -d app -XAtqc "select count(*) from akuda_writer" 2>&1' _ "$PW" """, may_fail=True)
+        print(f"      a client signs in to the fork with that password, and counts the rows of the original: {hide(n)}"); check("the password works", True, n.isdigit() and int(n) > 0)
         bad, _ = await a.call("fork", database=DB, name=f"{RUN}-try"); check("the same name again is refused", True, bad)
         bad, _ = await a.call("fork", quiet=True, database=DB, name=f"{RUN}-pub", public=True); check("a fork that asks for --public is refused", True, bad)
 
@@ -186,7 +186,7 @@ async def main():
     while time.time() - start < 180 and int(there(f"pgrep -cf 'akuda (mcp --kits {KITS}|restore {DB})'", may_fail=True) or 0): time.sleep(2)
     print(f"      they ended {time.time() - start:.0f} s after the start")
     check("processes left", "0", there(f"pgrep -cf 'akuda (mcp --kits {KITS}|restore {DB})'", may_fail=True))
-    there("umask 077; cat >url", inside(url, json.loads(there(f"vx machine get {machine(DB)['id']} --json"))))
+    there("umask 077; cat >url", inside(url, json.loads(there(f"vx machine get {json.loads(there(f'akuda status {DB} --json'))['machine']} --json"))))
     out = there(f"akuda status {DB}; echo; DATABASE_URL=$(cat url) ~/akuda/bin/writer verify --log rows.log 2>&1; echo verify $?", may_fail=True); print("\n".join("      " + hide(l) for l in out.splitlines()))
     check("the database is back, and PROTECTED", True, f"{DB}: PROTECTED" in out); check("verify", True, "verify 0" in out); check("holes", "0", (re.search(r"holes\s+(\d+)", out) or [0, None])[1])
     async with Agent() as a:

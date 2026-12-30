@@ -10,7 +10,7 @@ set -euo pipefail
 : "${AKUDA_PG_DISK:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}" "${R2_KEY_ID:?}" "${R2_SECRET:?}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export AKUDA_PG_DISK R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET AKUDA_GATEWAY=http://10.64.255.200:9000
-ONLY_ME=${ONLY_ME:-10.132.0.2/32} # this server, the only one that its ports let in
+ONLY_ME=${ONLY_ME:-$(ip route get 1.1.1.1 | grep -oP 'src \K\S+')/32} # this server, the only one that its ports let in
 D=/var/lib/postgresql/data/pgdata
 RUN=p2-$RANDOM; TMP=$(mktemp -d); LOG=$TMP/rows.log; failed=0; writer=; ALL=()
 umask 077

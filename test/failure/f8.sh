@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # F8: the server is deleted, disk and all, while a client writes to its database.
-# A new server is made from the stock image, docs/INSTALL.md is followed on
-# it word for word, and the database is restored there from the bucket and the kit.
+# A new server is made from the stock image and set up with the one line of README.md, and
+# the database is restored there from the bucket and the kit, first as README.md says and
+# then to a chosen time as docs/INSTALL.md says.
 #
 #   F8_STATE=DIR test/failure/f8.sh lose OLD       does README step 5 on OLD, then deletes OLD
-#   F8_STATE=DIR test/failure/f8.sh recover NEW    makes NEW, does steps 1 to 4 and 6 there
+#   F8_STATE=DIR test/failure/f8.sh recover NEW    makes NEW, sets it up and restores there
 #
 # Two parts, because `recover` can then be tried again on another new server. DIR is
 # private: it keeps the kit, the writer's log and the password, as an operator would
@@ -111,21 +112,21 @@ recover() {
   echo "--- what is on it"
   ssh -n "${NEW[@]}" '. /etc/os-release; echo "$PRETTY_NAME, kernel $(uname -r), $(nproc) CPUs, $(free -g | awk "/Mem/ {print \$2}") GiB, disk $(df -h / | awk "END {print \$2}"), up since $(uptime -s) UTC"
     echo "home: $(ls -A ~ | xargs)"; ls -d /opt/akuda /var/lib/virtax /etc/virtax 2>&1; echo "virtax services: $(systemctl list-unit-files | grep -c virtax)"; ls -l /dev/kvm' 2>&1 | show
-  echo "--- the README, steps 1 to 4, then the kit is copied there, then step 6"
-  README_AT=$(cat "$F8_STATE/at") python3 test/failure/readme.py "$PROGRESS" step:1 step:2 step:3 step:4 \
-    "here:date +%s >$F8_STATE/installed; scp -q $(printf '%q ' "${NEW[@]::${#NEW[@]}-1}") $KIT $USER@$NEW_IP:akuda/shop.recovery.json && echo copied" \
-    step:6:1 "here:date +%s >$F8_STATE/restored; test/failure/f8.sh after latest" step:6:2 "here:test/failure/f8.sh after at" -- "${NEW[@]}" || { echo "F8 FAILED"; exit 1; }
+  echo "--- the one line of README.md, then the kit is copied there, then the restores"
+  README_AT=$(cat "$F8_STATE/at") README_FROM=$NEW_IP python3 test/failure/readme.py "$PROGRESS" line \
+    "here:date +%s >$F8_STATE/installed; scp -q $(printf '%q ' "${NEW[@]::${#NEW[@]}-1}") $KIT $USER@$NEW_IP:shop.recovery.json && echo copied" \
+    readme:1 "here:date +%s >$F8_STATE/restored; test/failure/f8.sh after latest" "type:cp ~/shop.recovery.json ~/akuda/ && . ~/akuda-env.sh; cd ~/akuda; IP=$NEW_IP" step:6:2 "here:test/failure/f8.sh after at" -- "${NEW[@]}" || { echo "F8 FAILED"; exit 1; }
   echo "--- times"
   echo "      from the order for a server to ssh: $((ready - start)) s"
-  echo "      steps 1 to 4, from a clean server to a ready one: $(($(cat "$F8_STATE/installed") - ready)) s"
-  echo "      step 6, akuda restore --latest: $(($(cat "$F8_STATE/restored") - $(cat "$F8_STATE/installed"))) s"
+  echo "      the one-line install, from a clean server to a ready one: $(($(cat "$F8_STATE/installed") - ready)) s"
+  echo "      akuda restore --latest, with the check of its rows: $(($(cat "$F8_STATE/restored") - $(cat "$F8_STATE/installed"))) s"
   echo "      all, from no server to a verified database: $(($(cat "$F8_STATE/restored") - start)) s"
   echo "--- what the test made is removed, on $new and in the bucket"
   ssh -n "${NEW[@]}" "$(declare -f mine onserver within remove_machines); . ~/akuda-env.sh; RUN=shop
     mine() { vx \$1 list --json | jq -r \".\$2[] | select((.name // \\\"\\\") | test(\\\"^shop(-|\\\$)\\\")) | .id\"; }
     remove_machines \$(mine machine machines); for x in \$(mine port ports); do vx port release \$x >/dev/null; done
     for x in \$(mine disk disks); do within 15 vx disk remove \$x; done; for x in \$(mine network networks); do within 5 vx network remove \$x; done
-    for x in \$(mine 'secret store' stores); do within 5 vx secret store remove \$x; done; rm -f ~/akuda/shop.recovery.json; onserver | wc -l" >"$TMP/left" || true
+    for x in \$(mine 'secret store' stores); do within 5 vx secret store remove \$x; done; rm -f ~/akuda/shop.recovery.json ~/shop.recovery.json; onserver | wc -l" >"$TMP/left" || true
   check "left of the database on $new" 0 "$(tail -1 "$TMP/left")"
   DBS=("$DB") LINS=("$OLDLIN") OWNERS=($MACHINES $(cat "$F8_STATE/new-machines")); export -f operator
   belongings "${OWNERS[@]}" >"$TMP/objects"

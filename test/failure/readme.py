@@ -7,6 +7,8 @@ usage: readme.py LOG ITEM... -- SSH-ARGUMENTS...
 An ITEM is one of these, done in order in one shell:
   step:N      all of step N's block
   step:N:L    only line L of it
+  line        the one-line install of README.md
+  readme:N    the Nth `akuda restore` of README.md. README_FROM replaces its example address
   here:CMD    a command on this computer, and a failure ends the run
   type:CMD    a command in the terminal that is not in the README; it is marked
 
@@ -90,6 +92,16 @@ until_prompt(60)
 for item in items:
     kind, _, what = item.partition(":")
     if kind == "here": here(what)
+    elif kind == "line":
+        command, branch = re.search(r"^curl .*install\.sh \| bash$", open("README.md").read(), re.M)[0], env.get("README_BRANCH", "main")
+        if branch != "main":
+            command = command.replace("/main/", f"/{branch}/").replace("| bash", f"| AKUDA_BRANCH={branch} bash")
+            say(f"\n(NOT AS IN THE README: it installs the branch {branch}, which is not merged yet)")
+        run("README, the one-line install", command)
+    elif kind == "readme":
+        command = re.findall(r"^akuda restore .*$", open("README.md").read(), re.M)[int(what) - 1].replace("203.0.113.7", env["README_FROM"])
+        say(f"\n(the README's example address is replaced by {env['README_FROM']})")
+        run(f"README, restore {what}", command)
     elif kind == "type": run("NOT IN THE README", what)
     else:
         n, _, line = what.partition(":")

@@ -14,7 +14,7 @@ TEST=$(basename "$0" .sh); RUN=$TEST-$RANDOM; NAME=$RUN-shop
 TMP=$(mktemp -d); LOG=$TMP/rows.log; KIT=$TMP/kit.json
 export AKUDA_PG_DISK R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET AKUDA_GATEWAY=http://10.64.255.200:9000
 export XDG_STATE_HOME=$TMP/state
-ONLY_ME=${ONLY_ME:-10.132.0.2/32} # nobody outside the server gets through the ports of a test
+ONLY_ME=${ONLY_ME:-$(ip route get 1.1.1.1 | grep -oP 'src \K\S+')/32} # this server: nobody outside the server gets through the ports of a test
 GATEWAY=/opt/akuda/akuda-gateway
 GATEWAY_LOG=/var/lib/virtax/services/host/akuda-gateway/log
 failed=0; writer=; sampler=; DBS=(); LINS=()
