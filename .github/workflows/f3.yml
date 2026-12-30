@@ -1,0 +1,32 @@
+# F3 on a free runner of GitHub, for everybody who wants to see it run: it installs virtax,
+# forks a database without the guest service, and shows that the fork cannot write into the
+# archive of the original. It has no secret. The bucket is an S3 server on the runner and
+# not R2, so a pass here is a rehearsal. evidence/ has the runs on real R2.
+name: fork test
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  f3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The runner
+        run: ls -l /dev/kvm; nproc; free -g; df -h / /mnt; uname -r
+      - name: Install virtax and Akuda, with an S3 server on the runner in place of R2
+        run: test/ci/setup.sh
+      - name: F3, a fork without the guest service
+        run: |
+          echo "The bucket is an S3 server on this runner and not R2, so this is a rehearsal."
+          . ~/akuda-env.sh; cd ~/akuda; test/failure/f3.sh
+      - name: What virtax says, after a failure
+        if: failure()
+        run: |
+          . ~/akuda-env.sh || true; vx node list || true; vx machine list || true; vx host-service list || true
+          df -h /; sudo journalctl -u 'virtax*' --no-pager -o cat -n 80 | cut -c1-300 || true; docker logs --tail 20 akuda-s3 || true

@@ -11,7 +11,7 @@
 A=$1 B=$2 WHAT=$3 ZONE=europe-west1-b SIZE=5000 n=zl-del-$3 loader= gone_pid=
 BENCH=${BENCH:-bin/walbench}
 [[ $A == akuda-[23] && $B == akuda-[23] && $A != "$B" ]] || { echo "only akuda-2 and akuda-3 are test servers"; exit 1; }
-trap 'stop_writer 2>/dev/null; kill $loader 2>/dev/null; rm -rf "$T"' EXIT
+trap 'stop_writer 2>/dev/null; kill $loader 2>/dev/null; sweep; rm -rf "$T"' EXIT
 silent() { ! ping -c 1 -W 1 "$1"; }
 there() { echo "$(gcloud compute instances list --filter="name=$1" --format='value(name)' | wc -l) $(gcloud compute disks list --filter="name=$1" --format='value(name)' | wc -l)"; }
 delete() { gcloud compute instances delete "$1" --zone $ZONE --delete-disks=all --quiet 2>&1 | sed 's|projects/[^/]*|projects/[removed]|g; s/^/      /'; }

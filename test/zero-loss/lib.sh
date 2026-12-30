@@ -59,8 +59,13 @@ clear_bucket() {
   local db=$1 l m
   [[ "$db" == db_* ]] || return 1
   for l in $(operator GET "/akuda/v1/databases/$db.json" | jq -r '.history[].lineage'); do
-    m=$(operator GET "/akuda/v1/lineages/$l/meta.json" | jq -r .owner_machine)
+    m=$(operator GET "/akuda/v1/lineages/$l/meta.json" | jq -r .owner_machine); echo "$l" >>"$T/lineages"
     { keys "akuda/v1/lineages/$l/"; echo "akuda/v1/machines/$m.json"; } | xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null'
   done
   keys "akuda/v1/databases/$db" | xargs -r -I{} bash -c 'operator DELETE "/{}" >/dev/null'
+}
+# sweep: an upload can end just after its lineage was cleared, so this looks once more.
+sweep() {
+  local l; [[ -e "$T/lineages" ]] || return 0
+  while read -r l; do keys "akuda/v1/lineages/$l/"; done <"$T/lineages" | xargs -r -P 8 -I{} bash -c 'operator DELETE "/{}" >/dev/null'
 }

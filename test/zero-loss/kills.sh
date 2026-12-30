@@ -7,7 +7,7 @@
 # STEP@boot also resets the second server at that moment, without a sync.
 . "$(dirname "$0")/lib.sh"
 A=$1 B=$2; shift 2
-trap 'stop_writer 2>/dev/null; rm -rf "$T"' EXIT
+trap 'stop_writer 2>/dev/null; sweep; rm -rf "$T"' EXIT
 ready() { on "$1" 'test "$(vx node list --json | jq -r ".members[]|select(.name==\"worker-0\")|.membership+.health")" = servingalive && curl -s -m 2 -o /dev/null $AKUDA_GATEWAY/'; }
 echo "      killed at      exit  second try  the first server confirms in between  confirmed  rows lost  holes"
 for where in "$@"; do

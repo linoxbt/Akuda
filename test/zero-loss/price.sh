@@ -5,7 +5,7 @@
 # usage: price.sh FIRST SECOND
 . "$(dirname "$0")/lib.sh"
 A=$1 B=$2 SCALE=50 CLIENTS=8 PGBENCH=${PGBENCH:-pgbench}
-trap 'rm -rf "$T"' EXIT
+trap 'sweep; rm -rf "$T"' EXIT
 setup "$A" "$B" zl-price-on || exit 1
 DBS=("$DB"); URL_on=$OLD
 on "$A" "bin/akuda create zl-price-off --from $ME/32 --kit ~/zl-price-off.kit.json --kit-saved --json" >"$T/off" 2>"$T/off.log" || { cat "$T/off.log"; check "akuda create" 0 1; exit 1; }

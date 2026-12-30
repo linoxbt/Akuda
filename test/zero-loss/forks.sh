@@ -8,7 +8,7 @@
 # the original, the text would be in the second server's files.
 . "$(dirname "$0")/lib.sh"
 A=$1 B=$2 GUEST=$3 COUNT=$4 N=zl-fork-$3
-trap 'stop_writer 2>/dev/null; rm -rf "$T"' EXIT
+trap 'stop_writer 2>/dev/null; sweep; rm -rf "$T"' EXIT
 PSQL=${PSQL:-psql}
 sql() { on "$A" "vx machine exec $1 --user postgres -- psql -U postgres -d app -XAtqc \"$2\""; }
 in_wal() { on "$B" "sudo grep -l -a -e '$1' /var/lib/akuda/standby/$N/wal/* 2>/dev/null | wc -l"; }

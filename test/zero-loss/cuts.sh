@@ -10,7 +10,7 @@
 # confirmed write.
 . "$(dirname "$0")/lib.sh"
 A=$1 B=$2 ROUNDS=$3
-trap 'stop_writer 2>/dev/null; rm -rf "$T"' EXIT
+trap 'stop_writer 2>/dev/null; sweep; rm -rf "$T"' EXIT
 boot() { on "$1" "cat /proc/sys/kernel/random/boot_id"; }
 silent() { ! ping -c 1 -W 1 "$1"; }
 ready() { on "$1" 'test "$(vx node list --json | jq -r ".members[]|select(.name==\"worker-0\")|.membership+.health")" = servingalive && curl -s -m 2 -o /dev/null $AKUDA_GATEWAY/'; }

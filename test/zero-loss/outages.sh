@@ -12,7 +12,7 @@
 A=$1 B=$2 WHAT=$3 N=zl-$3 PSQL=${PSQL:-psql}
 WAL=/var/lib/akuda/standby/$N/wal
 heal() { for p in "$A $B" "$B $A"; do on "${p% *}" "sudo ip route del blackhole $(addr "${p#* }")/32 2>/dev/null"; done; }
-undo() { stop_writer 2>/dev/null; [[ $WHAT != network ]] || heal; rm -rf "$T"; }
+undo() { stop_writer 2>/dev/null; [[ $WHAT != network ]] || heal; sweep; rm -rf "$T"; }
 trap undo EXIT
 frozen() { local a b; sleep 3; a=$(rows "$T/log"); sleep 6; b=$(rows "$T/log"); check "rows confirmed in 6 s, $1" 0 $((b - a)); }
 goes_on() { local a; a=$(rows "$T/log"); more() { (($(rows "$T/log") > a + 5)); }; t=$(now); check "writes are confirmed again, $1" yes "$(within 30 more && echo yes || echo no)"; echo "      after $(since "$t") s"; }
