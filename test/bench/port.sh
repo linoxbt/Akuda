@@ -5,8 +5,8 @@
 . "$(dirname "$0")/lib.sh"
 SERVER=$1; ME=${ONLY_ME%/32}
 SSH=(ssh -o BatchMode=yes "$SERVER")
-# Where gcloud is not set up, the rules are compared by whoever runs this test.
-rules() { if ! command -v gcloud >/dev/null; then echo '[]'; return; fi; gcloud compute firewall-rules list --format=json | jq -cS 'map({name, direction, disabled, sourceRanges, allowed, denied}) | sort'; }
+# Where gcloud is missing or has no account, the rules are compared by whoever runs this test.
+rules() { if ! gcloud config get account 2>/dev/null | grep -q .; then echo '[]'; return; fi; gcloud compute firewall-rules list --format=json | jq -cS 'map({name, direction, disabled, sourceRanges, allowed, denied}) | sort'; }
 rules >"$TMP/rules"; echo "      firewall rules: $(jq -r 'map("\(.name) from \(.sourceRanges | join(","))") | join("; ")' "$TMP/rules")"
 OTHER=$(ssh -T -G "$SERVER" | sed -n 's/^hostname //p')
 echo "      this server: $ME. The other one, $SERVER: $OTHER, and it says it is $("${SSH[@]}" 'hostname; hostname -I | cut -d" " -f1' | xargs)"

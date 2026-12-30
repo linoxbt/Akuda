@@ -72,7 +72,9 @@ if [[ $GUEST == off ]]; then
     in_machine "$F" -- pkill -f 'wal-g wal-push|akuda-wal push' || true
   fi
   check "its own archiver is refused by the gateway" yes "$(yes_no within 60 refused)"
-  check "Postgres in the fork counts failures" t "$(on "$F" "select failed_count > 0 from pg_stat_archiver")"
+  # A push tries twice, so Postgres hears of it only after the second refusal.
+  counted() { [[ $(on "$F" "select failed_count > 0 from pg_stat_archiver") == t ]]; }
+  check "Postgres in the fork counts failures" yes "$(yes_no within 20 counted)"
 fi
 # With the parent's identity, as it had it when it woke, and its archive command.
 fill "$F" 1; S=$(on "$F" "select max(name) from pg_ls_waldir() where name ~ '^[0-9A-F]{24}\$' and name < pg_walfile_name(pg_current_wal_lsn())")

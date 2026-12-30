@@ -121,20 +121,20 @@ async def main():
             bad, _ = await a.call(tool, quiet=True, database=DB, name=f"{RUN}-x"); check(f"{tool} is refused", True, bad)
         bad, text = await a.call("list_databases"); check("it lists the database", True, not bad and DB in text)
         bad, text = await a.call("status", database=DB); check("status says PROTECTED", True, not bad and "PROTECTED" in text and "UNPROTECTED" not in text)
-        bad, text = await a.call("plan_restore", database=DB); check("plan_restore answers", False, bad)
+        bad, text = await a.call("plan_restore", database=DB); check("plan_restore answers", True, not bad)
         bad, _ = await a.call("plan_restore", database=DB, at="2020-01-01T00:00:00Z"); check("a time before the first backup is refused", True, bad)
-        bad, _ = await a.call("backup", database=DB); check("backup works", False, bad)
+        bad, _ = await a.call("backup", database=DB); check("backup works", True, not bad)
         print("  a drill, and a backup while it runs")
         drill = asyncio.create_task(a.call("drill", database=DB)); await asyncio.sleep(4)
         bad, text = await a.call("backup", database=DB); check("the second change waits its turn: refused", True, bad and "still running" in text)
-        bad, _ = await a.call("status", quiet=True, database=DB); check("status still answers", False, bad)
-        bad, text = await drill; check("drill works", False, bad)
+        bad, _ = await a.call("status", quiet=True, database=DB); check("status still answers", True, not bad)
+        bad, text = await drill; check("drill works", True, not bad)
         for name in ("--help", "../" + DB, f"{DB}; id", f"{DB} --replace", ""):
             bad, text = await a.call("status", quiet=True, database=name); check(f"the name {name!r} is refused", True, bad)
         bad, text = await a.call("drill", quiet=True, database=DB, at="--kit=/etc/passwd"); check("a time that is an option is refused", True, bad)
         await asyncio.sleep(12); _, text = await a.call("plan_restore", quiet=True, database=DB); at = json.loads(text)["window_to"]
-        bad, text = await a.call("plan_restore", database=DB, at=at); check("plan_restore for a chosen time answers", False, bad)
-        bad, text = await a.call("drill", database=DB, at=at); check("and a drill to that time works", False, bad)
+        bad, text = await a.call("plan_restore", database=DB, at=at); check("plan_restore for a chosen time answers", True, not bad)
+        bad, text = await a.call("drill", database=DB, at=at); check("and a drill to that time works", True, not bad)
     p = subprocess.run(["ssh", SERVER, f"akuda mcp --from {ip}/32"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
     print("      " + p.stderr.strip()); check("--from without a tool that needs it: exit code", 2, p.returncode)
 
@@ -142,7 +142,7 @@ async def main():
     async with Agent("--allow-fork", f"--from {ip}/32") as a:
         check("tools", sorted(ALWAYS + ["fork"]), await a.tools())
         bad, _ = await a.call("restore", quiet=True, database=DB); check("restore is refused", True, bad)
-        bad, text = await a.call("fork", database=DB, name=f"{RUN}-try"); check("fork works", False, bad)
+        bad, text = await a.call("fork", database=DB, name=f"{RUN}-try"); check("fork works", True, not bad)
         secrets["the fork's password"] = re.search(r"//\w+:([^@]+)@", there(f"cat {RUN}-try.url"))[1]
         check("the connection line is in a private file on the server", "600", there(f"stat -c %a {RUN}-try.url"))
         fork = json.loads(text)["machine"]
@@ -176,7 +176,7 @@ async def main():
             a.last = ""
             task = asyncio.create_task(a.call("restore", database=DB))
             await asyncio.sleep(6)
-            print(f"      the restore's last message: {hide(a.last)}\n      kill -9 of the client's ssh"); check("the restore had not ended", False, task.done())
+            print(f"      the restore's last message: {hide(a.last)}\n      kill -9 of the client's ssh"); check("the restore was still running then", True, not task.done())
             os.kill(int(open(a.pid).read()), signal.SIGKILL)
             await asyncio.wait_for(task, 20)
     start = time.time()
@@ -194,8 +194,8 @@ async def main():
 
     print("--- every answer, description and progress message that the clients got")
     everything = "\n".join(said); print(f"      {len(said)} messages, {len(everything)} characters")
-    for name, value in secrets.items(): check(f"has {name}", False, value in everything)
-    check("has a password in a connection line", False, bool(re.search(LOGIN, everything)))
+    for name, value in secrets.items(): check(f"they are free of {name}", True, value not in everything)
+    check("and of a connection line with a password", True, not re.search(LOGIN, everything))
 
 def clean_up():
     print("--- what the test made is removed")
