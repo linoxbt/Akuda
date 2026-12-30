@@ -88,6 +88,8 @@ at=$("$PSQL" "$LINE" -XAtqc "select to_char(clock_timestamp() at time zone 'utc'
 sql "$LINE" "select count(*) from customers"
 sleep 1; sql "$LINE" "drop table customers"
 sql "$LINE" "select count(*) from customers"
+note "A moment can be restored once it is in the bucket, about 10 s later."
+within 40 on "$B" "bin/akuda restore $SHOP --at $at --kit ~/$SHOP.kit.json --dry-run"
 note "Back to $at, just before the drop:"
 show "$B" "bin/akuda restore $SHOP --at $at --replace --from $ME/32 --kit ~/$SHOP.kit.json"
 sql "$LINE" "select count(*) from customers"
