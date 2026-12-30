@@ -8,7 +8,8 @@ usage: evidence/check.py            check the files git would publish, and every
 The values come from files outside the repo: ~/.config/akuda/r2.env, the test
 buckets' keys next to it,
 ~/.config/akuda/private-words (lines NAME=VALUE), the virtax API key and state in
-~/virtax-one, and this user's SSH keys.
+~/virtax-one, the same of the test servers in ~/.config/akuda/servers, and this
+user's SSH keys.
 """
 import os, re, subprocess, sys
 from pathlib import Path
@@ -45,6 +46,7 @@ def values():
     # Every long line of a key file: PEM bodies and tokens.
     n = 0
     keys = [p for p in (home / "virtax-one/.virtax-state").rglob("*") if p.is_file()]
+    keys += [p for p in (home / ".config/akuda/servers").rglob("*") if p.is_file()]
     keys += [p for p in (home / ".ssh").glob("*") if p.is_file() and b"PRIVATE KEY" in p.read_bytes()]
     for path in keys:
         text = path.read_text(errors="ignore")

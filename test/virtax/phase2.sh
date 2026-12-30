@@ -10,6 +10,7 @@ set -euo pipefail
 : "${AKUDA_PG_DISK:?}" "${R2_ENDPOINT:?}" "${R2_BUCKET:?}" "${R2_KEY_ID:?}" "${R2_SECRET:?}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export AKUDA_PG_DISK R2_ENDPOINT R2_BUCKET R2_KEY_ID R2_SECRET AKUDA_GATEWAY=http://10.64.255.200:9000
+ONLY_ME=${ONLY_ME:-10.132.0.2/32} # this server, the only one that its ports let in
 D=/var/lib/postgresql/data/pgdata
 RUN=p2-$RANDOM; TMP=$(mktemp -d); LOG=$TMP/rows.log; failed=0; writer=; ALL=()
 umask 077
@@ -65,7 +66,7 @@ machine() { vx machine list --json | jq -r --arg n "$RUN-$1" '.machines[] | sele
 sql() { vx machine exec "$(machine "$1")" -- psql -h /var/run/postgresql -U postgres -d app -XAtc "$2"; }
 url() { echo "postgres://app:$PASSWORD@$(vx machine get "$(machine "$1")" --json | jq -r '.shape.devices[] | select(.kind == "net").address'):5432/app?sslmode=require"; }
 # restore NAME ARGS...: prints the exit code. The output goes to files.
-restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n --from 10.132.0.2/32 $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" --from 10.132.0.2/32 "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
+restore() { local n=$1 c=0; shift; echo "\$ akuda restore shop --kit $(basename "${KIT:-kit.json}") --name $RUN-$n --from $ONLY_ME $*" >"$TMP/$n.err"; bin/akuda restore shop --kit "${KIT:-$TMP/kit.json}" --name "$RUN-$n" --from $ONLY_ME "$@" >"$TMP/$n.out" 2>>"$TMP/$n.err" || c=$?; echo $c; }
 verify() { local n=$1 c=0; shift; echo "\$ writer verify --log rows.log $*" >"$TMP/result"; DATABASE_URL=$(url "$n") bin/writer verify --log "$LOG" "$@" >>"$TMP/result" 2>&1 || c=$?; echo $c; }
 value() { grep "^$1  " "$TMP/result" | sed "s/^$1 *//"; }
 current() { operator GET "/akuda/v1/databases/$DB.json" | jq -r .current_lineage; }
