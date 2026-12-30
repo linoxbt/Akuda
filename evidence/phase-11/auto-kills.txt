@@ -1,0 +1,40 @@
+test:         F16: a takeover is killed, and the automatic takeover finishes it by itself
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql AUTO=1 test/zero-loss/kills.sh akuda-3 akuda-2 fenced replay promote switched fenced@boot promote@boot switched@boot
+directory:    the root of the repo
+commit:       8aa726665356151ffadb11925b2389b902dd705b
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T21:42:59.904Z
+=== output, stdout and stderr
+      killed at      exit  second try  the first server confirms in between  confirmed  rows lost  holes
+      fenced        killed      itself                                    no        244          0      0
+      replay        killed      itself                                    no        371          0      0
+      promote       killed      itself                                    no        187          0      0
+      switched      killed      itself                                    no        340          0      0
+      fenced@boot   killed      itself                                    no        206          0      0
+      promote@boot  killed      itself                                    no        205          0      0
+      switched@boot killed      itself                                    no        212          0      0
+KILLS PASS
+=== end of output
+ended:        2026-12-30T21:51:42.437Z
+exit code:    0

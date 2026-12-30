@@ -1,0 +1,48 @@
+test:         F12: a zero-loss database is forked 20 times, with the guest service
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/forks.sh akuda-3 akuda-2 on 20
+directory:    the root of the repo
+commit:       8aa726665356151ffadb11925b2389b902dd705b
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T22:56:36.107Z
+=== output, stdout and stderr
+      fork  commits wait  its client's commit  waiting in it  its text at the receiver  the original's text there  confirmed meanwhile  longest wait
+FAIL  fork 1: the original's text is at the receiver: got no, want yes
+         1         false            confirmed              0                         0                         no                  594         0.5 s
+--- at the end the second server takes over, and must have all that the original confirmed
+ok    akuda takeover: 0
+ok    verify: 0
+      newest confirmed   2026-12-30T22:57:35.141Z, 1367 rows
+      newest restored    2026-12-30T22:57:35.141Z, 1367 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+ok    holes: 0
+FORKS FAIL
+=== end of output
+ended:        2026-12-30T22:57:37.956Z
+exit code:    1

@@ -1,0 +1,45 @@
+test:         F11: power cuts with the automatic takeover, nobody types a command, part 1
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/cuts.sh akuda-3 akuda-2 13 auto
+directory:    the root of the repo
+commit:       8aa726665356151ffadb11925b2389b902dd705b
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T20:37:48.271Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+cat: /home/g0xlinofx/zl-cut-1.kit.json: No such file or directory
+error: /home/g0xlinofx/zl-cut-1.kit.json is not a recovery kit
+FAIL  akuda standby zl-cut-1: got 1, want 0
+--- all rounds
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp.1FIW7gE096/all'
+awk: fatal: cannot open file `/tmp/tmp.1FIW7gE096/all' for reading: No such file or directory
+FAIL  the first new write came within 15 s of the cut, in every round: got , want yes
+test/zero-loss/cuts.sh: line 104: /tmp/tmp.1FIW7gE096/all: No such file or directory
+FAIL  rounds: got , want 13
+POWER CUTS FAIL
+=== end of output
+ended:        2026-12-30T20:38:01.374Z
+exit code:    1

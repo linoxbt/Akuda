@@ -1,0 +1,50 @@
+test:         F16: a takeover is killed at every step and run again
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/kills.sh akuda-3 akuda-2 check fence fenced stopped wake replay promote records lineage switched port done fenced@boot stopped@boot replay@boot promote@boot switched@boot
+directory:    the root of the repo
+commit:       8aa726665356151ffadb11925b2389b902dd705b
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T22:37:14.657Z
+=== output, stdout and stderr
+      killed at      exit  second try  the first server confirms in between  confirmed  rows lost  holes
+      check         killed      exit 0                               allowed        626          0      0
+      fence         killed      exit 0                               allowed        471          0      0
+      fenced        killed      exit 0                                    no        514          0      0
+      stopped       killed      exit 0                                    no        674          0      0
+      wake          killed      exit 0                                    no        526          0      0
+      replay        killed      exit 0                                    no        662          0      0
+      promote       killed      exit 0                                    no        521          0      0
+      records       killed      exit 0                                    no        650          0      0
+      lineage       killed      exit 0                                    no        532          0      0
+      switched      killed      exit 0                                    no        690          0      0
+      port          killed      exit 0                                    no        613          0      0
+      done          killed      exit 0                                    no        839          0      0
+      fenced@boot   killed      exit 0                                    no        661          0      0
+      stopped@boot  killed      exit 0                                    no        722          0      0
+      replay@boot   killed      exit 0                                    no        567          0      0
+      promote@boot  killed      exit 0                                    no        528          0      0
+      switched@boot killed      exit 0                                    no        669          0      0
+KILLS PASS
+=== end of output
+ended:        2026-12-30T22:56:32.455Z
+exit code:    0

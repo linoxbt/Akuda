@@ -1,0 +1,83 @@
+test:         F13: the receiver dies, comes back, and the mode is switched off
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/outages.sh akuda-3 akuda-2 receiver
+directory:    the root of the repo
+commit:       8aa726665356151ffadb11925b2389b902dd705b
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 8aa726665356, sha256 3dbd8cd20954da93..., as it runs on the server
+akuda:        commit 8aa726665356, sha256 1c4c5a000fd01e65...
+akuda-wal:    commit 8aa726665356, sha256 13d64ae8f32dd567...
+akuda-guest:  commit 8aa726665356, sha256 656519d01ae04f38...
+writer:       commit 8aa726665356, sha256 1eefdf80acbd3b71...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T22:32:32.334Z
+=== output, stdout and stderr
+ok    status on the first server: PROTECTED
+  zero loss on, every confirmed commit is on the second server too
+--- the receiver is killed once. systemd starts it again
+ok    writes are confirmed again, after a kill: yes
+      after 3.1 s
+--- it dies and stays away
+ok    rows confirmed in 6 s, without a receiver: 0
+ok    status on the first server: WRITES STOPPED
+  reason    the second server does not confirm commits, and 1 of them wait, the oldest for 2 s. If it does not come back, akuda zero-loss off zl-receiver lets them go on
+ok    status on the second server: STANDBY NOT READY
+  reason    the receiver is not connected, so writes on the primary stop: its service akuda-receiver-zl-receiver.service does not run, or has only just started
+--- it comes back
+ok    writes are confirmed again, with the receiver: yes
+      after 1.0 s
+ok    status on the first server: PROTECTED
+  zero loss on, every confirmed commit is on the second server too
+ok    status on the second server: STANDBY READY
+  receiver  connected for 7 s, last segment 00000001000000000000000A
+ok    verify: 0
+      newest confirmed   2026-12-30T22:33:31.755Z, 752 rows
+      newest restored    2026-12-30T22:33:31.755Z, 752 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+ok    holes: 0
+ok    the record in the bucket says that commits wait: lin_01MB4HASQV5KVDXMN7NFE0G3SN
+--- it dies again, and the mode is switched off
+ok    rows confirmed in 6 s, without a receiver: 0
+the zero-loss mode of zl-receiver is off. Commits do not wait any more, and those that did have gone on
+ok    akuda zero-loss off: 0
+ok    writes are confirmed again, without the mode: yes
+      after 0.5 s
+ok    a takeover is refused after that: 1
+error: zl-receiver: commits do not wait for this server, so the newest ones can be missing here. The mode was not finished, or was switched off. Nothing was changed. --accept-loss takes over all the same
+ok    because commits do not wait: yes
+ok    and has not shut the first server out: no
+ok    verify: 0
+      newest confirmed   2026-12-30T22:33:45.784Z, 1048 rows
+      newest restored    2026-12-30T22:33:45.784Z, 1048 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+ok    holes: 0
+OUTAGE PASS
+=== end of output
+ended:        2026-12-30T22:33:47.740Z
+exit code:    0

@@ -5,20 +5,22 @@
 # usage: forks.sh FIRST SECOND on|off COUNT     on or off: the guest service
 #
 # Each fork writes a row with a text of its own. If the receiver took WAL from a fork, or
-# the original, the text would be in the second server's files.
+# the original, the text would be in the second server's files. A text that lies across two
+# pages of the WAL is not found there, so each row has it twice. At the end the database on the
+# second server must hold every text of the original and none of a fork.
 . "$(dirname "$0")/lib.sh"
 A=$1 B=$2 GUEST=$3 COUNT=$4 N=zl-fork-$3
 trap 'stop_writer 2>/dev/null; sweep; rm -rf "$T"' EXIT
 PSQL=${PSQL:-psql}
 sql() { on "$A" "vx machine exec $1 --user postgres -- psql -U postgres -d app -XAtqc \"$2\""; }
-in_wal() { on "$B" "sudo grep -l -a -e '$1' /var/lib/akuda/standby/$N/wal/* 2>/dev/null | wc -l"; }
+in_wal() { on "$B" "sudo env LC_ALL=C grep -l -a -F -e '$1' /var/lib/akuda/standby/$N/wal/* 2>/dev/null | wc -l"; }
 # longest FROM: the longest time between two confirmed rows after row FROM, in seconds.
 longest() { tail -n "+$1" "$T/log" | awk '{split($2, t, /[:TZ]/); s = t[2] * 3600 + t[3] * 60 + t[4]; if (p != "" && s - p > m) m = s - p; p = s} END {printf "%.1f", m}'; }
 # as_client TEXT: a commit in the fork by its own client. It has 5 seconds.
 as_client() {
   local url out
   url=$(jq -r .url "$T/fork.json" | sed "s#sslrootcert=[^&]*#sslrootcert=$T/fork.crt#")
-  out=$(PGCONNECT_TIMEOUT=3 timeout 5 "$PSQL" "$url" -XAtqc "insert into marks values ('$1')" 2>&1); echo "$?${out:+ $out}"
+  out=$(PGCONNECT_TIMEOUT=3 timeout 5 "$PSQL" "$url" -XAtqc "insert into marks values ('$1 $1')" 2>&1); echo "$?${out:+ $out}"
 }
 setup "$A" "$B" "$N" || exit 1
 sql "$M" "create table marks (m text); alter table marks owner to app" >/dev/null
@@ -35,8 +37,9 @@ for i in $(seq "$COUNT"); do
   got=$(as_client "$mark")
   inside=$(sql "$F" "select count(*) from pg_stat_activity where wait_event = 'SyncRep'")
   # So that the row is in the fork's WAL in any case, and is sent if it can be.
-  sql "$F" "set synchronous_commit = local; insert into marks values ('$mark')" >/dev/null
-  code=$(PGCONNECT_TIMEOUT=3 timeout 8 "$PSQL" "$LINE" -XAtqc "insert into marks values ('$own')" >/dev/null 2>&1; echo $?)
+  sql "$F" "set synchronous_commit = local; insert into marks values ('$mark $mark')" >/dev/null
+  code=$(PGCONNECT_TIMEOUT=3 timeout 8 "$PSQL" "$LINE" -XAtqc "insert into marks values ('$own $own')" >/dev/null 2>&1; echo $?)
+  [[ $code != 0 ]] || echo "$own $own" >>"$T/own"
   quiet "fork $i: a commit of the original" 0 "$code"
   sleep 1; stolen=$(in_wal "$mark") there=$(in_wal "$own")
   if [[ $GUEST == on ]]; then
@@ -48,6 +51,7 @@ for i in $(seq "$COUNT"); do
   fi
   quiet "fork $i: files at the receiver with its text" 0 "$stolen"
   quiet "fork $i: the original's text is at the receiver" yes "$([[ $there -ge 1 ]] && echo yes || echo no)"
+  [[ $there -ge 1 ]] || on "$B" "sudo rm -rf /var/tmp/akuda-wal-$i; sudo cp -a /var/lib/akuda/standby/$N/wal /var/tmp/akuda-wal-$i; sudo ls -l --time-style=full-iso /var/tmp/akuda-wal-$i"
   if [[ $GUEST == off && $i == 1 ]]; then
     # wal_sender_timeout is 10 s. The inherited connection ends then, and that must not release anything.
     sleep 25; check "after 25 s more, the first fork's commit still waits" yes "$([[ $(sql "$F" "select count(*) from pg_stat_activity where wait_event = 'SyncRep'") -ge 1 ]] && echo yes || echo no)"
@@ -61,6 +65,9 @@ done
 echo "--- at the end the second server takes over, and must have all that the original confirmed"
 on "$B" "bin/akuda takeover $N --json" >"$T/take" 2>"$T/take.log"; check "akuda takeover" 0 $?
 sleep 6; stop_writer
+"$PSQL" "$LINE" -XAtqc "select m from marks" | sort >"$T/marks"
+check "the original's $(wc -l <"$T/own") confirmed texts, in the database on the second server" "$(wc -l <"$T/own")" "$(sort "$T/own" | comm -12 - "$T/marks" | wc -l)"
+check "texts of a fork in it" 0 "$(grep -c ^fork- "$T/marks")"
 DATABASE_URL=$LINE $WRITER verify --log "$T/log" >"$T/verify"; check "verify" 0 $?; sed 's/^/      /' "$T/verify"
 check "confirmed rows lost" 0 "$(value "$T/verify" "rows lost")"; check "holes" 0 "$(value "$T/verify" holes)"
 clear_server "$A" "$N" & clear_server "$B" "$N" & clear_bucket "$DB" & wait

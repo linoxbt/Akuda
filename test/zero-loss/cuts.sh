@@ -6,7 +6,8 @@
 # usage: [SLEPT=7] cuts.sh FIRST SECOND ROUNDS [auto]
 #
 # With SLEPT the power goes once the standby sleeps and that many WAL segments wait for it.
-# It wakes at 8, so 7 is the worst moment.
+# It wakes at 8, so 7 is the worst moment. SLEPT=falling cuts it while the standby goes to
+# sleep, which nothing can interrupt.
 #
 # With auto the second server takes over by itself, and nobody types a command.
 #
@@ -20,6 +21,7 @@ boot() { on "$1" "cat /proc/sys/kernel/random/boot_id"; }
 silent() { ! ping -c 1 -W 1 "$1"; }
 ready() { on "$1" 'test "$(vx node list --json | jq -r ".members[]|select(.name==\"worker-0\")|.membership+.health")" = servingalive && curl -s -m 2 -o /dev/null $AKUDA_GATEWAY/'; }
 running() { on "$1" "test \"\$(vx machine get $2 --json | jq -r .phase)\" = running"; }
+falling() { on "$B" "m=\$(vx machine list --json | jq -r '.machines[]|select(.name==\"$n-standby\").id'); for i in \$(seq 300); do p=\$(vx machine get \$m --json | jq -r '.phase + \" \" + .wanted'); [ \"\$p\" = \"running hibernated\" ] && exit 0; [ \"\${p% *}\" = hibernated ] && exit 1; sleep .1; done; exit 1"; }
 slept() { on "$B" "bin/akuda status $n --json" | jq -e ".standby.phase == \"hibernated\" and .standby.segments_to_replay >= $SLEPT"; }
 more() { (($(rows "$1") > $2)); }
 # try_old SERVER MACHINE: the outcome of writes on the old server, for 6 seconds each.
@@ -35,8 +37,9 @@ for r in $(seq "$ROUNDS"); do
   n=zl-cut-$r log=$T/$r.log
   setup "$A" "$B" "$n" || break
   [[ -z $AUTO ]] || { on "$B" "bin/akuda takeover $n --auto on" >"$T/$r.auto" 2>&1 || { cat "$T/$r.auto"; check "akuda takeover --auto on" 0 1; break; }; }
-  was=$(boot "$A"); : >"$log"; start_writer "$log"; sleep 8
-  if [[ -n ${SLEPT:-} ]]; then within 240 slept || { check "round $r: the standby sleeps, and $SLEPT segments wait" yes no; on "$B" "bin/akuda status $n"; break; }; fi
+  was=$(boot "$A"); : >"$log"; start_writer "$log"
+  if [[ ${SLEPT:-} == falling ]]; then falling || { check "round $r: the power goes while the standby goes to sleep" yes no; break; }; else sleep 8; fi
+  if [[ -n ${SLEPT:-} && $SLEPT != falling ]]; then within 240 slept || { check "round $r: the standby sleeps, and $SLEPT segments wait" yes no; on "$B" "bin/akuda status $n"; break; }; fi
   cut=$(now)
   timeout 3 ssh -n -o BatchMode=yes "$A" "sudo sh -c 'echo b >/proc/sysrq-trigger'" >/dev/null 2>&1
   if [[ -z $AUTO ]]; then
