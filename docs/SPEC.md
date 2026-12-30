@@ -717,9 +717,8 @@ Whether commits wait is noted in two places. The database's record in the bucket
 
 Measured by hand on virtax 0.1.27 ([`pool.txt`](../evidence/phase-11/pool.txt), [`wakes.txt`](../evidence/phase-11/wakes.txt)): 100 hibernations of a Postgres machine that wrote to both its disks took 25.8 GiB of the pool, about 0.26 GiB each. Stopping the machine did not give that back, only removing its disks did. 1,000 sleeps and wakes of a machine with a read-only root all worked. So a standby that woke every five minutes would fill a 60 GiB pool in a day.
 
-* The standby's root disk is read-only, so that only its data disk counts.
 * It wakes every 6 hours, or once 64 WAL segments (1 GiB) wait, so that a takeover never has much to replay.
-* It sleeps again when it has caught up and its last sleep began four hours ago or more. A busy database therefore keeps its standby awake, and it sleeps at most 6 times a day.
+* It sleeps again when it has caught up and its last sleep began four hours ago or more. A busy database therefore keeps its standby awake, and it sleeps at most 6 times a day. At 0.26 GiB each that is about 1.6 GiB of the pool a day at most.
 * With less than 35% of the pool free it does not sleep any more, and stays awake. `akuda standby --remove`, and making it again, gives the space back.
 * `status` and `watch` warn when the pool or the free memory gets low, when the standby is behind, and when a wake failed.
 
