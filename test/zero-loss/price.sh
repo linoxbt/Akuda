@@ -18,17 +18,19 @@ for m in on off; do
   $PGBENCH -i -q -s $SCALE "${!u}" >/dev/null 2>&1 & done; wait
 sleep 20
 r=0; for m in off on on off off on; do
-  r=$((r + 1)); u=URL_$m
+  r=$((r + 1)); u=URL_$m; began=$(date -u +%T)
   $PGBENCH -n -c 1 -T 15 -f "$T/one.sql" -l --log-prefix="$T/run$r" "${!u}" >"$T/one$r" 2>&1 || { cat "$T/one$r"; check "pgbench" 0 1; }
   $PGBENCH -n -c $CLIENTS -j 2 -T 40 "${!u}" >"$T/tpc$r" 2>&1 || { cat "$T/tpc$r"; check "pgbench" 0 1; }
-  python3 - "$m" "$r" "$T" <<'P' | tee -a "$T/all"
+  python3 - "$m" "$r" "$T" "$began" <<'P' | tee -a "$T/all"
 import sys, glob, re
-m, r, t = sys.argv[1:]
+m, r, t, began = sys.argv[1:]
 v = sorted(int(l.split()[2]) / 1000 for f in glob.glob(f"{t}/run{r}.*") for l in open(f))
 s = open(f"{t}/tpc{r}").read(); g = lambda p: float(re.search(p, s)[1])
-print(f"      run {r}, mode {m:3}: one client, one row in each commit: median {v[len(v)//2]:.2f} ms, 99% under {v[len(v)*99//100]:.2f} ms. pgbench: {g(r'tps = ([0-9.]+)'):.0f} tps, {g(r'latency average = ([0-9.]+)'):.1f} ms, {int(g(r'failed transactions: ([0-9]+)'))} failed")
+print(f"      run {r} from {began}, mode {m:3}: one client, one row in each commit: median {v[len(v)//2]:.2f} ms, 99% under {v[len(v)*99//100]:.2f} ms. pgbench: {g(r'tps = ([0-9.]+)'):.0f} tps, {g(r'latency average = ([0-9.]+)'):.1f} ms, {int(g(r'failed transactions: ([0-9]+)'))} failed")
 P
 done
+echo "      when the standby slept and woke, on the second server's disk, where the receiver also writes:"
+on "$B" "sudo -n journalctl -u akuda-keeper-zl-price-on --no-pager -o short-iso --utc" | grep -E 'sleep|waking' | sed 's/^\([^ ]*\) .*\]: /      \1  /'
 python3 - "$T/all" <<'P'
 import sys, re, statistics as s
 rows = [re.search(r"mode (\w+).*median ([\d.]+) ms, 99% under ([\d.]+) ms.*: (\d+) tps, ([\d.]+) ms", l).groups() for l in open(sys.argv[1])]

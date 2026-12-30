@@ -7,7 +7,10 @@ ready() { on "$1" "select count(*) from pg_ls_archive_statusdir() where name lik
 fill() { on "$1" "call fill($2)" >/dev/null; }
 wal() { on "$1" "checkpoint" >/dev/null; on "$1" "select count(*) from pg_ls_waldir() where name ~ '^[0-9A-F]{24}\$'"; }
 # objects: key and ETag of everything in the parent's archive.
-objects() { operator GET "?list-type=2&prefix=akuda%2Fv1%2Flineages%2F$LIN%2F" | sed 's/<Contents>/\n/g' | sed -n 's|.*<Key>\([^<]*\)</Key>.*<ETag>\([^<]*\)</ETag>.*|\1 \2|p' | sort; }
+objects() {
+  operator GET "?list-type=2&prefix=akuda%2Fv1%2Flineages%2F$LIN%2F" | sed 's/<Contents>/\n/g' | awk '
+    match($0, /<Key>[^<]*/) {k = substr($0, RSTART + 5, RLENGTH - 5); e = match($0, /<ETag>[^<]*/) ? substr($0, RSTART + 6, RLENGTH - 6) : "none"; print k, e}' | sort
+}
 asks_guest() { echo '{}' | vx machine call "$1" akuda-guest /akuda.v1.Guest/Status; }
 no_guest() { local said; said=$(asks_guest "$1" 2>&1) || true; [[ "$said" == *"no such guest service"* ]]; }
 # held FROM TO: the longest time between two confirmed rows in between, in seconds.
@@ -28,6 +31,7 @@ echo "--- the fork, while a client commits rows and WAL segments wait for the ar
 loaded=$(utc); fill "$M" 40 & filler=$!
 sleep 4
 objects >"$TMP/before"
+check "objects are listed, with their ETags" yes "$([[ -s "$TMP/before" ]] && ! grep -q ' none$' "$TMP/before" && echo yes || echo no)"
 echo "      objects in the parent's archive: $(wc -l <"$TMP/before"), segments waiting: $(ready "$M")"
 echo "\$ akuda fork $NAME --name $RUN-fork --from $ONLY_ME --json"
 timeline_start; sleep 1
