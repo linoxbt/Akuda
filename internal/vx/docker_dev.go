@@ -165,6 +165,10 @@ func (d DockerMachines) Wake(context.Context, string) error {
 	return errors.New("containers cannot be hibernated")
 }
 
+func (d DockerMachines) Kill(context.Context, string) error {
+	return errors.New("containers are not stopped by force")
+}
+
 func (d DockerMachines) Room(context.Context) (Room, error) {
 	return Room{}, errors.New("containers have no pool")
 }

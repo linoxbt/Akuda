@@ -525,6 +525,11 @@ func (c *cli) Wake(ctx context.Context, id string) error {
 	return err
 }
 
+func (c *cli) Kill(ctx context.Context, id string) error {
+	_, err := c.run(ctx, "", "machine", "stop", id, "--force", "--wait")
+	return err
+}
+
 func (c *cli) Room(ctx context.Context) (Room, error) {
 	nodes, err := c.run(ctx, "", "node", "list", "--json")
 	if err != nil {

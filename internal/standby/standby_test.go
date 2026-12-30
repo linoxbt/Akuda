@@ -132,6 +132,14 @@ func (f *fakeMachines) Hibernate(context.Context, string) error {
 	f.did, f.phase = append(f.did, "hibernate"), "hibernated"
 	return nil
 }
+func (f *fakeMachines) Kill(context.Context, string) error {
+	f.did, f.phase = append(f.did, "kill"), "stopped"
+	return nil
+}
+func (f *fakeMachines) Start(context.Context, string) error {
+	f.did, f.phase = append(f.did, "start"), "running"
+	return nil
+}
 func (f *fakeMachines) Wake(context.Context, string) error {
 	f.did = append(f.did, "wake")
 	if f.wakeErr == nil {
@@ -241,11 +249,35 @@ func (s *sleepy) Phase(context.Context, string) (string, error) {
 }
 
 func TestBringUpWaitsForAMachineThatGoesToSleep(t *testing.T) {
-	m := &sleepy{fakeMachines: fakeMachines{phase: "to be hibernated"}}
+	m := &sleepy{fakeMachines: fakeMachines{phase: vx.ToBeHibernated}}
 	if err := (Runner{Machines: m}).bringUp(context.Background(), "m"); err != nil {
 		t.Fatal(err)
 	}
 	if m.phase != "running" || !slices.Equal(m.did, []string{"wake"}) || m.looks < 4 {
 		t.Errorf("%s after %d looks, did %v", m.phase, m.looks, m.did)
+	}
+}
+
+// After a power cut in the middle of it virtax never finishes a hibernation.
+func TestAStandbyThatIsStuckOnItsWayToSleep(t *testing.T) {
+	defer func(d time.Duration) { sleepPatience = d }(sleepPatience)
+	sleepPatience = 50 * time.Millisecond
+	f := &fakeMachines{phase: vx.ToBeHibernated, room: roomy()}
+	if err := (Runner{Machines: f, Log: t.Logf}).bringUp(context.Background(), "m"); err != nil || !slices.Equal(f.did, []string{"kill", "start"}) {
+		t.Errorf("a takeover did %v, %v", f.did, err)
+	}
+	f = &fakeMachines{phase: vx.ToBeHibernated, room: roomy()}
+	k := newKeeper(t, f, seg+"05")
+	if err := k.round(context.Background()); err != nil || len(f.did) != 0 {
+		t.Errorf("too early: did %v, %v", f.did, err)
+	}
+	k.falling = time.Now().Add(-stuckAfter)
+	for range 2 {
+		if err := k.round(context.Background()); err == nil {
+			t.Error("it was not reported")
+		}
+	}
+	if !slices.Equal(f.did, []string{"kill", "start"}) {
+		t.Errorf("the keeper did %v", f.did)
 	}
 }

@@ -730,8 +730,8 @@ WAL is deleted only below the segment that the standby would begin with after a 
 `akuda takeover shop`, on the second server. Each step can be done again, so the command can be killed anywhere and run again.
 
 0. **Check**, before anything changes: the standby was finished, the bucket answers, and no other server has taken the database over.
-1. **Fence.** Write the fence file and flush it and its folder. Stop the receiver. Take the lock that the receiver holds for as long as it lives. The receiver takes that lock first, then looks for the fence, and only then runs `pg_receivewal`. So once `takeover` has the lock, the old primary can never get another confirmation, also after a reboot. If the lock does not come, `takeover` stops here.
-2. **Wake** the standby, or start it if it has ended.
+1. **Fence.** Kill the receiver. Write the fence file and flush it and its folder. Kill the receiver again, in case systemd has started it in between. Take the lock that the receiver holds for as long as it lives. The receiver takes that lock first, then looks for the fence, and only then runs `pg_receivewal`. So once `takeover` has the lock, the old primary can never get another confirmation, also after a reboot. If the lock does not come, `takeover` stops here.
+2. **Wake** the standby, or start it if it has ended. If the server lost its power while the standby went to sleep, virtax never finishes that and refuses to wake it. After 10 seconds `takeover` stops such a standby by force and starts it, and Postgres recovers as after a crash. The keeper does the same after 2 minutes.
 3. **Replay.** Only now does the gateway also hand out the last, partial segment. The standby must reach the end of what was received. After that point the received file must hold no complete record. If it does, `takeover` refuses.
 4. **Promote**, and give the machine a lineage of its own, as a restore does. Its machine record has named that lineage since it was made, so only the lineage's own record and the database's record are written now.
 5. **Open the port** and print the connection line. The first base backup follows. Until it is done, `status` says UNPROTECTED.

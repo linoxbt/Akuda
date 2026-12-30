@@ -56,6 +56,9 @@ type Room struct {
 	MemoryFree int64 `json:"memory_free"`
 }
 
+// ToBeHibernated is the phase of a machine that still runs and goes to sleep.
+const ToBeHibernated = "to be hibernated"
+
 // Machines creates database machines and works in them.
 type Machines interface {
 	// Create starts a machine from the Postgres image on a private network, with
@@ -76,12 +79,14 @@ type Machines interface {
 	// paused or starting is alive: it can go on at any moment.
 	Alive(ctx context.Context, id string) (bool, error)
 	// Phase is what the machine does now, such as running or hibernated, or "" if it is not
-	// on this cluster. One that still runs and goes to sleep is "to be hibernated".
+	// on this cluster. One that still runs and goes to sleep is ToBeHibernated.
 	Phase(ctx context.Context, id string) (string, error)
 	// Hibernate puts a running machine's memory away, and returns when that is done.
 	Hibernate(ctx context.Context, id string) error
 	// Wake goes on with a machine that was hibernated.
 	Wake(ctx context.Context, id string) error
+	// Kill ends a running machine without telling it.
+	Kill(ctx context.Context, id string) error
 	// Room is what this server has left.
 	Room(ctx context.Context) (Room, error)
 	// ReleasePort gives a database's port back. It is not an error if there is none.

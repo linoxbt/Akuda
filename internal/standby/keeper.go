@@ -25,6 +25,7 @@ const (
 	afterWake  = 10 * time.Second // awake for at least this long
 	retryAfter = time.Minute
 	noteEvery  = 5 * time.Second
+	stuckAfter = 2 * time.Minute // on the way to sleep
 
 	// Below these the standby does not sleep any more, and status warns. virtax keeps a
 	// quarter of the pool for itself, and lets writes wait when it gets there.
@@ -88,6 +89,7 @@ type keeper struct {
 	awake   time.Time // since then
 	retry   time.Time
 	away    time.Time // since when the receiver has no connection
+	falling time.Time // asleep, since then
 }
 
 // Keep lets the standby sleep, wakes it, and drops WAL that it does not need any more. If
@@ -153,7 +155,21 @@ func (k *keeper) round(ctx context.Context) error {
 	if phase != "running" {
 		k.awake = time.Time{}
 	}
+	if phase != vx.ToBeHibernated {
+		k.falling = time.Time{}
+	} else if k.falling.IsZero() {
+		k.falling = time.Now()
+	}
 	switch phase {
+	case vx.ToBeHibernated:
+		if time.Since(k.falling) < stuckAfter {
+			return nil
+		}
+		k.falling = time.Time{}
+		if err := k.Machines.Kill(ctx, k.setup.Machine); err != nil {
+			return fmt.Errorf("the standby does not finish going to sleep, and cannot be stopped: %w", err)
+		}
+		return errors.New("the standby did not finish going to sleep, and is started again")
 	case "running":
 		if k.awake.IsZero() {
 			k.awake = time.Now()
