@@ -42,7 +42,7 @@ const usage = `usage:
   akuda standby NAME --link FILE --kit FILE (--from CIDR... | --public) [--replace]
       [--wake-every 6h] [--sleep-every 4h] [--wake-at 64]
   akuda standby NAME --remove
-  akuda takeover NAME [--json]
+  akuda takeover NAME [--accept-loss] [--json]
   akuda mcp [--kits FOLDER] [--allow-fork] [--allow-restore] [--from CIDR... | --public]
 
 TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the

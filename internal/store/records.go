@@ -194,6 +194,9 @@ type Database struct {
 	DataDisk       string   `json:"data_disk"`
 	CurrentLineage string   `json:"current_lineage"`
 	History        []Tenure `json:"history"`
+	// ZeroLoss is the lineage whose commits all wait for a second server, or "". It is
+	// written after they begin to, and removed before they stop.
+	ZeroLoss string `json:"zero_loss,omitempty"`
 }
 
 // Tenure says since when a lineage is the database's current one. It ends where

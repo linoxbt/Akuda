@@ -42,11 +42,20 @@ func TestReceivedFile(t *testing.T) {
 
 func TestMayTakeOver(t *testing.T) {
 	for _, c := range []struct {
-		current, follows, own string
-		want                  bool
-	}{{"a", "a", "b", true}, {"b", "a", "b", true}, {"c", "a", "b", false}, {"", "", "b", false}, {"a", "a", "", false}} {
-		if got := MayTakeOver(c.current, c.follows, c.own) == nil; got != c.want {
-			t.Errorf("%+v: %v", c, got)
+		current, follows, own, waits string
+		ok, loses                    bool
+	}{
+		{"a", "a", "b", "a", true, false},
+		{"b", "a", "b", "", true, false}, // run again
+		{"c", "a", "b", "a", false, false},
+		{"a", "a", "b", "", false, true}, // switched off, or never on
+		{"a", "a", "b", "z", false, true},
+		{"", "", "b", "", false, false},
+		{"a", "a", "", "a", false, false},
+	} {
+		err := MayTakeOver(c.current, c.follows, c.own, c.waits)
+		if (err == nil) != c.ok || errors.Is(err, ErrMayLose) != c.loses {
+			t.Errorf("%+v: %v", c, err)
 		}
 	}
 }

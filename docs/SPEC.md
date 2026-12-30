@@ -711,7 +711,7 @@ Optional, and off unless it is switched on. A second server confirms each commit
 
 `akuda zero-loss off shop` empties the setting first, which releases every waiting commit, and then removes the slot, the role and the port. `akuda standby shop --remove` takes the standby away. After a takeover it leaves the machine alone, because that is the database then.
 
-Once commits wait, the mode leaves a mark in the WAL: a comment on the receiver's role. A takeover reads it, and warns if commits did not wait at the end of the received WAL.
+Whether commits wait is noted in two places. The database's record in the bucket names the lineage only after they begin to wait, and loses it before they are released. So a second server that was away when the mode was switched off still finds out, and `takeover` refuses unless `--accept-loss` is given. A comment on the receiver's role says the same in the WAL itself, and a takeover warns if it is missing there.
 
 ### Sleeping
 

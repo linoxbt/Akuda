@@ -59,7 +59,7 @@ var Step = func(name string) {}
 
 // Takeover makes this server's standby the database. It can be killed at any moment and
 // run again.
-func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer) (t Taken, err error) {
+func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer, acceptLoss bool) (t Taken, err error) {
 	start := time.Now()
 	p := At(name)
 	mark := func(seconds *float64) { *seconds = time.Since(start).Seconds() }
@@ -90,9 +90,15 @@ func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer) 
 	for _, n := range notes {
 		r.Log("warning: %s", n)
 	}
-	if err := policy.MayTakeOver(db.CurrentLineage, s.Link.Lineage, s.Lineage); err != nil {
+	switch err := policy.MayTakeOver(db.CurrentLineage, s.Link.Lineage, s.Lineage, db.ZeroLoss); {
+	case errors.Is(err, policy.ErrMayLose) && acceptLoss:
+		r.Log("warning: %v", err)
+	case errors.Is(err, policy.ErrMayLose):
+		return t, fmt.Errorf("%s: %w. The mode was not finished, or was switched off. Nothing was changed. --accept-loss takes over all the same", name, err)
+	case err != nil:
 		return t, fmt.Errorf("%s: %w. Nothing was changed", name, err)
 	}
+	noted := db.ZeroLoss == s.Link.Lineage || db.CurrentLineage == s.Lineage
 	if t.Again, err = p.Fenced(); err != nil {
 		return t, err
 	}
@@ -137,7 +143,7 @@ func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer) 
 	if err != nil {
 		return t, err
 	}
-	t.Waited = out == "t"
+	t.Waited = out == "t" && noted
 	mark(&t.Seconds.Promote)
 
 	Step("records")
@@ -278,7 +284,7 @@ func (r Runner) records(ctx context.Context, db store.Database, version string, 
 	}
 	Step("lineage")
 	if db.CurrentLineage != s.Lineage {
-		db.CurrentLineage = s.Lineage
+		db.CurrentLineage, db.ZeroLoss = s.Lineage, ""
 		db.History = append(db.History, store.Tenure{Lineage: s.Lineage, From: time.Now().UTC()})
 		if err := r.Bucket.ReplaceDatabase(ctx, db, version); err != nil {
 			return fmt.Errorf("switch the database record: %w", err)

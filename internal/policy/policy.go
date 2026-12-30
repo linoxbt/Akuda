@@ -4,6 +4,7 @@
 package policy
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -167,11 +168,18 @@ func Received(name string, complete, partial, stopped bool) string {
 	return ""
 }
 
+// ErrMayLose means that commits did not all wait for the standby's server.
+var ErrMayLose = errors.New("commits do not wait for this server, so the newest ones can be missing here")
+
 // MayTakeOver decides whether a standby can become the database. The current lineage must
-// be the one that it follows, or already its own.
-func MayTakeOver(current, follows, own string) error {
-	if follows == "" || own == "" || (current != follows && current != own) {
+// be the one that it follows, or already its own. waits is the lineage whose commits all
+// wait for the second server, by the database's record.
+func MayTakeOver(current, follows, own, waits string) error {
+	switch {
+	case follows == "" || own == "" || (current != follows && current != own):
 		return fmt.Errorf("the database has gone on in lineage %q, which this standby does not follow", current)
+	case current == follows && waits != follows:
+		return ErrMayLose
 	}
 	return nil
 }

@@ -115,6 +115,7 @@ func runStandby(ctx context.Context, name string, args []string) {
 func runTakeover(ctx context.Context, name string, args []string) {
 	flags := flag.NewFlagSet("takeover", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the result as JSON")
+	acceptLoss := flags.Bool("accept-loss", false, "take over even if commits did not wait for this server")
 	parse(flags, args)
 	if stop := os.Getenv("AKUDA_TEST_DIE_AT"); stop != "" { // for the tests: like a kill at that step
 		standby.Step = func(step string) {
@@ -138,7 +139,7 @@ func runTakeover(ctx context.Context, name string, args []string) {
 	if err != nil {
 		fail(exitFailed, err)
 	}
-	t, err := r.Takeover(ctx, name, signer)
+	t, err := r.Takeover(ctx, name, signer, *acceptLoss)
 	if err != nil {
 		fail(exitCode(err), fmt.Errorf("%w\nakuda takeover %s can be run again", err, name))
 	}

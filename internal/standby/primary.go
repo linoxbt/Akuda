@@ -75,6 +75,9 @@ func (r Runner) On(ctx context.Context, name string, receiver netip.Addr, linkFi
 		return err
 	}
 	if s.On && s.Confirms() {
+		if err := r.note(ctx, db.ID, db.CurrentLineage); err != nil {
+			return err
+		}
 		r.Log("commits of %s wait for the second server already", name)
 		return nil
 	}
@@ -122,7 +125,7 @@ func (r Runner) On(ctx context.Context, name string, receiver netip.Addr, linkFi
 		}
 		if s.Attached == zeroloss.Receiver && s.CaughtUp {
 			if err = r.inMachine(ctx, machine, "enable"); err == nil {
-				return nil
+				return r.note(ctx, db.ID, db.CurrentLineage)
 			}
 			r.Log("not yet: %v", err)
 		}
@@ -135,11 +138,32 @@ func (r Runner) On(ctx context.Context, name string, receiver netip.Addr, linkFi
 	}
 }
 
+// note writes into the database's record which lineage's commits all wait. A takeover
+// refuses without it.
+func (r Runner) note(ctx context.Context, id, lineage string) error {
+	db, version, err := r.Bucket.GetDatabase(ctx, id)
+	if err == nil && db.ZeroLoss != lineage {
+		if lineage != "" && db.CurrentLineage != lineage {
+			return fmt.Errorf("%s has gone on in lineage %s", db.Name, db.CurrentLineage)
+		}
+		db.ZeroLoss = lineage
+		err = r.Bucket.ReplaceDatabase(ctx, db, version)
+	}
+	if err != nil {
+		return fmt.Errorf("note in the bucket whether commits wait: %w", err)
+	}
+	return nil
+}
+
 // Off releases every commit that waits, and then takes away what the receiver used.
 func (r Runner) Off(ctx context.Context, name string) error {
 	db, machine, err := r.primary(ctx, name)
 	if err != nil {
 		return err
+	}
+	// First, because the second server may be away and not see that commits stop waiting.
+	if err := r.note(ctx, db.ID, ""); err != nil {
+		return fmt.Errorf("%w. Nothing was changed", err)
 	}
 	if err := r.inMachine(ctx, machine, "disable"); err != nil {
 		return err
