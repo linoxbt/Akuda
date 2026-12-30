@@ -279,12 +279,12 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 102, all with exit code 0 |
-| Restored databases compared with the writer's own log, row by row | 58 times |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 106, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 59 times |
 | Holes found, and rows that had changed | 0 and 0 |
 | Direct writes tried by a machine that may not write there | 42, all refused with 403 |
-| Older and failed runs that are kept, with what fixed them | 67 |
-| Last recorded | 2026-12-29 |
+| Older and failed runs that are kept, with what fixed them | 69 |
+| Last recorded | 2026-12-30 |
 <!-- evidence:end -->
 
 Also in the record, as it happened:
