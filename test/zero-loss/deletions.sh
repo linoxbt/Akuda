@@ -49,7 +49,8 @@ if [[ $WHAT == both ]]; then
   DATABASE_URL=$LINE $WRITER verify --log "$log" >"$T/verify"; check "verify" 0 $?; sed 's/^/      /' "$T/verify"
   check "holes" 0 "$(value "$T/verify" holes)"
   echo "      the bucket is behind the second server, so confirmed writes are lost here: $(value "$T/verify" "seconds lost") s of them"
-  clear_server "$A" "$n"; clear_bucket "$DB"
+  # The restored machine has a name of its own, which begins with the database's.
+  clear_server "$A" "$n" $(on "$A" "vx machine list --json" | jq -r --arg n "$n-" '.machines[].name | select(startswith($n))'); clear_bucket "$DB"
 else
   echo "\$ gcloud compute instances delete $A --zone $ZONE --delete-disks=all --quiet     ($at small rows$([[ $WHAT != load ]] || echo " and $(($(batches) * 10)) MB") so far)"
   delete "$A" >"$T/gone" & gone_pid=$!
