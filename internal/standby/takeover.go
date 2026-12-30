@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -167,12 +168,18 @@ func (r Runner) Takeover(ctx context.Context, name string, signer store.Signer, 
 }
 
 // fence makes sure that this server never confirms a commit of the old primary again, and
-// returns the last file that was received. The order matters: once the fence is on the
-// disk no new receiver starts, and once the lock is ours the old one is dead.
+// returns the last file that was received. The receiver is killed first, so that it confirms
+// nothing after the fence. systemd starts it again a second later, so only the fence and the
+// lock make it final: once the fence is on the disk no new receiver starts, and once the
+// lock is ours the old one is dead.
 func (p Place) fence(ctx context.Context, name string) (last string, err error) {
 	if fenced, err := p.Fenced(); err != nil {
 		return "", err
 	} else if !fenced {
+		// If this fails, the lock below still has the last word.
+		if err := systemctl(ctx, "kill", "-s", "KILL", receiverUnit(name)); err != nil {
+			log.Printf("the receiver was not stopped before the fence: %v", err)
+		}
 		if err := write(p.file("fence"), []byte(time.Now().UTC().Format(time.RFC3339Nano)+"\n"), 0o600); err != nil {
 			return "", err
 		}
