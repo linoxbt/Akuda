@@ -83,7 +83,7 @@ It checks the recordings and cannot repeat them. To do that you need a server an
 ## How it works
 
 1. **Create.** `akuda create shop` starts Postgres in a virtax machine of its own, with no internet access. It writes a **recovery kit**, a small file with the encryption key, and asks you to save it elsewhere before it goes on.
-2. **Every change leaves the server.** Postgres hands its change log (WAL) to Akuda at least every 10 seconds. During a bulk load the uploads can fall minutes behind. It is encrypted inside the machine and goes to the bucket through the **gateway**, the only program that has the bucket's keys.
+2. **Every change leaves the server.** Postgres hands its change log (WAL) to Akuda at least every 10 seconds. During a bulk load the uploads can fall [minutes behind](RESULTS.md#pushing-wal-faster). It is encrypted inside the machine and goes to the bucket through the **gateway**, the only program that has the bucket's keys.
 3. **The server dies.** Nothing on it is needed any more. The bucket has the backups, and you have the kit.
 4. **Restore.** On any server with virtax and Akuda, `akuda restore shop --latest` or `--at TIME` builds a new machine, replays the changes and checks every table. It takes a first new backup, and only then opens the port.
 
@@ -279,12 +279,12 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 10 of 10 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 102, all with exit code 0 |
-| Restored databases compared with the writer's own log, row by row | 58 times |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 106, all with exit code 0 |
+| Restored databases compared with the writer's own log, row by row | 59 times |
 | Holes found, and rows that had changed | 0 and 0 |
 | Direct writes tried by a machine that may not write there | 42, all refused with 403 |
-| Older and failed runs that are kept, with what fixed them | 67 |
-| Last recorded | 2026-12-29 |
+| Older and failed runs that are kept, with what fixed them | 69 |
+| Last recorded | 2026-12-30 |
 <!-- evidence:end -->
 
 Also in the record, as it happened:
@@ -322,7 +322,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 ## Limits and safety
 
 - **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](demo).
-- **During a bulk load it can be minutes.** After 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is.
+- **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [76 s of writes](evidence/phase-8/bulk-load.txt), 2,740 of the 3,630 MB loaded so far among them, with 0 holes. The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
@@ -343,7 +343,7 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 - **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
 - **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
 
-**Not proven yet:** databases over 5 GB, the loss when a server dies during a bulk load, a disk that runs full, and servers other than Google Cloud `n2-standard-4`.
+**Not proven yet:** databases over 5 GB, a disk that runs full, and servers other than Google Cloud `n2-standard-4`.
 
 **Not built yet:** commands to list or delete a database or a fork, to check a server (`doctor`), and to change a port or a password. Pruning on a schedule. Resuming a restore. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.
 
@@ -357,6 +357,7 @@ Go 1.27, one module. Third-party: virtax 0.1.23 runs the machines, Postgres 17.1
 | [internal/](internal) | What they are made of: the gateway's rules, create, fork, restore, status, and the bucket's records |
 | [images/](images), [deploy/](deploy) | The Postgres machine, and the cluster files that the quick start uses |
 | [tools/writer](tools/writer) | The client that logs each confirmed row, and the verifier |
+| [tools/walbench](tools/walbench) | The bulk load and the trial of several pushes at once, for the benchmarks only |
 | [test/](test) | `failure/` has F1 to F10, `bench/` the benchmarks, `virtax/` the other tests on a server, `local/` rehearsals in Docker |
 | [evidence/](evidence) | The scorecard and every recorded output, failed runs included |
 | [spike/](spike) | The first checks of what virtax can do |

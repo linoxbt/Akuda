@@ -1,0 +1,123 @@
+test:         Where the time goes when one WAL segment is pushed
+command:      test/bench/wal-one.sh 10
+directory:    the root of the repo
+commit:       a74882610471df0708c6b7bf644ced7a050ec8f1
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 55675f1cf51d, sha256 c74a2d6f31234021..., as it runs on the server
+akuda:        commit 55675f1cf51d, sha256 0336752d1e9be0de...
+akuda-wal:    commit 55675f1cf51d, sha256 ad1d8b95bc6adcff...
+akuda-guest:  commit 55675f1cf51d, sha256 5e4125438490adc0...
+writer:       commit 55675f1cf51d, sha256 e4e5092784f7e9b4...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T00:40:56.440Z
+=== output, stdout and stderr
+--- database wal-one-1596-shop16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-one-1596-shop16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2695X7HKRKJSA6AEDPE4J8, machine mch_267bad8e0a2a3e057ada, lineage lin_01MB2696217PYER2VPAAPW1H3M, 14.9 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+--- real segments from this database
+      big: 67108864 bytes
+      random: 16777216 bytes
+      text: 16777216 bytes
+--- akuda-wal push, 10 times each
+ok    pushes that failed: 0
+      the requests of the first push, with ms and status: get_object 62 404, get_object 50 404, get_object 53 404, get_object 53 404, get_object 53 404, get_object 47 404, get_object 43 404, get_object 49 404, put_object 768 200
+      random: 16.0 MB in the bucket for each, 8 questions before it, 1 requests for the upload
+RESULT  push of random, whole push: median 1180 ms, from 1003 to 2018, 10 runs
+RESULT  push of random, questions, whether the object exists: median 390 ms, from 361 to 472, 10 runs
+        33 % of the push
+RESULT  push of random, compress, encrypt and sign, between the questions and the upload: median 232 ms, from 220 to 736, 10 runs
+        20 % of the push
+RESULT  push of random, upload: until the machine has sent all: median 119 ms, from 87 to 180, 10 runs
+        10 % of the push
+RESULT  push of random, upload: until the gateway has sent all, after that: median 92 ms, from 42 to 337, 10 runs
+        8 % of the push
+RESULT  push of random, upload: the bucket's answer, after that: median 311 ms, from 21 to 474, 10 runs
+        26 % of the push
+RESULT  push of random, start and end of the programs: median 33 ms, from 32 to 104, 10 runs
+        3 % of the push
+RESULT  push of random, CPU of the machine, within all that: median 270 ms, from 256 to 847, 10 runs
+        23 % of the push
+ok    pushes that failed: 0
+      the requests of the first push, with ms and status: get_object 45 404, get_object 44 404, get_object 45 404, get_object 58 404, get_object 51 404, get_object 50 404, get_object 48 404, get_object 42 404, put_object 203 200
+      text: 3.0 MB in the bucket for each, 8 questions before it, 1 requests for the upload
+RESULT  push of text, whole push: median 724 ms, from 645 to 889, 10 runs
+RESULT  push of text, questions, whether the object exists: median 353 ms, from 308 to 383, 10 runs
+        49 % of the push
+RESULT  push of text, compress, encrypt and sign, between the questions and the upload: median 169 ms, from 160 to 339, 10 runs
+        23 % of the push
+RESULT  push of text, upload: until the machine has sent all: median 3 ms, from 2 to 112, 10 runs
+        0 % of the push
+RESULT  push of text, upload: until the gateway has sent all, after that: median 24 ms, from 2 to 65, 10 runs
+        3 % of the push
+RESULT  push of text, upload: the bucket's answer, after that: median 134 ms, from 26 to 192, 10 runs
+        18 % of the push
+RESULT  push of text, start and end of the programs: median 32 ms, from 30 to 39, 10 runs
+        4 % of the push
+RESULT  push of text, CPU of the machine, within all that: median 194 ms, from 186 to 222, 10 runs
+        27 % of the push
+ok    pushes that failed: 0
+      the requests of the first push, with ms and status: get_object 36 404, get_object 41 404, get_object 38 404, get_object 37 404, get_object 38 404, get_object 43 404, get_object 40 404, get_object 46 404, create_multipart 82 200, upload_part 545 200, upload_part 578 200, upload_part 205 200, upload_part 1013 200, complete_multipart 228 200
+      big: 63.9 MB in the bucket for each, 8 questions before it, 6 requests for the upload
+RESULT  push of big, whole push: median 2290 ms, from 2095 to 3032, 10 runs
+RESULT  push of big, questions, whether the object exists: median 418 ms, from 318 to 439, 10 runs
+        18 % of the push
+RESULT  push of big, compress, encrypt and sign, between the questions and the upload: median 232 ms, from 227 to 486, 10 runs
+        10 % of the push
+RESULT  push of big, upload: until the machine has sent all: median 1361 ms, from 1184 to 1962, 10 runs
+        59 % of the push
+RESULT  push of big, upload: until the gateway has sent all, after that: median 1 ms, from 1 to 182, 10 runs
+        0 % of the push
+RESULT  push of big, upload: the bucket's answer, after that: median 231 ms, from 46 to 250, 10 runs
+        10 % of the push
+RESULT  push of big, start and end of the programs: median 34 ms, from 32 to 36, 10 runs
+        2 % of the push
+RESULT  push of big, CPU of the machine, within all that: median 903 ms, from 876 to 1391, 10 runs
+        39 % of the push
+--- the same without WAL-G's question whether the object exists. The gateway refuses to replace one in any case
+ok    pushes that failed: 0
+      the requests of the first push, with ms and status: put_object 504 200
+      random: 16.0 MB in the bucket for each, 0 questions before it, 1 requests for the upload
+RESULT  push of random, whole push: median 764 ms, from 734 to 1011, 10 runs
+RESULT  push of random, upload: until the machine has sent all: median 176 ms, from 130 to 268, 10 runs
+        23 % of the push
+RESULT  push of random, upload: until the gateway has sent all, after that: median 88 ms, from 56 to 190, 10 runs
+        12 % of the push
+RESULT  push of random, upload: the bucket's answer, after that: median 277 ms, from 157 to 371, 10 runs
+        36 % of the push
+RESULT  push of random, start and end of the programs, compress, encrypt and sign: median 241 ms, from 237 to 282, 10 runs
+        32 % of the push
+RESULT  push of random, CPU of the machine, within all that: median 252 ms, from 244 to 272, 10 runs
+        33 % of the push
+--- parts of it alone, 10 times each, median in ms
+RESULT  a shell that does nothing: median 1 ms, from 1 to 1, 10 runs
+        CPU: 1 ms
+RESULT  wal-g --version, so only its start: median 21 ms, from 20 to 21, 10 runs
+        CPU: 21 ms
+RESULT  wal-g to a local file, random, compressed: median 134 ms, from 130 to 138, 10 runs
+        CPU: 133 ms
+RESULT  wal-g to a local file, random, compressed and encrypted: median 168.5 ms, from 160 to 190, 10 runs
+        CPU: 167 ms
+RESULT  wal-g to a local file, text, compressed: median 134.5 ms, from 129 to 136, 10 runs
+        CPU: 134 ms
+RESULT  wal-g to a local file, text, compressed and encrypted: median 153.5 ms, from 148 to 158, 10 runs
+        CPU: 153 ms
+RESULT  wal-g to a local file, big, compressed: median 429 ms, from 419 to 526, 10 runs
+        CPU: 427 ms
+RESULT  wal-g to a local file, big, compressed and encrypted: median 568 ms, from 553 to 590, 10 runs
+        CPU: 567 ms
+--- the bucket alone, from this server, with curl
+RESULT  PUT of 1 MB straight to the bucket, without the connecting: median 172 ms, from 140 to 236, 10 runs
+RESULT  PUT of 15 MB straight to the bucket, without the connecting: median 377 ms, from 339 to 534, 10 runs
+RESULT  PUT of 60 MB straight to the bucket, without the connecting: median 1337.5 ms, from 756 to 1875, 10 runs
+WAL-ONE PASS
+removed: 84 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T00:42:56.230Z
+exit code:    0

@@ -1,0 +1,89 @@
+test:         What 64 MB segments cost a quiet database, and what Akuda does with them today
+command:      test/bench/wal-switch.sh 60 3
+directory:    the root of the repo
+commit:       a26b704da9d78c635d43683054140c7bab1a9aa5
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 55675f1cf51d, sha256 c74a2d6f31234021..., as it runs on the server
+akuda:        commit 55675f1cf51d, sha256 0336752d1e9be0de...
+akuda-wal:    commit 55675f1cf51d, sha256 ad1d8b95bc6adcff...
+akuda-guest:  commit 55675f1cf51d, sha256 5e4125438490adc0...
+writer:       commit 55675f1cf51d, sha256 e4e5092784f7e9b4...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T03:32:59.871Z
+=== output, stdout and stderr
+--- database wal-switch-16743-shop-16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-switch-16743-shop-16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2G47CHAXNX8HPCT7ZVYAMT, machine mch_84ee243ae6f9310304f0, lineage lin_01MB2G47HCZQ8DHV9WJTFT95NW, 15 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+--- database wal-switch-16743-shop-64: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-switch-16743-shop-64 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2G4PZHZMXWS9Q97WDSM5PS, machine mch_2f992056aaafbf6836d8, lineage lin_01MB2G4Q7VRMYREA17S8PG26BG, 14.8 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 64MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+--- a client commits 10 rows a second, archive_timeout is 10 s
+      16 MB segments: in 60 s 6 segments archived. For every 10 s: 17.9 MB written to the machine's disks, 41.7 MB to the server's disk. For each segment: 0.27 CPU s, 20 kB sent to the bucket
+      64 MB segments: in 60 s 6 segments archived. For every 10 s: 68.4 MB written to the machine's disks, 141.7 MB to the server's disk. For each segment: 0.37 CPU s, 26 kB sent to the bucket
+      64 MB segments: in 60 s 6 segments archived. For every 10 s: 68.1 MB written to the machine's disks, 140.0 MB to the server's disk. For each segment: 0.37 CPU s, 21 kB sent to the bucket
+      16 MB segments: in 60 s 6 segments archived. For every 10 s: 17.8 MB written to the machine's disks, 41.7 MB to the server's disk. For each segment: 0.25 CPU s, 15 kB sent to the bucket
+      16 MB segments: in 60 s 6 segments archived. For every 10 s: 17.8 MB written to the machine's disks, 41.7 MB to the server's disk. For each segment: 0.27 CPU s, 8 kB sent to the bucket
+      64 MB segments: in 60 s 6 segments archived. For every 10 s: 68.1 MB written to the machine's disks, 140.0 MB to the server's disk. For each segment: 0.37 CPU s, 13 kB sent to the bucket
+RESULT  quiet database, 16 MB segments, written to the machine's disks every 10 s: median 17.8 MB, from 17.8 to 17.9, 3 runs
+RESULT  quiet database, 16 MB segments, written to the server's disk every 10 s: median 41.7 MB, from 41.7 to 41.7, 3 runs
+RESULT  quiet database, 16 MB segments, CPU for each push: median 0.27 s, from 0.25 to 0.27, 3 runs
+RESULT  quiet database, 16 MB segments, sent to the bucket for each: median 15 kB, from 8 to 20, 3 runs
+RESULT  quiet database, 64 MB segments, written to the machine's disks every 10 s: median 68.1 MB, from 68.1 to 68.4, 3 runs
+RESULT  quiet database, 64 MB segments, written to the server's disk every 10 s: median 140.0 MB, from 140.0 to 141.7, 3 runs
+RESULT  quiet database, 64 MB segments, CPU for each push: median 0.37 s, from 0.37 to 0.37, 3 runs
+RESULT  quiet database, 64 MB segments, sent to the bucket for each: median 21 kB, from 13 to 26, 3 runs
+      so 64 MB segments write 50.3 MB more every 10 s, 435 GB a day
+--- Akuda's own commands on the database with 64 MB segments, as they are today
+      This archive has 16 MB segments from before the change too, which no real one would have
+$ bin/akuda status wal-switch-16743-shop-64
+      wal-switch-16743-shop-64: LAGGING
+        reason    WAL segment 000000010000000000000006 is missing from lin_01MB2G4Q7VRMYREA17S8PG26BG, and recovery from base_000000010000000000000004 needs it
+        at risk   513.2 s of writes
+        window    2026-12-30T03:33:30Z to 2026-12-30T03:33:32Z
+        backups   1, the last finished at 2026-12-30T03:33:29Z
+        machine   mch_2f992056aaafbf6836d8, running
+        lineage   lin_01MB2G4Q7VRMYREA17S8PG26BG
+        disk      19.0 of 19.6 GiB free
+        port      10.132.0.2:32222, to mch_2f992056aaafbf6836d8, open to 10.132.0.2/32
+      exit code 0
+$ bin/akuda backup wal-switch-16743-shop-64
+      error: the base backup failed: INFO: 2026/12/30 03:42:26.956758 Backup will be pushed to storage: default
+      ERROR: 2026/12/30 03:42:26.966452 bytes_per_wal_segment of the server does not match expected value, you may need to set WALG_PG_WAL_SIZE
+      akuda-wal: wal-g returned 1: exit status 1
+      exit code 1
+$ bin/akuda status wal-switch-16743-shop-64
+      wal-switch-16743-shop-64: LAGGING
+        reason    WAL segment 000000010000000000000006 is missing from lin_01MB2G4Q7VRMYREA17S8PG26BG, and recovery from base_000000010000000000000004 needs it
+        at risk   514.9 s of writes
+        window    2026-12-30T03:33:30Z to 2026-12-30T03:33:32Z
+        backups   1, the last finished at 2026-12-30T03:33:29Z
+        machine   mch_2f992056aaafbf6836d8, running
+        lineage   lin_01MB2G4Q7VRMYREA17S8PG26BG
+        disk      19.0 of 19.6 GiB free
+        port      10.132.0.2:32222, to mch_2f992056aaafbf6836d8, open to 10.132.0.2/32
+        warning   the last base backup failed: INFO: 2026/12/30 03:42:26.956758 Backup will be pushed to storage: default
+      ERROR: 2026/12/30 03:42:26.966452 bytes_per_wal_segment of the server does not match expected value, you may need to set WALG_PG_WAL_SIZE
+      akuda-wal: wal-g returned 1: exit status 1
+      exit code 0
+$ bin/akuda restore wal-switch-16743-shop-64 --latest --kit /tmp/tmp.NYwuL8v2yb/wal-switch-16743-shop-64.json --dry-run
+      error: open /tmp/tmp.NYwuL8v2yb/wal-switch-16743-shop-64.json: no such file or directory
+      exit code 2
+$ bin/akuda drill wal-switch-16743-shop-64 --kit /tmp/tmp.NYwuL8v2yb/wal-switch-16743-shop-64.json
+      error: open /tmp/tmp.NYwuL8v2yb/wal-switch-16743-shop-64.json: no such file or directory
+      exit code 2
+WAL-SWITCH PASS
+removed: 83 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T03:42:32.522Z
+exit code:    0

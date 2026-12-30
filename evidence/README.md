@@ -39,6 +39,7 @@ and 2.86 s in [F8](phase-7/f8-part-2.txt).
 | 5 | Clean server, benchmarks | ✅ Complete |
 | 6 | Fixes after an audit, and every test again on the fixed build | ✅ Complete |
 | 7 | Fewer limits: TLS, bucket locks, a second copy, alerts, `prune` and shorter waits during a fork are done | 🚧 In progress |
+| 8 | What a bulk load costs, and what would make archiving faster. Measured only, nothing was built | ✅ Complete |
 
 ## Failure tests
 
@@ -75,8 +76,8 @@ and 2.86 s in [F8](phase-7/f8-part-2.txt).
 
 ## Benchmarks
 
-[RESULTS.md](../RESULTS.md) explains them and has every measurement. They used the build of
-`1f22b95`, from before the fixes, and were not run again.
+[RESULTS.md](../RESULTS.md) explains them and has every measurement. The first seven used the build of
+`1f22b95`, from before the fixes, and were not run again. The last four are from Phase 8 and used `55675f1`.
 
 | Benchmark | Result | Proof |
 | --- | --- | --- |
@@ -87,6 +88,10 @@ and 2.86 s in [F8](phase-7/f8-part-2.txt).
 | Fork | 9.6 s under light load, 16.1 s under `pgbench`, 21.5 s during a bulk load | [output](phase-5/bench-fork.txt) |
 | Longest commit of the parent during a fork | 0.3 s, 0.5 s, and ⚠️ **6.2 s** during a bulk load, where it was 4.9 s before the fork | [output](phase-5/bench-fork.txt) |
 | WAL stored per hour | 0 MB idle, 1.0 MB at 1 row/s, 83.5 MB at 50 transactions/s | [output](phase-5/bench-storage.txt) |
+| A server deleted during a 5 GB load | ⚠️ **76.4 s lost**, 2,301 of 6,196 small rows and 2,740 of 3,630 MB, 0 holes. Restored in 79.4 s | [output](phase-8/bulk-load.txt) |
+| One push of a 16 MB segment | 1,180 ms, 390 of them for 8 questions whether the object exists | [output](phase-8/wal-one.txt) |
+| 1, 2, 4 and 8 pushes at once, and 64 MB segments | 11.7, 16.7, 19.5 and 20.3 MB/s, and 18.7 MB/s. More pushes also slow the load | [output](phase-8/wal-pushes.txt) |
+| 64 MB segments on a quiet database | ⚠️ 68 MB written every 10 s instead of 18 MB, and `akuda backup` fails | [output](phase-8/wal-switch.txt) |
 
 ## Platform checks
 
@@ -105,8 +110,6 @@ and 2.86 s in [F8](phase-7/f8-part-2.txt).
 - **Other clouds and systems.** F8's new servers were all Google Cloud `n2-standard-4`
   with Ubuntu 26.04. A script pasted the README's commands, not a person new to Akuda.
 - **Databases over 5 GB**, and a disk that runs full.
-- **A server lost during a bulk load.** Archiving was minutes behind then, so the loss
-  would be minutes too. That is worked out from the benchmark and was not tested.
 - **`akuda status` on a server that came back.** It says LAGGING for a database that
   is safe on another server, because it sees only its own machines.
 
@@ -163,6 +166,8 @@ In Phase 6, on 28 December:
 | Phase 7, F3, [output](phase-7/earlier/f3-alone-failed-inherited-upload.txt) | The fork woke with an upload under way that hung, so its archiver did not try again within the test's 60 s. Nothing was let through | The test ends such an upload first, as the guest service would |
 | Phase 7, internet, [first](phase-7/earlier/internet-failed-unknown-option.txt), [second](phase-7/earlier/internet-failed-no-permission.txt) | An option that `create` does not have, then a Google account that may not make firewall rules | The project's owner makes the rule |
 | Phase 7, F2 and F3 on the build before the fix, 9 runs linked in [RESULTS.md](../RESULTS.md#forks) | They end with exit code 1, because the programs were newer than the boot disk under test. In one, F3 alone run 2, the upload above hung too | They are kept for their times |
+| Phase 8, several pushes, [output](phase-8/earlier/wal-pushes-pool-full.txt) | In its 15th run, after about 14 loads of 2 GB into the same two databases, virtax's storage pool of 64 GiB was full. Writes to existing disks then wait, with no error, and Postgres stood still for over an hour until the test was ended by hand. The space came back when the disks were removed | New databases for every round, and the free space is printed before each run |
+| Phase 8, 64 MB segments, [output](phase-8/earlier/wal-switch-wrong-kit.txt) | **It ended as a pass, but two steps proved nothing:** `restore` and `drill` were given a recovery kit that did not exist. The measurements were right | The test uses the right file |
 
 The runs of F3 alone, the pairs of F2 and F3, and the WAL writes in Phase 7 used the build of
 `645ff52`. The last build, `55675f1`, differs from it in one query of `akuda status`.
@@ -183,6 +188,7 @@ by mistake. It was run again.
 - **Phase 7, backups you can rely on:** [stolen key](phase-7/earlier/lock-e7599c2.txt), [the same on `645ff52`](phase-7/earlier/lock-first-pass.txt), [before it](phase-7/lock-before.txt), [second copy, alerts and prune](phase-7/earlier/copy-e7599c2.txt), [before it](phase-7/copy-before.txt), [create](phase-7/earlier/create-e7599c2.txt) and [drill](phase-7/earlier/drill-e7599c2.txt) on the same build, [make verify](phase-7/earlier/make-verify-e7599c2.txt)
 - **Phase 7, forks:** F3 alone [1](phase-7/f3-alone-1.txt), [2](phase-7/f3-alone-2.txt), [3](phase-7/f3-alone-3.txt); F2 and F3 at once [1](phase-7/f2-with-f3-1.txt) and [1](phase-7/f3-with-f2-1.txt), [2](phase-7/f2-with-f3-2.txt) and [2](phase-7/f3-with-f2-2.txt), [3](phase-7/f2-with-f3-3.txt) and [3](phase-7/f3-with-f2-3.txt); [WAL writes](phase-7/walwrites.txt), [before the fix](phase-7/walwrites-before.txt)
 - **Phase 7, everything again on the last build, `55675f1`:** [F1](phase-7/f1.txt), [F2](phase-7/f2.txt), [F3](phase-7/f3.txt), [F4](phase-7/f4.txt), [F5](phase-7/f5.txt), [F6](phase-7/f6.txt), [F7](phase-7/f7.txt), [F8 part 1](phase-7/f8-part-1.txt), [part 2](phase-7/f8-part-2.txt), [F9](phase-7/f9.txt), [F10](phase-7/f10.txt), [create](phase-7/create.txt), [drill](phase-7/drill.txt), [client](phase-7/client.txt), [restore](phase-7/phase2.txt), [TLS](phase-7/tls.txt), [port](phase-7/port.txt), [stolen key](phase-7/lock.txt), [second copy, alerts and prune](phase-7/copy.txt), [make verify](phase-7/make-verify.txt). None of these runs failed. [The port over the internet](phase-7/internet.txt) was tested on the build of `645ff52`
+- **Phase 8, bulk loads:** [a server deleted during a load](phase-8/bulk-load.txt), [one push](phase-8/wal-one.txt), [several pushes](phase-8/wal-pushes.txt), [64 MB segments](phase-8/wal-switch.txt)
 
 [commits.md](commits.md) connects the commit IDs in the outputs to those on
 `main`; the code is the same. [METHOD.md](METHOD.md) explains how each file is

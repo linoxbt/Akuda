@@ -134,6 +134,7 @@ akuda/
   test/failure/           F1 to F10
   test/virtax/            the phases' own tests
   tools/writer/           demo writer and verifier
+  tools/walbench/         measures how fast WAL reaches the archive
   evidence/               recorded output of every test
   scripts/                the check behind make evidence, and the pictures
   docs/                   SPEC.md and the pictures

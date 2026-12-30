@@ -20,6 +20,7 @@ was rewritten.
 | 5, F8 | `38a896b`, then `837b570` | IDs of `main`. The lost server had the first, the new one the second. They differ only in the test script and in `evidence/` |
 | 5, benchmarks and port | `1f22b95` | Recorded at `6f828aa`, which differs only in the fork benchmark |
 | 6, all tests | `99fd704` | On both servers. The benchmarks were not run again |
+| 8, all measurements | `55675f1` | Recorded at `a748826`, `a26b704` and `6af38f9`, which add only benchmarks and tests. The server that was deleted ran `4ccd2f3`, which differs only in documents and evidence |
 
 ## Older runs
 
