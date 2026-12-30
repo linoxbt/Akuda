@@ -70,7 +70,7 @@ else
   check "commits waited at the end of the WAL" true "$(jq -r .commits_waited "$T/take")"
   if [[ $WHAT == load ]]; then
     check "the load had not ended" yes "$([[ $(batches) -lt $((SIZE / 10)) ]] && echo yes || echo no)"
-    NEWURL="postgres://app:$PW@$(addr "$B"):$(jq -r .port.port "$T/take")/app?sslmode=verify-full&sslrootcert=$T/ca.crt"
+    NEWURL="postgres://app:$PW@$(sed 's#.*@[^,/]*,\([^/]*\)/.*#\1#' <<<"$LINE")/app?sslmode=verify-full&sslrootcert=$T/ca.crt"
     read -r highest missing broken < <(DATABASE_URL=$NEWURL $BENCH batches)
     echo "      the load: $(($(batches) * 10)) MB were confirmed, and $((highest * 10)) MB are there"
     check "confirmed MB of the load that are lost" 0 $((highest >= $(batches) ? 0 : ($(batches) - highest) * 10))
