@@ -1,0 +1,133 @@
+test:         One push at a time, 2, 4 and 8 at once, and 64 MB segments, with the same 2 GB load
+command:      test/bench/wal-pushes.sh 2000
+directory:    the root of the repo
+commit:       a74882610471df0708c6b7bf644ced7a050ec8f1
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 55675f1cf51d, sha256 c74a2d6f31234021..., as it runs on the server
+akuda:        commit 55675f1cf51d, sha256 0336752d1e9be0de...
+akuda-wal:    commit 55675f1cf51d, sha256 ad1d8b95bc6adcff...
+akuda-guest:  commit 55675f1cf51d, sha256 5e4125438490adc0...
+writer:       commit 55675f1cf51d, sha256 e4e5092784f7e9b4...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T00:42:56.755Z
+=== output, stdout and stderr
+--- database wal-pushes-28739-shop16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-28739-shop16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB26CVD4WFPJGCYE8CCH09VR, machine mch_55dddaf1707aa4205324, lineage lin_01MB26CVJ4RFSE14SM7KCT8KNV, 15 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+--- database wal-pushes-28739-shop64: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-28739-shop64 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB26DAXGRSBSEMYZ1VH6PBB6, machine mch_a08ee81ec00f5c692ad6, lineage lin_01MB26DB4V9G7KTSAZF4R34BPC, 15.1 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 64MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+ok    the clocks of the machine and this server differ by less than 0.1 s: yes
+--- a first round to warm up, not counted
+    16 MB segments, 1 push at a time (as today)
+      309 MB of WAL. Load 10.4 s, then 21.1 s until all was in the bucket. Archived 3.9 MB/s during the load, 12.7 MB/s after it, 9.8 MB/s over both
+      not in the bucket: 268 MB when the load ended, 285 MB at most, the oldest for 19.3 s. Up to 1 pushes ran at once
+      CPU of the machine: 98 % during the load, 39 % after. All pushes: 7.6 CPU s. The gateway: 0.7 CPU s. Memory: pushes 62 MB at most, 678 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 194 ms, 99 of 100 within 152 ms. Written to the disks: 577 MB
+      failed pushes, by Postgres's count: 0
+    64 MB segments, 1 push at a time
+      309 MB of WAL. Load 10.6 s, then 9.5 s until all was in the bucket. Archived 10.2 MB/s during the load, 21.2 MB/s after it, 15.4 MB/s over both
+      not in the bucket: 201 MB when the load ended, 268 MB at most, the oldest for 8.8 s. Up to 1 pushes ran at once
+      CPU of the machine: 98 % during the load, 57 % after. All pushes: 6.4 CPU s. The gateway: 0.5 CPU s. Memory: pushes 98 MB at most, 642 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 306 ms, 99 of 100 within 203 ms. Written to the disks: 563 MB
+      failed pushes, by Postgres's count: 0
+--- round 1: 1,2,4,8,64
+    16 MB segments, 1 push at a time (as today), run 1
+      2062 MB of WAL. Load 40.2 s, then 139.7 s until all was in the bucket. Archived 7.9 MB/s during the load, 12.5 MB/s after it, 11.5 MB/s over both
+      not in the bucket: 1745 MB when the load ended, 1745 MB at most, the oldest for 131.6 s. Up to 1 pushes ran at once
+      CPU of the machine: 74 % during the load, 48 % after. All pushes: 43.4 CPU s. The gateway: 4.4 CPU s. Memory: pushes 62 MB at most, 614 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1402 ms, 99 of 100 within 701 ms. Written to the disks: 6967 MB
+      failed pushes, by Postgres's count: 0
+    16 MB segments, 2 pushes at once, run 1
+      2062 MB of WAL. Load 43.6 s, then 63.7 s until all was in the bucket. Archived 14.6 MB/s during the load, 22.4 MB/s after it, 19.2 MB/s over both
+      not in the bucket: 1426 MB when the load ended, 1443 MB at most, the oldest for 61.3 s. Up to 2 pushes ran at once
+      CPU of the machine: 95 % during the load, 77 % after. All pushes: 53.5 CPU s. The gateway: 4.3 CPU s. Memory: pushes 124 MB at most, 601 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 293 ms, 99 of 100 within 200 ms. Written to the disks: 5942 MB
+      failed pushes, by Postgres's count: 0
+    16 MB segments, 4 pushes at once, run 1
+      2064 MB of WAL. Load 65.8 s, then 29.5 s until all was in the bucket. Archived 18.9 MB/s during the load, 27.9 MB/s after it, 21.7 MB/s over both
+      not in the bucket: 822 MB when the load ended, 839 MB at most, the oldest for 30.7 s. Up to 4 pushes ran at once
+      CPU of the machine: 99 % during the load, 97 % after. All pushes: 65.2 CPU s. The gateway: 4.3 CPU s. Memory: pushes 247 MB at most, 495 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1364 ms, 99 of 100 within 786 ms. Written to the disks: 5318 MB
+      failed pushes, by Postgres's count: 0
+    16 MB segments, 8 pushes at once, run 1
+      2068 MB of WAL. Load 91.6 s, then 3.1 s until all was in the bucket. Archived 21.3 MB/s during the load, 37.7 MB/s after it, 21.8 MB/s over both
+      not in the bucket: 117 MB when the load ended, 117 MB at most, the oldest for 6.8 s. Up to 7 pushes ran at once
+      CPU of the machine: 100 % during the load, 83 % after. All pushes: 70.6 CPU s. The gateway: 4.4 CPU s. Memory: pushes 287 MB at most, 437 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 284 ms, 99 of 100 within 181 ms. Written to the disks: 5086 MB
+      failed pushes, by Postgres's count: 1
+    64 MB segments, 1 push at a time, run 1
+      2062 MB of WAL. Load 41.6 s, then 98.7 s until all was in the bucket. Archived 17.3 MB/s during the load, 13.6 MB/s after it, 14.7 MB/s over both
+      not in the bucket: 1342 MB when the load ended, 1409 MB at most, the oldest for 89.0 s. Up to 1 pushes ran at once
+      CPU of the machine: 81 % during the load, 49 % after. All pushes: 37.1 CPU s. The gateway: 3.5 CPU s. Memory: pushes 98 MB at most, 610 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1749 ms, 99 of 100 within 1141 ms. Written to the disks: 7370 MB
+      failed pushes, by Postgres's count: 0
+--- round 2: 64,8,4,2,1
+    64 MB segments, 1 push at a time, run 2
+      2062 MB of WAL. Load 42.4 s, then 62.9 s until all was in the bucket. Archived 17.0 MB/s during the load, 21.3 MB/s after it, 19.6 MB/s over both
+      not in the bucket: 1342 MB when the load ended, 1409 MB at most, the oldest for 57.0 s. Up to 1 pushes ran at once
+      CPU of the machine: 81 % during the load, 61 % after. All pushes: 36.4 CPU s. The gateway: 3.4 CPU s. Memory: pushes 99 MB at most, 620 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1409 ms, 99 of 100 within 1044 ms. Written to the disks: 6287 MB
+      failed pushes, by Postgres's count: 0
+    16 MB segments, 8 pushes at once, run 2
+      2069 MB of WAL. Load 98.5 s, then 3.1 s until all was in the bucket. Archived 20.0 MB/s during the load, 32.6 MB/s after it, 20.4 MB/s over both
+      not in the bucket: 101 MB when the load ended, 117 MB at most, the oldest for 5.8 s. Up to 7 pushes ran at once
+      CPU of the machine: 100 % during the load, 87 % after. All pushes: 73.9 CPU s. The gateway: 4.5 CPU s. Memory: pushes 248 MB at most, 434 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 245 ms, 99 of 100 within 164 ms. Written to the disks: 5200 MB
+      failed pushes, by Postgres's count: 1
+    16 MB segments, 4 pushes at once, run 2
+      2065 MB of WAL. Load 71.3 s, then 33.2 s until all was in the bucket. Archived 18.1 MB/s during the load, 23.3 MB/s after it, 19.8 MB/s over both
+      not in the bucket: 772 MB when the load ended, 805 MB at most, the oldest for 33.7 s. Up to 4 pushes ran at once
+      CPU of the machine: 99 % during the load, 95 % after. All pushes: 70.5 CPU s. The gateway: 4.5 CPU s. Memory: pushes 246 MB at most, 488 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 903 ms, 99 of 100 within 348 ms. Written to the disks: 5515 MB
+      failed pushes, by Postgres's count: 1
+    16 MB segments, 2 pushes at once, run 2
+      2062 MB of WAL. Load 44.0 s, then 77.1 s until all was in the bucket. Archived 13.3 MB/s during the load, 19.1 MB/s after it, 17.0 MB/s over both
+      not in the bucket: 1476 MB when the load ended, 1493 MB at most, the oldest for 74.8 s. Up to 2 pushes ran at once
+      CPU of the machine: 93 % during the load, 77 % after. All pushes: 58.9 CPU s. The gateway: 4.4 CPU s. Memory: pushes 124 MB at most, 602 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1016 ms, 99 of 100 within 218 ms. Written to the disks: 6336 MB
+      failed pushes, by Postgres's count: 1
+    16 MB segments, 1 push at a time (as today), run 2
+      2062 MB of WAL. Load 40.8 s, then 139.2 s until all was in the bucket. Archived 8.2 MB/s during the load, 12.4 MB/s after it, 11.5 MB/s over both
+      not in the bucket: 1728 MB when the load ended, 1745 MB at most, the oldest for 130.3 s. Up to 1 pushes ran at once
+      CPU of the machine: 76 % during the load, 49 % after. All pushes: 45.4 CPU s. The gateway: 4.5 CPU s. Memory: pushes 62 MB at most, 604 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1801 ms, 99 of 100 within 778 ms. Written to the disks: 6965 MB
+      failed pushes, by Postgres's count: 1
+--- round 3: 4,1,64,8,2
+    16 MB segments, 4 pushes at once, run 3
+      2065 MB of WAL. Load 73.4 s, then 29.1 s until all was in the bucket. Archived 18.5 MB/s during the load, 24.2 MB/s after it, 20.1 MB/s over both
+      not in the bucket: 705 MB when the load ended, 721 MB at most, the oldest for 31.2 s. Up to 4 pushes ran at once
+      CPU of the machine: 99 % during the load, 93 % after. All pushes: 68.9 CPU s. The gateway: 4.4 CPU s. Memory: pushes 247 MB at most, 477 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1424 ms, 99 of 100 within 508 ms. Written to the disks: 5452 MB
+      failed pushes, by Postgres's count: 1
+    16 MB segments, 1 push at a time (as today), run 3
+      2062 MB of WAL. Load 39.7 s, then 142.8 s until all was in the bucket. Archived 9.3 MB/s during the load, 11.9 MB/s after it, 11.3 MB/s over both
+      not in the bucket: 1694 MB when the load ended, 1711 MB at most, the oldest for 133.8 s. Up to 1 pushes ran at once
+      CPU of the machine: 74 % during the load, 47 % after. All pushes: 43.6 CPU s. The gateway: 4.4 CPU s. Memory: pushes 62 MB at most, 621 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1616 ms, 99 of 100 within 676 ms. Written to the disks: 6989 MB
+      failed pushes, by Postgres's count: 2
+    64 MB segments, 1 push at a time, run 3
+      2062 MB of WAL. Load 42.5 s, then 63.4 s until all was in the bucket. Archived 16.9 MB/s during the load, 21.2 MB/s after it, 19.5 MB/s over both
+      not in the bucket: 1342 MB when the load ended, 1409 MB at most, the oldest for 57.7 s. Up to 1 pushes ran at once
+      CPU of the machine: 85 % during the load, 61 % after. All pushes: 37.7 CPU s. The gateway: 3.5 CPU s. Memory: pushes 98 MB at most, 609 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1572 ms, 99 of 100 within 905 ms. Written to the disks: 6300 MB
+      failed pushes, by Postgres's count: 0
+    16 MB segments, 8 pushes at once, run 3
+Terminated                 DATABASE_URL=$(url "$M") bin/walbench load $((SIZE * 1000000)) "$TMP/load.log" > "$TMP/load.out" 2>&1
+FAIL  the load: got '1', want '0'
+removed: 1147 objects. Left in the bucket: 464, and on the server: 0
+CLEANUP FAILED
+=== end of output
+ended:        2026-12-30T02:43:43.543Z
+exit code:    1
