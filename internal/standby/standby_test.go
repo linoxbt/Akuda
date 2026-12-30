@@ -226,3 +226,26 @@ func TestKeeperReportsAPromotedStandby(t *testing.T) {
 		t.Error("a standby that takes writes was not reported")
 	}
 }
+
+// sleepy goes to sleep while it is looked at.
+type sleepy struct {
+	fakeMachines
+	looks int
+}
+
+func (s *sleepy) Phase(context.Context, string) (string, error) {
+	if s.looks++; s.looks == 3 {
+		s.phase = "hibernated"
+	}
+	return s.phase, nil
+}
+
+func TestBringUpWaitsForAMachineThatGoesToSleep(t *testing.T) {
+	m := &sleepy{fakeMachines: fakeMachines{phase: "to be hibernated"}}
+	if err := (Runner{Machines: m}).bringUp(context.Background(), "m"); err != nil {
+		t.Fatal(err)
+	}
+	if m.phase != "running" || !slices.Equal(m.did, []string{"wake"}) || m.looks < 4 {
+		t.Errorf("%s after %d looks, did %v", m.phase, m.looks, m.did)
+	}
+}

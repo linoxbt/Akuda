@@ -14,7 +14,7 @@ for where in "$@"; do
   step=${where%@boot} n=zl-kill-$step log=$T/$step.log; [[ $where == "$step" ]] || n=$n-boot
   setup "$A" "$B" "$n" || break
   : >"$log"; start_writer "$log"; sleep 4
-  on "$B" "AKUDA_TEST_DIE_AT=$step bin/akuda takeover $n --json" >"$T/first" 2>&1; code=$?
+  on "$B" "AKUDA_TEST_DIE_AT=$step bin/akuda takeover $n --json; exit \$?" >"$T/first" 2>&1; code=$?
   quiet "$where: the takeover was killed" 137 $code; [[ $code == 137 ]] || tail -3 "$T/first"
   if [[ $where != "$step" ]]; then
     timeout 3 ssh -T -n -o BatchMode=yes "$B" "sudo sh -c 'echo b >/proc/sysrq-trigger'" >/dev/null 2>&1

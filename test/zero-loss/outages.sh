@@ -30,6 +30,7 @@ says "on the first server" "$A" PROTECTED
 
 case $WHAT in
 network)
+  check "a client's write to the first server" 0 "$("$PSQL" "$OLD" -XAtqc "create table split (n int); insert into split values (0)" >/dev/null 2>&1; echo $?)"
   echo "--- neither server can reach the other. Both run, and the client reaches both"
   on "$A" "sudo ip route add blackhole $(addr "$B")/32" & on "$B" "sudo ip route add blackhole $(addr "$A")/32" & wait $! ; sleep 1
   check "the second server reaches the first" no "$(on "$B" "ping -c1 -W1 $(addr "$A") >/dev/null 2>&1 && echo yes || echo no")"
@@ -37,9 +38,8 @@ network)
   frozen "before any takeover"
   says "on the first server" "$A" "WRITES STOPPED"
   old() { PGCONNECT_TIMEOUT=2 timeout "$1" "$PSQL" "$OLD" -XAtqc "insert into split values ($2)" >"$T/old" 2>&1; echo $?; }
-  timeout 3 "$PSQL" "$OLD" -XAtqc "create table split (n int)" >/dev/null 2>&1 # waits, like all others
   # A second client writes to the first server all the time, from before the takeover on.
-  (i=0; while [[ ! -e $T/enough ]]; do i=$((i + 1)); echo "$(old 4 $i)"; done >"$T/split") & split=$!
+  (i=0; while [[ ! -e $T/enough ]]; do i=$((i + 1)); echo "$(old 4 $i) $(head -c 90 "$T/old" | tr '\n' ' ')"; sleep 0.5; done >"$T/split") & split=$!
   echo "\$ akuda takeover $N, on the second server"
   on "$B" "bin/akuda takeover $N --json" >"$T/take" 2>"$T/take.log"; check "akuda takeover" 0 $?
   goes_on "by the second server"
@@ -47,7 +47,8 @@ network)
   heal; sleep 12
   touch "$T/enough"; wait $split
   echo "      tries to write to the first server, from before the takeover until 12 s after the network was back: $(wc -l <"$T/split")"
-  check "confirmed by the first server" 0 "$(grep -cx 0 "$T/split")"
+  check "confirmed by the first server" 0 "$(grep -c '^0 ' "$T/split")"
+  echo "      what became of them (124 is no answer in 4 s):"; sort "$T/split" | uniq -c | sed 's/^/      /'
   says "on the second server" "$B" PROTECTED
   stop_writer; verify ;;
 receiver)

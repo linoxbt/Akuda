@@ -27,6 +27,7 @@ import (
 const (
 	defaultBackupEvery = 6 * time.Hour
 	tick               = 15 * time.Second
+	quickTick          = 2 * time.Second
 	afterFailure       = 5 * time.Minute
 	hookTime           = 4500 * time.Millisecond // virtax waits 5 seconds
 	checkpointTime     = 4 * time.Second
@@ -242,12 +243,34 @@ func (s *service) loop(ctx context.Context) {
 			last = err.Error()
 			logf("%v", err)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(tick):
+		for next := time.Now().Add(tick); time.Now().Before(next); {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(min(quickTick, time.Until(next))):
+			}
+			if err := s.unconfirmed(ctx); err != nil && err.Error() != last {
+				last = err.Error()
+				logf("%v", err)
+			}
 		}
 	}
+}
+
+// unconfirmed looks at once whether another server has taken over when the second server
+// of a zero-loss database stops confirming. Clients that find this server read-only go on
+// to the other one.
+func (s *service) unconfirmed(ctx context.Context) error {
+	if on, err := zeroloss.Configured(); err != nil || !on {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	state, err := zeroloss.Read(ctx, psql)
+	if err != nil || !state.On || state.Confirms() {
+		return err
+	}
+	return s.oldPrimary(ctx)
 }
 
 func (s *service) round(ctx context.Context) error {

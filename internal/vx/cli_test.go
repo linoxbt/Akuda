@@ -84,3 +84,14 @@ func TestParsePoint(t *testing.T) {
 		}
 	}
 }
+
+func TestPhaseOfAMachineThatGoesToSleep(t *testing.T) {
+	for _, c := range []struct{ phase, wanted, want string }{
+		{"running", "running", "running"}, {"running", "", "running"},
+		{"running", "hibernated", "to be hibernated"}, {"hibernated", "hibernated", "hibernated"},
+	} {
+		if got := (machineState{Phase: c.phase, Wanted: c.wanted}).phase(); got != c.want {
+			t.Errorf("%+v: %s", c, got)
+		}
+	}
+}

@@ -439,7 +439,9 @@ func sameCallers(a, b []string) bool {
 // machineState is the part of vx machine get that Akuda uses.
 type machineState struct {
 	Phase string `json:"phase"`
-	Ended *struct {
+	// Wanted is what the machine becomes. It is still running while it goes to sleep.
+	Wanted string `json:"wanted"`
+	Ended  *struct {
 		Code int `json:"code"`
 	} `json:"ended"`
 }
@@ -493,6 +495,15 @@ func (c *cli) Alive(ctx context.Context, id string) (bool, error) {
 	return s.Phase != "stopped" && s.Ended == nil, err
 }
 
+// phase is running only for a machine that also stays so. virtax takes a wake for one
+// that goes to sleep, says that it is done, and the machine sleeps all the same.
+func (s machineState) phase() string {
+	if s.Phase == "running" && s.Wanted != "" && s.Wanted != "running" {
+		return "to be " + s.Wanted
+	}
+	return s.Phase
+}
+
 func (c *cli) Phase(ctx context.Context, id string) (string, error) {
 	s, err := c.state(ctx, id)
 	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == notFound {
@@ -501,7 +512,7 @@ func (c *cli) Phase(ctx context.Context, id string) (string, error) {
 	if s.Ended != nil {
 		return "stopped", err
 	}
-	return s.Phase, err
+	return s.phase(), err
 }
 
 func (c *cli) Hibernate(ctx context.Context, id string) error {

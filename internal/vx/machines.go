@@ -76,7 +76,7 @@ type Machines interface {
 	// paused or starting is alive: it can go on at any moment.
 	Alive(ctx context.Context, id string) (bool, error)
 	// Phase is what the machine does now, such as running or hibernated, or "" if it is not
-	// on this cluster.
+	// on this cluster. One that still runs and goes to sleep is "to be hibernated".
 	Phase(ctx context.Context, id string) (string, error)
 	// Hibernate puts a running machine's memory away, and returns when that is done.
 	Hibernate(ctx context.Context, id string) error
