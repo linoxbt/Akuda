@@ -220,7 +220,7 @@ func runKeeper(ctx context.Context, name string) {
 
 // runAuto is what the service of the automatic takeover runs.
 func runAuto(ctx context.Context, name string) {
-	r := standby.Runner{Log: log}
+	r := standby.Runner{Machines: openMachines(), Log: log}
 	err := r.Auto(ctx, name, func(ctx context.Context, lastLook func() error) error {
 		return takeOver(ctx, name, false, false, lastLook)
 	})
