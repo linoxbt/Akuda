@@ -3,7 +3,7 @@
 # `virtax-install init` writes a version that explains every setting.
 [release]
 url = "https://storage.googleapis.com/virtax-releases"
-version = "0.1.23"
+version = "0.1.27"
 
 [cluster]
 ssh = "SSH_TARGET"

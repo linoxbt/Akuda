@@ -1,5 +1,11 @@
 # Set up a server by hand
 
+[install.sh](../install.sh) does steps 1 to 4 for you, on a server without virtax:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/main/install.sh | bash
+```
+
 These commands work on a clean server: [F8](../evidence/phase-9/f8-part-2.txt#L42) pasted them into a terminal on a new server made from the stock Ubuntu image. Steps 1 to 4 took 218 s there.
 
 ## Quick start
@@ -27,8 +33,8 @@ IP=$(ip route get 1.1.1.1 | grep -oP 'src \K\S+') CARD=$(ip route get 1.1.1.1 | 
 printf 'Host akuda-self\n  HostName %s\n  IdentityFile ~/.ssh/virtax_self\n  StrictHostKeyChecking accept-new\n' $IP >>~/.ssh/config
 
 mkdir -p ~/virtax && chmod 700 ~/virtax && cd ~/virtax
-curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install.sh | VIRTAX_VERSION=0.1.23 sh
-curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | VIRTAX_VERSION=0.1.23 sh
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install.sh | VIRTAX_VERSION=0.1.27 sh
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | VIRTAX_VERSION=0.1.27 sh
 sed "s/SERVER_IP/$IP/; s/SERVER_CARD/$CARD/; s/SSH_TARGET/$USER@akuda-self/" ~/akuda/deploy/one-server.toml >cluster.toml
 ./virtax-install up cluster.toml
 ```
