@@ -323,6 +323,14 @@ F8 deletes a Google Cloud server and makes a new one. F10 needs a second server 
 
 - **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](demo).
 - **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [76 s of writes](evidence/phase-8/bulk-load.txt), 2,740 of the 3,630 MB loaded so far among them, with 0 holes. The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
+- **When virtax's storage pool is full, Postgres stands still with no error.** All databases on a server share one pool. When it has almost no room left, their writes wait, without a message from Postgres: in [one of our tests](evidence/phase-8/earlier/wal-pushes-pool-full.txt) for over an hour. They go on when a disk you no longer need is removed. Akuda does not watch the pool, so look yourself, before a big load and from time to time. `worker-0` is the server's name in `vx node list`:
+
+  ```console
+  $ vx node get worker-0 | grep Pool
+                  Pool: 100 GiB
+             Pool free: 97.1 GiB
+  ```
+
 - **It is recovery, not high availability.** The database is down until the restore ends.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.

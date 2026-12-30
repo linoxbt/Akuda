@@ -1,0 +1,150 @@
+test:         The same 2 GB load with the build before and with this one
+command:      BEFORE=$HOME/fp/before/akuda-wal test/bench/wal-pushes.sh 2000 before,1 1,before before,1
+directory:    the root of the repo
+commit:       622432033216e0ead30b870a6e018c573ee04a20
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 610d18abdac8, sha256 720bf52c11c31c20..., as it runs on the server
+akuda:        commit 610d18abdac8, sha256 b154573e10b7beac...
+akuda-wal:    commit 610d18abdac8, sha256 f3cbd8914c2bd1ba...
+akuda-guest:  commit 610d18abdac8, sha256 34fdbb7a6f987341...
+writer:       commit 610d18abdac8, sha256 e90ca943fd46aacf...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T07:13:01.964Z
+=== output, stdout and stderr
+--- database wal-pushes-24322-r0-16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r0-16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2WQ42822M3V654DBHY4MNR, machine mch_e34e3cce9d301e024f49, lineage lin_01MB2WQ47VQSG0KNQ84NG8TXV1, 13.5 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+      client: pgbench (PostgreSQL) 17.12 (Debian 17.12-1.pgdg13+1), on the server itself, over the machine's private address
+--- database wal-pushes-24322-r0-before: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r0-before --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2WQJ56KSNY476HZHGMD6RS, machine mch_48653056c327226fe361, lineage lin_01MB2WQJEEG5CFMQP8K9ZT01RT, 13.9 s
+ok    programs and settings in the machine are those of this build: yes
+      its akuda-wal is now that of 55675f1cf51d
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+ok    the clocks of the machine and this server differ by less than 0.1 s: yes
+--- a first round to warm up, not counted
+    16 MB segments, 1 push at a time
+      309 MB of WAL. Load 11.0 s, then 13.8 s until all was in the bucket. Archived 5.2 MB/s during the load, 18.3 MB/s after it, 12.5 MB/s over both
+      not in the bucket: 252 MB when the load ended, 268 MB at most, the oldest for 13.1 s. Up to 1 pushes ran at once
+      CPU of the machine: 100 % during the load, 49 % after. All pushes: 7.6 CPU s. The gateway: 0.5 CPU s. Memory: pushes 61 MB at most, 679 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 202 ms, 99 of 100 within 161 ms. Written to the disks: 566 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 102 GB
+    the build before, 16 MB segments, 1 push at a time
+      309 MB of WAL. Load 10.7 s, then 20.4 s until all was in the bucket. Archived 3.8 MB/s during the load, 13.1 MB/s after it, 9.9 MB/s over both
+      not in the bucket: 268 MB when the load ended, 268 MB at most, the oldest for 19.3 s. Up to 1 pushes ran at once
+      CPU of the machine: 98 % during the load, 41 % after. All pushes: 7.7 CPU s. The gateway: 0.7 CPU s. Memory: pushes 62 MB at most, 676 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 275 ms, 99 of 100 within 155 ms. Written to the disks: 557 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 101 GB
+--- round 1: before,1
+--- database wal-pushes-24322-r1-16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r1-16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2WTYEFY6TCK27MQA2ZH5WN, machine mch_178da24a33a29e70f69e, lineage lin_01MB2WTYTSXECH38TDXE05XZA9, 13 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+--- database wal-pushes-24322-r1-before: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r1-before --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2WVC2CBZSTFZ5PQXHAAK12, machine mch_2c1cdbd9341f0c2d6cfa, lineage lin_01MB2WVCM3PKGNWYJCWT0NTGGR, 13.8 s
+ok    programs and settings in the machine are those of this build: yes
+      its akuda-wal is now that of 55675f1cf51d
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+    the build before, 16 MB segments, 1 push at a time, run 1
+      2062 MB of WAL. Load 41.7 s, then 136.9 s until all was in the bucket. Archived 9.2 MB/s during the load, 12.3 MB/s after it, 11.5 MB/s over both
+      not in the bucket: 1678 MB when the load ended, 1694 MB at most, the oldest for 128.0 s. Up to 1 pushes ran at once
+      CPU of the machine: 77 % during the load, 50 % after. All pushes: 45.5 CPU s. The gateway: 4.5 CPU s. Memory: pushes 62 MB at most, 624 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1318 ms, 99 of 100 within 738 ms. Written to the disks: 6980 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 102 GB
+    16 MB segments, 1 push at a time, run 1
+      2062 MB of WAL. Load 41.9 s, then 89.2 s until all was in the bucket. Archived 13.6 MB/s during the load, 16.7 MB/s after it, 15.7 MB/s over both
+      not in the bucket: 1493 MB when the load ended, 1510 MB at most, the oldest for 86.0 s. Up to 1 pushes ran at once
+      CPU of the machine: 87 % during the load, 62 % after. All pushes: 46.0 CPU s. The gateway: 3.2 CPU s. Memory: pushes 61 MB at most, 638 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1215 ms, 99 of 100 within 556 ms. Written to the disks: 6753 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 96 GB
+--- round 2: 1,before
+--- database wal-pushes-24322-r2-16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r2-16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2X6H514M93H7TE59S8T648, machine mch_120257f3cf1bfa767cf6, lineage lin_01MB2X6HWB2F6A1T3RNKEGJQY7, 13.2 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+--- database wal-pushes-24322-r2-before: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r2-before --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2X6Z4CD81ABMGX8V04WQYZ, machine mch_9165b9400f57b1228424, lineage lin_01MB2X6ZTE8ZA7H79QSY1VH4TK, 14.2 s
+ok    programs and settings in the machine are those of this build: yes
+      its akuda-wal is now that of 55675f1cf51d
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+    16 MB segments, 1 push at a time, run 2
+      2062 MB of WAL. Load 41.4 s, then 87.4 s until all was in the bucket. Archived 12.5 MB/s during the load, 17.7 MB/s after it, 16.0 MB/s over both
+      not in the bucket: 1544 MB when the load ended, 1544 MB at most, the oldest for 84.2 s. Up to 1 pushes ran at once
+      CPU of the machine: 86 % during the load, 60 % after. All pushes: 43.9 CPU s. The gateway: 3.1 CPU s. Memory: pushes 61 MB at most, 629 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1482 ms, 99 of 100 within 700 ms. Written to the disks: 6717 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 102 GB
+    the build before, 16 MB segments, 1 push at a time, run 2
+      2062 MB of WAL. Load 41.3 s, then 134.0 s until all was in the bucket. Archived 8.9 MB/s during the load, 12.6 MB/s after it, 11.8 MB/s over both
+      not in the bucket: 1694 MB when the load ended, 1711 MB at most, the oldest for 125.0 s. Up to 1 pushes ran at once
+      CPU of the machine: 78 % during the load, 50 % after. All pushes: 45.3 CPU s. The gateway: 4.4 CPU s. Memory: pushes 62 MB at most, 610 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1222 ms, 99 of 100 within 510 ms. Written to the disks: 6988 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 97 GB
+--- round 3: before,1
+--- database wal-pushes-24322-r3-16: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r3-16 --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2XJ0JZ7MXNN6R261PXKXQQ, machine mch_afc8ae2623b344582fd2, lineage lin_01MB2XJ1BMQ5XK6FBCJJ9S3MTM, 14.1 s
+ok    programs and settings in the machine are those of this build: yes
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+--- database wal-pushes-24322-r3-before: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create wal-pushes-24322-r3-before --disk 20G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2XJFGSG0G44DAR9Y84ZTGA, machine mch_284e96534c9a6ed89c34, lineage lin_01MB2XJGH9MX2SZSR63FKJA8HR, 14.3 s
+ok    programs and settings in the machine are those of this build: yes
+      its akuda-wal is now that of 55675f1cf51d
+      WAL segments: 16MB, max_wal_size 1GB, shared_buffers 128MB, 1 CPU, 964 MB of memory
+    the build before, 16 MB segments, 1 push at a time, run 3
+      2062 MB of WAL. Load 41.1 s, then 146.2 s until all was in the bucket. Archived 8.1 MB/s during the load, 11.8 MB/s after it, 11.0 MB/s over both
+      not in the bucket: 1728 MB when the load ended, 1745 MB at most, the oldest for 136.7 s. Up to 1 pushes ran at once
+      CPU of the machine: 77 % during the load, 47 % after. All pushes: 44.8 CPU s. The gateway: 4.4 CPU s. Memory: pushes 62 MB at most, 621 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1210 ms, 99 of 100 within 454 ms. Written to the disks: 7006 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 102 GB
+    16 MB segments, 1 push at a time, run 3
+      2062 MB of WAL. Load 41.7 s, then 91.2 s until all was in the bucket. Archived 12.0 MB/s during the load, 17.1 MB/s after it, 15.5 MB/s over both
+      not in the bucket: 1560 MB when the load ended, 1577 MB at most, the oldest for 87.6 s. Up to 1 pushes ran at once
+      CPU of the machine: 83 % during the load, 60 % after. All pushes: 44.2 CPU s. The gateway: 3.1 CPU s. Memory: pushes 61 MB at most, 658 MB left at least, killed for lack of memory: 0
+      the small client's longest commit: 1009 ms, 99 of 100 within 555 ms. Written to the disks: 6796 MB
+      failed pushes, by Postgres's count: 0. Free in virtax's pool before the run: 96 GB
+RESULT  the build before, 16 MB segments, 1 push at a time, archived over load and catching up: median 11.5 MB/s, from 11.0 to 11.8, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, archived during the load: median 8.9 MB/s, from 8.1 to 9.2, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, archived after the load: median 12.3 MB/s, from 11.8 to 12.6, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, the load took: median 41.3 s, from 41.1 to 41.7, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, not in the bucket at most: median 1711 MB, from 1694 to 1745, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, the oldest segment waited at most: median 128.0 s, from 125.0 to 136.7, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, CPU used by all pushes: median 45.3 s, from 44.8 to 45.5, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, CPU of the machine while catching up: median 50 %, from 47 to 50, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, memory of the pushes at most: median 62 MB, from 62 to 62, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, memory left in the machine at least: median 621 MB, from 610 to 624, 3 runs
+RESULT  the build before, 16 MB segments, 1 push at a time, longest commit of the small client: median 1222 ms, from 1210 to 1318, 3 runs
+RESULT  16 MB segments, 1 push at a time, archived over load and catching up: median 15.7 MB/s, from 15.5 to 16.0, 3 runs
+RESULT  16 MB segments, 1 push at a time, archived during the load: median 12.5 MB/s, from 12.0 to 13.6, 3 runs
+RESULT  16 MB segments, 1 push at a time, archived after the load: median 17.1 MB/s, from 16.7 to 17.7, 3 runs
+RESULT  16 MB segments, 1 push at a time, the load took: median 41.7 s, from 41.4 to 41.9, 3 runs
+RESULT  16 MB segments, 1 push at a time, not in the bucket at most: median 1544 MB, from 1510 to 1577, 3 runs
+RESULT  16 MB segments, 1 push at a time, the oldest segment waited at most: median 86.0 s, from 84.2 to 87.6, 3 runs
+RESULT  16 MB segments, 1 push at a time, CPU used by all pushes: median 44.2 s, from 43.9 to 46.0, 3 runs
+RESULT  16 MB segments, 1 push at a time, CPU of the machine while catching up: median 60 %, from 60 to 62, 3 runs
+RESULT  16 MB segments, 1 push at a time, memory of the pushes at most: median 61 MB, from 61 to 61, 3 runs
+RESULT  16 MB segments, 1 push at a time, memory left in the machine at least: median 638 MB, from 629 to 658, 3 runs
+RESULT  16 MB segments, 1 push at a time, longest commit of the small client: median 1215 ms, from 1009 to 1482, 3 runs
+WAL-PUSHES PASS
+removed: 988 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T07:34:39.192Z
+exit code:    0

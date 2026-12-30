@@ -1,0 +1,110 @@
+test:         akuda-wal push asks only if an upload fails: what is saved, what is refused, and how long it takes
+command:      BEFORE=$HOME/fp/before/akuda-wal test/virtax/push.sh 10
+directory:    the root of the repo
+commit:       622432033216e0ead30b870a6e018c573ee04a20
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 610d18abdac8, sha256 720bf52c11c31c20..., as it runs on the server
+akuda:        commit 610d18abdac8, sha256 b154573e10b7beac...
+akuda-wal:    commit 610d18abdac8, sha256 f3cbd8914c2bd1ba...
+akuda-guest:  commit 610d18abdac8, sha256 34fdbb7a6f987341...
+writer:       commit 610d18abdac8, sha256 e90ca943fd46aacf...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T07:10:44.660Z
+=== output, stdout and stderr
+--- database push-5706-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create push-5706-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2WJXZ5CP35AE1W2PRERFV4, machine mch_096aad4ba47b953c8655, lineage lin_01MB2WJY3Q08S05APN382KXJHF, 13.1 s
+ok    programs and settings in the machine are those of this build: yes
+      the build before: 55675f1cf51d, now: 610d18abdac8
+--- two real, full segments with different random rows. Postgres's own archiver is off meanwhile
+ok    they differ: yes
+--- a new segment
+ok    exit code: 0
+ok    the gateway saw one upload and no question before it: 1 x put_object 200
+      the object: 2026-12-30T07:11:01.801Z d95444bc643e4d098b1a3f10fe2e747a 42cc4f2c18b6c88e
+--- the same segment again, as after an answer that was lost
+ok    exit code: 0
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000001 without asking first failed: wal-g returned 1, error <nil>. Asking what is there
+      the gateway saw: 1 x put_object 412, 6 x get_object 404, 1 x get_object 200
+ok    the object is unchanged: 2026-12-30T07:11:01.801Z d95444bc643e4d098b1a3f10fe2e747a 42cc4f2c18b6c88e
+--- another segment with the same name
+ok    exit code: 1
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000001 without asking first failed: wal-g returned 1, error <nil>. Asking what is there
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000001 failed: wal-g returned 1, error <nil>. Postgres will try again
+      ERROR: 2026/12/30 07:11:04.449635 WAL file '/var/lib/postgresql/data/bench/000000010000000200000001' already archived, contents differ, unable to overwrite
+      the gateway saw: 1 x put_object 412, 1 x get_object 200
+ok    the object is unchanged: 2026-12-30T07:11:01.801Z d95444bc643e4d098b1a3f10fe2e747a 42cc4f2c18b6c88e
+ok    uploads over it that the bucket accepted: 0
+--- the answer to an upload is lost
+      lost: PUT 200
+      the gateway saw: 1 x put_object 200, 1 x put_object 412, 1 x get_object 200
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000002 without asking first failed: wal-g returned 1, error <nil>. Asking what is there
+ok    one answer was lost, and it was a success: PUT 200
+ok    exit code: 0
+    and so is every answer after it
+      lost: 3 GET 200 1 PUT 200 2 PUT 412, after 1868 ms
+ok    exit code, so that Postgres tries again: 1
+ok    but the object is there: yes
+ok    exit code of the next try, straight to the gateway: 0
+      the gateway saw: 1 x put_object 412, 1 x get_object 200
+ok    the object is unchanged: 2026-12-30T07:11:08.010Z 7e9e29f79a42939e83f3e8a6e4863c92 575fa211fa263379
+--- the gateway is away
+ok    exit code, so that Postgres tries again: 1
+ok    exit code, so that Postgres tries again: 1
+ok    exit code, so that Postgres tries again: 1
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000004 failed: wal-g returned 1, error <nil>. Postgres will try again
+      asked 5 times over 2.3 s at each of its 2 addresses, at most 1.4 s apart
+ok    answers from the gateway while it was stopped: 0
+ok    it was asked often enough to notice (3 times or more, never over 3 s apart): yes
+      the gateway answers again 3448 ms after its program was put back
+ok    nothing was stored: none
+ok    exit code when it is back: 0
+    the same with Postgres's own archiver
+ok    it fails, and Postgres counts that: yes
+      asked 2 times over 0.5 s at each of its 2 addresses, at most 0.5 s apart
+ok    answers from the gateway while it was stopped: 0
+FAIL  it was asked often enough to notice (3 times or more, never over 3 s apart): got 'no', want 'yes'
+      the gateway answers again 4070 ms after its program was put back
+ok    00000001000000000000000B is archived in the end: yes
+--- a fork
+ok    akuda fork: 0
+ok    exit code of a push: 1
+      akuda-wal: cannot push /var/lib/postgresql/data/bench/000000010000000200000005: this machine owns no lineage
+            took 0.007 s
+ok    exit code of a push with its parent's identity file: 1
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000005 without asking first failed: wal-g returned 1, error <nil>. Asking what is there
+      akuda-wal: push of /var/lib/postgresql/data/bench/000000010000000200000005 failed: wal-g returned 1, error <nil>. Postgres will try again
+            took 1.135 s
+ok    every answer of the gateway was a refusal: 403
+      the gateway saw: 1 x put_object 403, 1 x get_object 403
+ok    a new object in the parent's archive: none
+ok    writes from the fork that the gateway let through: 0
+--- how long it takes, 10 times each, in turns
+ok    pushes with another exit code than above: 0
+RESULT  push, a new segment, the build before: median 1235.5 ms, from 1060 to 1798, 10 runs
+RESULT  push, a new segment, this build: median 696.5 ms, from 589 to 1116, 10 runs
+RESULT  push, already saved, the same, the build before: median 278 ms, from 233 to 831, 10 runs
+RESULT  push, already saved, the same, this build: median 657 ms, from 601 to 875, 10 runs
+RESULT  push, already saved, another one, the build before: median 226 ms, from 201 to 511, 10 runs
+RESULT  push, already saved, another one, this build: median 606.5 ms, from 573 to 914, 10 runs
+RESULT  push, no gateway, the build before: median 61 ms, from 51 to 89, 3 runs
+RESULT  push, no gateway, this build: median 537 ms, from 481 to 552, 3 runs
+PUSH FAILED
+==> /tmp/tmp.KUHm6LnIKt/create.err <==
+The recovery kit is in /tmp/tmp.KUHm6LnIKt/kit.json.
+It holds the only key to the backups. If the server is lost and you have no copy,
+nobody can restore push-5706-shop. Copy it to another place now, and keep it secret.
+machine mch_096aad4ba47b953c8655 will own lin_01MB2WJY3Q08S05APN382KXJHF
+Postgres runs, taking the first base backup
+
+==> /tmp/tmp.KUHm6LnIKt/fork.err <==
+machine mch_b578374da87a1a3f47b6 is a copy of mch_096aad4ba47b953c8655 and runs
+removed: 48 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T07:13:01.447Z
+exit code:    1

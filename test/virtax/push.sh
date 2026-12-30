@@ -103,6 +103,7 @@ sql "alter system reset archive_command" >/dev/null; sql "select pg_reload_conf(
 drained "$M"; count() { sql "select failed_count from pg_stat_archiver"; }; had=$(count); tried() { [[ $(count) -gt $had ]]; }
 gateway_stop; seg=$(segment 3)
 check "it fails, and Postgres counts that" yes "$(yes_no within 90 tried)"
+asked_enough() { [[ $(wc -l <"$TMP/outage") -ge 5 ]]; }; within 30 asked_enough # Postgres may fail at once
 gateway_start; check "$seg is archived in the end" yes "$(yes_no within 120 archived "$seg")"
 
 echo "--- a fork"
