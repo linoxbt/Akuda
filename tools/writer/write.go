@@ -23,6 +23,8 @@ const (
 	  on conflict (n) do update set at = akuda_writer.at returning at`
 )
 
+const connectTime = 10 * time.Second
+
 // answerTime is how long the writer waits for an answer before it tries a new connection.
 var answerTime = 10 * time.Second
 
@@ -95,14 +97,21 @@ func write(stop context.Context, url, file string, every time.Duration) error {
 // insert commits the row after last, on a new connection if there is none. It
 // does not end early when the writer has to stop, so that the log is exact.
 func insert(conn **pgx.Conn, url string, last int64) (Row, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), answerTime)
-	defer cancel()
-	if *conn == nil {
-		c, err := connect(ctx, url)
+	fresh := *conn == nil
+	if fresh {
+		// The URL can name several servers, and each has the time of its connect_timeout.
+		dial, cancel := context.WithTimeout(context.Background(), connectTime)
+		defer cancel()
+		c, err := connect(dial, url)
 		if err != nil {
 			return Row{}, err
 		}
 		*conn = c
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), answerTime)
+	defer cancel()
+	if fresh {
+		c := *conn
 		// A role or database can have this off, and then a confirmed row is not
 		// on disk yet.
 		if _, err := c.Exec(ctx, "set synchronous_commit = on"); err != nil {
