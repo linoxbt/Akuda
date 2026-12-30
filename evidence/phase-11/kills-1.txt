@@ -1,0 +1,51 @@
+test:         F16: a takeover is killed at every step and run again, part 1. akuda-3 is the first server
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/kills.sh akuda-3 akuda-2 check fence fenced stopped wake replay
+directory:    the root of the repo
+commit:       b83be08174bf2ca77803ce766845c374cd2de8be
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit b83be08174bf, sha256 8c8d1a9a1af10d00..., as it runs on the server
+akuda:        commit b83be08174bf, sha256 2a93cf5df036e41e...
+akuda-wal:    commit b83be08174bf, sha256 4b25d56e05610882...
+akuda-guest:  commit b83be08174bf, sha256 586e0985eb7415b7...
+writer:       commit b83be08174bf, sha256 cbfe564a0841cd53...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit b83be08174bf, sha256 8c8d1a9a1af10d00..., as it runs on the server
+akuda:        commit b83be08174bf, sha256 2a93cf5df036e41e...
+akuda-wal:    commit b83be08174bf, sha256 4b25d56e05610882...
+akuda-guest:  commit b83be08174bf, sha256 586e0985eb7415b7...
+writer:       commit b83be08174bf, sha256 cbfe564a0841cd53...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T18:01:55.618Z
+=== output, stdout and stderr
+      killed at      exit  second try  the first server confirms in between  confirmed  rows lost  holes
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      check         killed      exit 0                               allowed        531          0      0
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      fence         killed      exit 0                               allowed        582          0      0
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      fenced        killed      exit 0                                    no        266          0      0
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      stopped       killed      exit 0                                    no        508          0      0
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      wake          killed      exit 0                                    no        533          0      0
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+      replay        killed      exit 0                                    no        586          0      0
+KILLS PASS
+=== end of output
+ended:        2026-12-30T18:07:34.890Z
+exit code:    0
