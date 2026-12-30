@@ -471,7 +471,7 @@ An app restored this way can be older than its database. That is safe only when 
 
 ### Zero-loss mode
 
-Run `pg_receivewal --synchronous` on a machine outside the server and name it in `synchronous_standby_names`. Postgres then confirms a write only after the outside copy has it. Writes get slower, and they stop if that receiver is down. Publish both numbers.
+Designed and built in [Phase 11](#phase-11-zero-loss-mode).
 
 ## Phase 7: fewer limits
 
@@ -680,3 +680,79 @@ The project is alive if a database restores onto an empty server by the end of D
 - A fork can read everything its parent held at that moment, including the encryption key.
 - One server means downtime during a restore. This is recovery, not high availability.
 - Programs inside a fork share the original’s in-memory random state.
+
+## Phase 11: zero-loss mode
+
+Optional, and off unless it is switched on. A second server confirms each commit before the client hears of it, and can take the database over. Nothing here is a result: those are in [RESULTS.md](../RESULTS.md) once they are recorded.
+
+**Promise.** If the first server dies, no write that a client was told is saved is lost, and the second server answers within 15 seconds of `akuda takeover`.
+
+**Facts.** With `synchronous_standby_names` set and `synchronous_commit = on`, a commit is reported only after the named standby has flushed its WAL. `pg_receivewal --synchronous` flushes as it receives and says so at once. It never applies WAL, so `remote_apply` would wait for ever ([pg_receivewal](https://www.postgresql.org/docs/17/app-pgreceivewal.html)). A commit whose wait is cancelled ends with a warning: it is saved on the first server and may not be on the second.
+
+### The parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Receiver | second server, a systemd service outside any machine | `pg_receivewal --synchronous`, over TLS, with a replication slot and the role `akuda_receiver`, which can do nothing else |
+| Port for it | first server | a second port to the same machine, open only to the second server's address. The clients' port does not change |
+| Standby | second server, a machine | made from the newest base backup in the bucket. Replays what the receiver has, and sleeps |
+| Keeper | second server, a systemd service | wakes the standby, lets it catch up, puts it to sleep, and deletes WAL that it no longer needs. If the keeper dies, commits go on |
+| Gateway | second server | hands received WAL to the standby and to no other machine. It knows it by the ID that virtax gives, as always |
+
+### Where the setting lives
+
+`synchronous_standby_names` is in a file on the data disk, but outside `PGDATA`. So it survives a restart and is in no base backup. In `postgresql.auto.conf` it would be: then every restore, drill and standby would come up waiting for a receiver that it does not have.
+
+### On and off
+
+1. `akuda zero-loss on shop --receiver ADDRESS --link FILE`, on the first server, makes the role, the slot and the port, and writes the link file for the second server. Then it waits.
+2. `akuda standby shop --link FILE --kit KIT --from CIDR`, on the second server, starts the receiver and makes the standby.
+3. The first command sees that the receiver streams and has all WAL. Only then does it make commits wait for it. If the time is up before that, nothing waits, and the same command goes on where it was.
+
+`akuda zero-loss off shop` empties the setting first, which releases every waiting commit, and then removes the slot, the role and the port.
+
+### Sleeping
+
+Measured by hand on virtax 0.1.27: each hibernation keeps at least 128 MiB of the pool for every disk that was written to since the last one, and gives it back only when that disk is removed. The memory itself leaves nothing. So a standby that wakes every five minutes would take tens of GiB a day.
+
+* The standby's root disk is read-only, so that only its data disk counts.
+* It wakes every 6 hours, or once 64 WAL segments (1 GiB) wait, so that a takeover never has much to replay.
+* It sleeps again when it has caught up and its last sleep began an hour ago or more. A busy database therefore keeps its standby awake, and it sleeps at most 24 times a day.
+* `status` and `watch` warn when the pool or the free memory gets low, when the standby is behind, and when a wake failed.
+
+WAL is deleted only below the segment that the standby would begin with after a crash: that of its last restartpoint, which the keeper asks for before each sleep.
+
+### Takeover
+
+`akuda takeover shop`, on the second server. Each step can be done again, so the command can be killed anywhere and run again.
+
+1. **Fence.** Write the fence file and flush it and its folder. Stop the receiver. Take the lock that the receiver holds for as long as it lives. The receiver takes that lock first, then looks for the fence, and only then runs `pg_receivewal`. So once `takeover` has the lock, the old primary can never get another confirmation, also after a reboot. If the lock does not come, `takeover` stops here.
+2. **Wake** the standby, or start it if it has ended.
+3. **Replay.** Only now does the gateway also hand out the last, partial segment. The standby must reach the end of what was received. After that point the received file must hold no complete record. If it does, `takeover` refuses.
+4. **Promote**, and give the machine a lineage of its own, as a restore does.
+5. **Open the port** and print the connection line. The first base backup follows. Until it is done, `status` says UNPROTECTED.
+
+The standby never takes WAL from the bucket that is newer than the first segment of the receiver. The old primary can still archive commits there that nobody confirmed.
+
+**Why two servers cannot both confirm.** The old primary confirms only with the receiver, and that is fenced before the new one takes its first write. This does not depend on whether the old primary is really dead.
+
+### The connection line
+
+It names both servers, with `target_session_attrs=read-write`, so a client takes the one that accepts writes. Both certificates come from the database's own authority, so one root certificate is enough for `verify-full`. A server that comes back after a takeover finds in the bucket that its lineage is no longer the current one, and then takes only read-only sessions. Its commits would wait for ever in any case.
+
+### Forks
+
+A fork wakes with the open replication connection, the slot and the setting. It has another address, so the receiver's connection does not lead to it, and it cannot reach the receiver. Its commits therefore wait. The guest service sees that the machine is a copy, and then removes the setting, ends the inherited connection and drops the slot. Without the guest service the commits go on waiting, and `akuda fork` says so.
+
+### Limits that stay
+
+* Writes are slower, and they stop when the second server or its receiver is down.
+* A client can switch `synchronous_commit` off for itself. Its commits are then not covered.
+* A cancelled commit can be saved on the first server without being on the second one.
+* After a restart, the old server can show writes that were never confirmed.
+* The second server holds the WAL and the recovery kit's key, and can read the data.
+* If both servers are lost at once, the bucket is left, with seconds lost.
+
+### What was tried by hand first
+
+[`byhand.sh`](../test/zero-loss/byhand.sh) does the receiver, the standby and a takeover with plain commands. [`pool.sh`](../test/zero-loss/pool.sh) and [`wakes.sh`](../test/zero-loss/wakes.sh) measure what sleeping costs. The mode is built only if a woken standby confirms a write within 15 seconds.
