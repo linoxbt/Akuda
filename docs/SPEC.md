@@ -25,7 +25,7 @@ These are goals, not results. The README publishes whatever is measured.
 
 ## Facts checked and tests to run first
 
-The design rests on documented behaviour and on the six day-one tests below, which passed on a virtax 0.1.23 server on Dec 27, 2026.
+The design rests on documented behaviour and on the six day-one tests below, which passed on a virtax 0.1.23 server on Dec 27, 2026. Every later test was run again on 0.1.27 on Dec 30, see the [scorecard](../evidence/README.md).
 
 **Confirmed in primary sources**
 

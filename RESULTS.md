@@ -9,7 +9,8 @@ Each database had Akuda's default machine: **1 CPU and 1 GB of memory**. Measure
 and 28 December 2026, each benchmark alone on the server; only the port test ran beside
 the storage one.
 
-**An earlier build:** these runs used the build of commit `1f22b95`. Since then the role of
+**An earlier build:** these runs used the build of commit `1f22b95`. The benchmarks ran on
+virtax 0.1.23, and not again on 0.1.27, on which every other test was last run. Since then the role of
 clients, the callers of a port and the checks around a restore have changed, and the
 benchmarks were not run again. The port test was, see below. With today's build a
 restore beside a running original first stops it.
@@ -19,7 +20,7 @@ restore beside a running original first stops it.
 | Question | Answer |
 | --- | --- |
 | How long does a restore take? | **55 s** for 1 GB and **2 min 30 s** for 5 GB, with every row compared afterwards. The target was under 5 minutes for 1 GB |
-| What is lost when a server dies? | **0.6 to 7.6 s** of writes, in 14 runs with small rows. **69 s during a bulk load**, see below |
+| What is lost when a server dies? | **8.1 s** of writes at most, in 19 runs with small rows. **69 s during a bulk load**, see below |
 | What does archiving cost? | About **6%** of `pgbench` throughput, but the runs overlap |
 | How long does a fork take? | **10 to 22 s**, by load |
 | How long does its parent wait? | Its longest commit took **0.3 s** under light load, **0.5 s** (1.2 s at worst) under `pgbench`, and **6 s** (11 s at worst) during a bulk load, where it was already 5 s without a fork |
@@ -118,6 +119,21 @@ same work writes [684 MB](evidence/phase-7/walwrites.txt).
 On the present build one more run of both at once gave [1.72 s](evidence/phase-7/f3.txt) in F3
 and [0.81 s](evidence/phase-7/f2.txt) in F2.
 
+**On virtax 0.1.27** one fork at a time costs about the same, and two at once cost more:
+
+| Longest commit during the fork, virtax 0.1.27 | |
+| --- | --- |
+| F3 alone, 3 runs | [1.60](evidence/phase-10/f3-alone-1.txt#L37), [1.19](evidence/phase-10/f3-alone-2.txt#L37), [0.39 s](evidence/phase-10/f3-alone-3.txt#L37) |
+| F3 at the same time as F2, 3 runs | [4.31](evidence/phase-10/f3.txt#L37), [4.26](evidence/phase-10/f3-with-f2-2.txt#L37), [4.74 s](evidence/phase-10/f3-with-f2-3.txt#L37) |
+| F2 in those runs | [5.11](evidence/phase-10/f2.txt#L34), [4.01](evidence/phase-10/f2-with-f3-2.txt#L34), [4.27 s](evidence/phase-10/f2-with-f3-3.txt#L34) |
+
+These runs were on another server, whose 100 GB disk writes at most 168 MB/s. The runs with
+virtax 0.1.23 had a disk of 150 GB. So we cannot say how much of the difference comes from
+virtax and how much from the disk. Two more runs of F3 alone gave
+[1.34](evidence/phase-10/earlier/f3-alone-1-failed-asked-too-early.txt#L37) and
+[0.60 s](evidence/phase-10/earlier/f3-alone-2-failed-asked-too-early.txt#L37), and are listed as failed for
+another reason.
+
 The recordings of the older build end with exit code 1, because the programs were newer than
 the boot disk under test. The table of light, heavy and bulk load above was not measured
 again.
@@ -138,12 +154,12 @@ every 6 hours comes on top, and the bucket grows until you run `akuda prune`. [P
 
 ## The database's port, from another server
 
-[The test](evidence/phase-7/port.txt), run again with the present build, used a second server in the same private network,
+[The test](evidence/phase-10/port.txt), run again with the present build and virtax 0.1.27, used a second server in the same private network,
 and no firewall rule was changed.
 
 | The second server is | What it gets |
 | --- | --- |
-| On the list (`--from`) | A connection, and 96 rows confirmed in 5 s |
+| On the list (`--from`) | A connection, and 97 rows confirmed in 5 s |
 | On the list, with a wrong password | Refused by Postgres |
 | Not on the list | No answer at all, in 4 of 4 tries on 2 ports, even with the right password |
 
@@ -178,6 +194,8 @@ of 10, and of 3 without a gateway:
 | Already saved, the same content: succeeds | 304 ms | 651 ms |
 | Already saved, other content: fails, and the object is unchanged | 239 ms | 638 ms |
 | The gateway is away: fails, and Postgres tries again | 141 ms | 547 ms |
+
+Run [again on virtax 0.1.27](evidence/phase-10/push.txt), a new segment took 1,151 ms before and **695 ms** now.
 
 ### What we measured before that
 
@@ -243,6 +261,14 @@ Written by `make evidence` from the recorded outputs:
 <!-- bench:start -->
 | Measured | Median | Smallest | Largest | Runs |
 | --- | --- | --- | --- | --- |
+| [push, a new segment, the build before](evidence/phase-10/push.txt) | 1150.5 ms | 972 | 1298 | 10 |
+| [push, a new segment, this build](evidence/phase-10/push.txt) | 694.5 ms | 547 | 1300 | 10 |
+| [push, already saved, the same, the build before](evidence/phase-10/push.txt) | 343 ms | 224 | 591 | 10 |
+| [push, already saved, the same, this build](evidence/phase-10/push.txt) | 585.5 ms | 494 | 1082 | 10 |
+| [push, already saved, another one, the build before](evidence/phase-10/push.txt) | 260 ms | 183 | 536 | 10 |
+| [push, already saved, another one, this build](evidence/phase-10/push.txt) | 536.5 ms | 463 | 711 | 10 |
+| [push, no gateway, the build before](evidence/phase-10/push.txt) | 100 ms | 58 | 117 | 3 |
+| [push, no gateway, this build](evidence/phase-10/push.txt) | 459 ms | 361 | 480 | 3 |
 | [1 GB, recovery when everything is WAL](evidence/phase-5/bench-1gb.txt) | 71.3 s | 70.3 | 71.5 | 3 |
 | [1 GB, akuda backup](evidence/phase-5/bench-1gb.txt) | 18.1 s | 17.3 | 18.7 | 3 |
 | [1 GB, akuda restore, all of it](evidence/phase-5/bench-1gb.txt) | 54.5 s | 52.5 | 55 | 3 |

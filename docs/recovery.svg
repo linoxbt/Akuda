@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 555" width="940" height="555" role="img" aria-label="The recorded output of F8: the server and its disk are deleted, and the database is restored on a new server with 0.60 seconds lost and 0 holes">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 555" width="940" height="555" role="img" aria-label="The recorded output of F8: the server and its disk are deleted, and the database is restored on a new server with 6.26 seconds lost and 0 holes">
 <rect width="940" height="555" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="22" y="28" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#e6edf3">F8: the server is deleted, and a brand-new one takes over</text>
 <line x1="0" x2="940" y1="42" y2="42" stroke="#30363d"/>
@@ -7,23 +7,23 @@
 <text x="22.0" y="87" fill="#7ee787" xml:space="preserve" textLength="388.7" lengthAdjust="spacingAndGlyphs">ok    servers named akuda-3 in Google Cloud: 0</text>
 <text x="22.0" y="108" fill="#7ee787" xml:space="preserve" textLength="236.6" lengthAdjust="spacingAndGlyphs">ok    disks named akuda-3: 0</text>
 <text x="22.0" y="129" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="72.7" y="150" fill="#e6edf3" xml:space="preserve" textLength="507.0" lengthAdjust="spacingAndGlyphs">9848 rows confirmed, the last at 2026-12-30T08:08:30.363827Z</text>
+<text x="72.7" y="150" fill="#e6edf3" xml:space="preserve" textLength="515.4" lengthAdjust="spacingAndGlyphs">10645 rows confirmed, the last at 2026-12-30T12:05:50.720804Z</text>
 <text x="22.0" y="171" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="22.0" y="192" fill="#79c0ff" xml:space="preserve" textLength="895.7" lengthAdjust="spacingAndGlyphs">$ gcloud compute instances create akuda-3 --zone europe-west1-b --machine-type n2-standard-4 --image ub...</text>
+<text x="22.0" y="192" fill="#79c0ff" xml:space="preserve" textLength="895.7" lengthAdjust="spacingAndGlyphs">$ gcloud compute instances create akuda-2 --zone europe-west1-b --machine-type n2-standard-4 --image ub...</text>
 <text x="22.0" y="213" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="22.0" y="234" fill="#79c0ff" xml:space="preserve" textLength="608.4" lengthAdjust="spacingAndGlyphs">$ bin/akuda restore shop --latest --from $IP/32 --kit shop.recovery.json</text>
+<text x="22.0" y="234" fill="#79c0ff" xml:space="preserve" textLength="642.2" lengthAdjust="spacingAndGlyphs">$ akuda restore shop --latest --kit shop.recovery.json --from 10.132.0.27/32</text>
 <text x="22.0" y="255" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="22.0" y="276" fill="#e6edf3" xml:space="preserve" textLength="338.0" lengthAdjust="spacingAndGlyphs">recovery has ended after 26 s, verifying</text>
-<text x="22.0" y="297" fill="#e6edf3" xml:space="preserve" textLength="625.3" lengthAdjust="spacingAndGlyphs">verified, taking the first base backup into lin_01MB305NYY3XWVG3XS4BN702RJ</text>
-<text x="22.0" y="318" fill="#e6edf3" xml:space="preserve" textLength="583.0" lengthAdjust="spacingAndGlyphs">recovery 26.2 s, verification 0.7 s, first backup 2.8 s, total 30.3 s</text>
+<text x="22.0" y="276" fill="#e6edf3" xml:space="preserve" textLength="338.0" lengthAdjust="spacingAndGlyphs">recovery has ended after 34 s, verifying</text>
+<text x="22.0" y="297" fill="#e6edf3" xml:space="preserve" textLength="625.3" lengthAdjust="spacingAndGlyphs">verified, taking the first base backup into lin_01MB3DS1583534ASN897M215GH</text>
+<text x="22.0" y="318" fill="#e6edf3" xml:space="preserve" textLength="583.0" lengthAdjust="spacingAndGlyphs">recovery 33.6 s, verification 0.8 s, first backup 2.9 s, total 37.9 s</text>
 <text x="22.0" y="339" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="72.7" y="360" fill="#e6edf3" xml:space="preserve" textLength="456.3" lengthAdjust="spacingAndGlyphs">newest confirmed   2026-12-30T08:08:30.363Z, 9848 rows</text>
-<text x="72.7" y="381" fill="#e6edf3" xml:space="preserve" textLength="456.3" lengthAdjust="spacingAndGlyphs">newest restored    2026-12-30T08:08:29.764Z, 9769 rows</text>
-<text x="72.7" y="402" fill="#ffd479" xml:space="preserve" textLength="177.4" lengthAdjust="spacingAndGlyphs">rows lost          79</text>
-<text x="72.7" y="423" fill="#ffd479" xml:space="preserve" textLength="194.3" lengthAdjust="spacingAndGlyphs">seconds lost       0.60</text>
+<text x="72.7" y="360" fill="#e6edf3" xml:space="preserve" textLength="464.7" lengthAdjust="spacingAndGlyphs">newest confirmed   2026-12-30T12:05:50.720Z, 10645 rows</text>
+<text x="72.7" y="381" fill="#e6edf3" xml:space="preserve" textLength="456.3" lengthAdjust="spacingAndGlyphs">newest restored    2026-12-30T12:05:44.458Z, 9673 rows</text>
+<text x="72.7" y="402" fill="#ffd479" xml:space="preserve" textLength="185.9" lengthAdjust="spacingAndGlyphs">rows lost          972</text>
+<text x="72.7" y="423" fill="#ffd479" xml:space="preserve" textLength="194.3" lengthAdjust="spacingAndGlyphs">seconds lost       6.26</text>
 <text x="72.7" y="444" fill="#ffd479" xml:space="preserve" textLength="169.0" lengthAdjust="spacingAndGlyphs">holes              0</text>
 <text x="22.0" y="465" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
-<text x="72.7" y="486" fill="#ffd479" xml:space="preserve" textLength="414.0" lengthAdjust="spacingAndGlyphs">all, from no server to a verified database: 289 s</text>
+<text x="72.7" y="486" fill="#ffd479" xml:space="preserve" textLength="414.0" lengthAdjust="spacingAndGlyphs">all, from no server to a verified database: 321 s</text>
 <text x="22.0" y="507" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
 <text x="22.0" y="528" fill="#7ee787" xml:space="preserve" textLength="59.1" lengthAdjust="spacingAndGlyphs">F8 PASS</text>
 </g>

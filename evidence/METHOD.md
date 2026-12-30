@@ -23,6 +23,9 @@ was rewritten.
 | 8, all measurements | `55675f1` | Recorded at `a748826`, `a26b704` and `6af38f9`, which add only benchmarks and tests. The server that was deleted ran `4ccd2f3`, which differs only in documents and evidence |
 | 9, all tests | `143d071` | On both servers. The uploads were recorded at `a639456`, which changes only that test |
 | 9, before and after | `610d18a` | Recorded at `6224320`, which changes only a test. `143d071` differs from it only in documents and tests |
+| 10, all tests | `3c13981` | On both servers, with virtax 0.1.27. The two servers were installed from this branch by its own `install.sh` or by the steps of the guide. The agent tools and two of the three runs of F3 alone were recorded at `5ed81f9`, which changes only tests. `install-stopped.txt` was recorded at `aa1e3ea`, and `install.sh` did not change after it |
+
+A recording names the server that the test ran on. With virtax 0.1.27 the tests ran on `akuda-2` and `akuda-3`, and `akuda-1`, which stays on 0.1.23, only drove some of them. Until F8, `akuda-2` had a 500 GB `pd-standard` disk, which is slower, because of the project's quota. It ran the interrupted install and the lock, copy, TLS, port and by-hand tests and was the second server of F10. All others had 100 GB `pd-balanced`.
 
 ## Older runs
 

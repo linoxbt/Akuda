@@ -6,9 +6,13 @@
 curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/main/install.sh | bash
 ```
 
-These commands work on a clean server: [F8](../evidence/phase-9/f8-part-2.txt#L42) pasted them into a terminal on a new server made from the stock Ubuntu image. Steps 1 to 4 took 218 s there.
+It asks for the bucket and its key, checks them before it changes anything, and took [173 s](../evidence/phase-10/install.txt) and [245 s](../evidence/phase-10/f8-part-2.txt#L306) on two new servers. If it is stopped, run the same line again and [it goes on](../evidence/phase-10/install-stopped.txt). When all is done, it says so and changes nothing.
+
+The steps below do the same by hand. They [were pasted](../evidence/phase-10/install-by-hand.txt) into a terminal on a new server made from the stock Ubuntu image, and steps 1 to 4 took 208 s there.
 
 ## Quick start
+
+This installs virtax 0.1.27, the version that every test was last run with. It promises no more memory than the server has: with 16 GB, databases and forks of 1 GiB each together can have [about 15 GiB](../evidence/phase-10/memory.txt). Akuda says so when there is no room, and makes nothing.
 
 You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB disk, a user with passwordless `sudo`, and an R2 bucket with a key limited to it. On Google Cloud, use an `n2-standard-4` with nested virtualization. No firewall port has to be open. Run everything on the server, in one shell.
 
@@ -79,7 +83,7 @@ bin/akuda fork shop --name shop-test --from $IP/32
 bin/akuda drill shop --kit shop.recovery.json
 ```
 
-`--from` says who may connect to the database's port, and can be given several times. Akuda does not guess: it wants `--from`, or `--public` for everyone who gets through the server's firewall, and prints who may connect.
+`--from` says who may connect to the database's port, and can be given several times. `$IP` is this server's own address, which is only good for a first try: a port never answers the server that it is on. Give the address of the computer that your program runs on. Akuda does not guess: it wants `--from`, or `--public` for everyone who gets through the server's firewall, and prints who may connect.
 
 The connection is for the role `app`, which owns the database `app` and has no other right. The superuser stays inside the machine, for Akuda itself.
 

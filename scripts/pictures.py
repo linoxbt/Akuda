@@ -39,11 +39,11 @@ def draw(name, title, label, rows):
         out.append(f'<text x="{22 + indent * CHAR:.1f}" y="{66 + i * LINE}" fill="{colour(row)}" xml:space="preserve" textLength="{len(text) * CHAR:.1f}" lengthAdjust="spacingAndGlyphs">{escape(text)}</text>')
     Path("docs", name).write_text("\n".join(out + ["</g>", "</svg>"]) + "\n")
 
-F8 = "evidence/phase-9/f8-part-"
-draw("recovery.svg", "F8: the server is deleted, and a brand-new one takes over", "The recorded output of F8: the server and its disk are deleted, and the database is restored on a new server with 0.60 seconds lost and 0 holes",
-     [*lines(F8 + "1.txt", "$ gcloud compute instances delete", "ok    servers named", "ok    disks named", None, "9848 rows confirmed"), "...",
-      *lines(F8 + "2.txt", "$ gcloud compute instances create", None, "$ bin/akuda restore shop --latest", None, "recovery has ended", "verified,", "recovery 26", None,
+F8 = "evidence/phase-10/f8-part-"
+draw("recovery.svg", "F8: the server is deleted, and a brand-new one takes over", "The recorded output of F8: the server and its disk are deleted, and the database is restored on a new server with 6.26 seconds lost and 0 holes",
+     [*lines(F8 + "1.txt", "$ gcloud compute instances delete", "ok    servers named", "ok    disks named", None, "10645 rows confirmed"), "...",
+      *lines(F8 + "2.txt", "$ gcloud compute instances create", None, "$ akuda restore shop --latest", None, "recovery has ended", "verified,", "recovery 33", None,
              "newest confirmed", "newest restored", "rows lost", "seconds lost", "holes", None, "all, from no server", None, "F8 PASS")])
 draw("fork.svg", "F2: a fork under load tries to write to its parent's backups", "The recorded output of F2: the fork's writes to its parent's archive are refused with 403, and the parent is restored with 0 rows lost and 0 holes",
-     list(lines("evidence/phase-9/f2.txt", "$ akuda fork", "ok    akuda fork", "machine", None, "--- the fork tries to write", "$ akuda-wal push", "ok    exit code: 1", None, "ok    a direct PUT of a new", "ok    a direct PUT over",
-                "what the gateway logged", "3 get_object", "4 put_object", None, "ok    writes from the fork", None, "ok    akuda restore --latest, of the parent", None, "rows lost", "seconds lost", "holes", None, "F2 PASS")))
+     list(lines("evidence/phase-10/f2.txt", "$ akuda fork", "ok    akuda fork", "machine", None, "--- the fork tries to write", "$ akuda-wal push", "ok    exit code: 1", None, "ok    a direct PUT of a new", "ok    a direct PUT over",
+                "what the gateway logged", "2 get_object", "2 put_object", None, "ok    writes from the fork", None, "ok    akuda restore --latest, of the parent", None, "rows lost", "seconds lost", "holes", None, "F2 PASS")))
