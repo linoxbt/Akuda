@@ -19,7 +19,7 @@ restore beside a running original first stops it.
 | Question | Answer |
 | --- | --- |
 | How long does a restore take? | **55 s** for 1 GB and **2 min 30 s** for 5 GB, with every row compared afterwards. The target was under 5 minutes for 1 GB |
-| What is lost when a server dies? | **1.5 to 7.6 s** of writes, in 11 runs with small rows. **76 s during a bulk load**, see below |
+| What is lost when a server dies? | **0.6 to 7.6 s** of writes, in 14 runs with small rows. **69 s during a bulk load**, see below |
 | What does archiving cost? | About **6%** of `pgbench` throughput, but the runs overlap |
 | How long does a fork take? | **10 to 22 s**, by load |
 | How long does its parent wait? | Its longest commit took **0.3 s** under light load, **0.5 s** (1.2 s at worst) under `pgbench`, and **6 s** (11 s at worst) during a bulk load, where it was already 5 s without a fork |
@@ -30,11 +30,15 @@ restore beside a running original first stops it.
 - **Archiving falls behind a bulk load.** 5 GB of random rows were loaded in 276 s. At
   that moment [188 segments](evidence/phase-5/bench-5gb.txt#L24), about 3 GB, were not in
   the bucket yet, and it took 268 s more until they were. Over the whole load, about 8 MB
-  of WAL a second reached the bucket. `akuda status` shows how far behind a database is.
+  of WAL a second reached the bucket. Uploads are faster [since then](#pushing-wal-faster),
+  but a load is still faster than they are. The 5 GB were not loaded again.
+  `akuda status` shows how far behind a database is.
 - **A server that dies during a bulk load loses more than a minute.** We
-  [deleted one](evidence/phase-8/bulk-load.txt) in the middle of a 5 GB load, while a
-  client committed small rows. 2,301 of its 6,196 rows were lost, the last 76.4 s, and
-  2,740 of the 3,630 MB loaded so far. There were 0 holes. It was one run.
+  [deleted one](evidence/phase-9/bulk-load.txt) in the middle of a 5 GB load, while a
+  client committed small rows. 2,149 of its 6,306 rows were lost, the last 68.6 s, and
+  2,330 of the 3,500 MB loaded so far. There were 0 holes. With the slower uploads of the
+  build before it was [76.4 s](evidence/phase-8/bulk-load.txt), and 2,740 of 3,630 MB. It
+  was one run each, so the difference may be partly chance.
   [Why, and what would help](#pushing-wal-faster).
 - **A bulk load makes other clients wait**, fork or no fork. With 20 MB a second of random
   data going in, a small commit took [up to 11 s](evidence/phase-5/bench-fork.txt#L57).
@@ -147,8 +151,38 @@ and no firewall rule was changed.
 
 ## Pushing WAL faster
 
-Measurements only: Akuda still pushes one 16 MB segment at a time. The programs are those of
-`55675f1`, in a machine of the default size, with 1 CPU and 1 GB.
+**Akuda now archives a bulk load about a third faster.** WAL-G asked the bucket 8 questions
+before each upload, to make sure that nothing is overwritten. The gateway refuses that
+anyway, so Akuda uploads first, and asks only if the upload fails.
+
+The same [2 GB of random rows](evidence/phase-9/load-before-after.txt), one push at a time, 3
+runs each, in turns and with new databases each round. Medians, with the range in brackets:
+
+| | The build before | Now |
+| --- | --- | --- |
+| Archived, load and catching up | 11.5 MB/s (11.0 to 11.8) | **15.7 MB/s** (15.5 to 16.0), 36% more |
+| Archived during the load | 8.9 MB/s | 12.5 |
+| The load took | 41.3 s | 41.7 |
+| Not in the bucket, at most | 1,711 MB | 1,544 |
+| Oldest segment not in the bucket | 128 s | 86 |
+| CPU of all pushes | 45.3 s | 44.2 |
+| Memory of the pushes, at most | 62 MB | 61 |
+| Longest commit of a small client | 1.22 s | 1.22 |
+
+**What it costs:** a push that is refused at first runs WAL-G twice. [Medians](evidence/phase-9/push.txt)
+of 10, and of 3 without a gateway:
+
+| One push of 16 MB | The build before | Now |
+| --- | --- | --- |
+| A new segment, the normal case | 1,164 ms | **767 ms** |
+| Already saved, the same content: succeeds | 304 ms | 651 ms |
+| Already saved, other content: fails, and the object is unchanged | 239 ms | 638 ms |
+| The gateway is away: fails, and Postgres tries again | 141 ms | 547 ms |
+
+### What we measured before that
+
+These runs are from before the change, with the programs of `55675f1`, in a machine of the
+default size, with 1 CPU and 1 GB. "As today" in the outputs means that build.
 
 **Where the time goes.** [One push](evidence/phase-8/wal-one.txt) of a segment that does not
 compress takes 1,180 ms, the median of 10. The parts are medians too:
@@ -161,14 +195,13 @@ compress takes 1,180 ms, the median of 10. The parts are medians too:
 | Send, through the gateway | 211 ms |
 | Start and end the programs | 33 ms |
 
-Without the questions the same push takes 764 ms. They are WAL-G's own check that nothing is
-overwritten, which the gateway already refuses.
+Without the questions the same push took 764 ms.
 
 **What the choices give.** The same [2 GB of random rows](evidence/phase-8/wal-pushes.txt), 3
 runs each, medians. A small client committed 50 times a second meanwhile. The slowest of its
 commits in any run is in brackets.
 
-| | 1 push, as today | 2 at once | 4 at once | 8 at once | 64 MB segments, 1 push |
+| | 1 push, as it was then | 2 at once | 4 at once | 8 at once | 64 MB segments, 1 push |
 | --- | --- | --- | --- | --- | --- |
 | Archived, load and catching up | 11.7 MB/s | 16.7 | 19.5 | 20.3 | 18.7 |
 | The load took | 41 s | 44 | 73 | 99 | 43 |
@@ -181,7 +214,7 @@ commits in any run is in brackets.
 - With 4 or 8 pushes, the one CPU is full. Archiving hardly gets faster than with 4; the load
   gets slower, and that is what keeps the backlog small.
 - Several pushes can end out of order. After a crash a segment can then be missing with later
-  ones in the bucket, and `akuda restore --latest` refuses such an archive today.
+  ones in the bucket, and `akuda restore --latest` refuses such an archive today. Akuda still pushes one at a time.
 - 64 MB segments make a quiet database [write more](evidence/phase-8/wal-switch.txt): it still
   ends a segment every 10 s, and writes 68 MB to its disks each time instead of 18 MB, about
   435 GB a day more. Akuda does not support them: `akuda backup` fails, and the search for

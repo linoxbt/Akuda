@@ -1,0 +1,54 @@
+test:         A database's port from a second server: only who is on the list gets in
+command:      test/bench/port.sh akuda-3
+directory:    the root of the repo
+commit:       143d0719e3c4bb55916df7ad70486c0c538be85c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 143d0719e3c4, sha256 753cc93e5b3e6080...
+akuda-wal:    commit 143d0719e3c4, sha256 0d70a772482b3d11...
+akuda-guest:  commit 143d0719e3c4, sha256 bdd4b679fbd4dc8a...
+writer:       commit 143d0719e3c4, sha256 31d1f252477d2100...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T08:02:24.457Z
+=== output, stdout and stderr
+      firewall rules: default-allow-icmp from 0.0.0.0/0; default-allow-internal from 10.128.0.0/9; default-allow-ssh from 0.0.0.0/0; default-allow-rdp from 0.0.0.0/0
+      this server: 10.132.0.2. The other one, akuda-3: 10.132.0.19, and it says it is akuda-3.europe-west1-b.c.[removed].internal 10.132.0.19
+--- database port-6306-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create port-6306-shop --disk 5G --from 10.132.0.19/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2ZHMYN8MFF7FS8EHRA2MKD, machine mch_ac77eb70b3026bee84d8, lineage lin_01MB2ZHN3TVQ7BKQ2T66Y1E4T9, 13.4 s
+ok    programs and settings in the machine are those of this build: yes
+      its port: {"address":"10.132.0.2","from":["10.132.0.19/32"],"id":"prt_aefe4d51217c505e1e39","made":"2026-12-30T08:02:41.778074306Z","name":"port-6306-shop","port":31360,"protocol":"tcp","range":"ports","tags":[],"to":{"machine":"mch_ac77eb70b3026bee84d8","net":"eth0","port":5432}}
+      akuda says: 10.132.0.2 port 31360
+ok    the address is this server's private one: 10.132.0.2
+--- akuda-3 is on the list
+ok    a TCP connection from akuda-3: connected
+      rows confirmed to the client on akuda-3 in 5 s: 96
+ok    it is more than 0, and the database has as many: yes 96
+ok    rows with a wrong password: 0
+      password authentication failed for user "app" 
+--- akuda-3 is not on the list of another port: a fork, with --from 10.132.0.2/32
+ok    a TCP connection from akuda-3: no answer
+ok    rows confirmed to a client there, with the right password: 0
+      08:03:21  row 1 is not confirmed: failed to connect to `user=app database=app`: 10.132.0.2:31372 (10.132.0.2): dial error: timeout: context deadline exceeded
+ok    the first port still lets it in at that moment: connected
+--- the same port of the fork, once akuda-3 is on its list
+$ vx port allow PORT --from 10.132.0.19/32
+ok    a TCP connection from akuda-3: connected
+--- and the database's port, once akuda-3 is taken off its list
+$ vx port allow PORT --from 10.132.0.2/32
+ok    a TCP connection from akuda-3, try 1: no answer
+ok    a TCP connection from akuda-3, try 2: no answer
+ok    a TCP connection from akuda-3, try 3: no answer
+$ vx port allow PORT --from 10.132.0.19/32
+ok    back on the list: connected
+ok    the firewall's rules are the same as before: yes
+PORT PASS
+removed: 18 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T08:03:52.116Z
+exit code:    0

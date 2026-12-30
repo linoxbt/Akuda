@@ -13,7 +13,7 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev). It s
 | | |
 | --- | --- |
 | Failure tests passed, on real virtax servers and a real R2 bucket | **10 of 10** |
-| Writes lost when a database is destroyed while small rows are written | **1.5 to 7.6 s**, in 11 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
+| Writes lost when a database is destroyed while small rows are written | **0.6 to 7.6 s**, in 14 recorded runs. [More during a bulk load](RESULTS.md#the-slow-results) |
 | Rows lost when restoring to a chosen time | **0**, in 6 of 6 runs |
 | Holes in restored data | **0**, in every restore we checked |
 | Time to restore, with the first new backup | **20 to 37 s** for a few thousand rows, **55 s** for 1 GB, **2 min 30 s** for 5 GB |
@@ -49,7 +49,7 @@ Every step is a line in a recorded output that you can open. All times are UTC, 
 
 The client keeps its own log of every row that the database confirmed. The verifier compares that log with the restored database, so Akuda is not marking its own work.
 
-We did it again on 28 December ([the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt)): 2.79 s lost, 0 holes, and 249 s from no server to a verified database. And on 29 December with the present build ([the loss](evidence/phase-7/f8-part-1.txt), [the recovery](evidence/phase-7/f8-part-2.txt)): 2.86 s lost, 0 holes, and 288 s. That run cloned the branch with this build, which was not in `main` yet. A run before these two recovered just as well, with 2.72 s lost, but our test left one object behind in the bucket, so [we do not count it](evidence/README.md#runs-that-failed).
+We did it again on 28 December ([the loss](evidence/phase-6/f8-part-1.txt), [the recovery](evidence/phase-6/f8-part-2.txt)): 2.79 s lost, 0 holes, and 249 s from no server to a verified database. On 29 December ([the loss](evidence/phase-7/f8-part-1.txt), [the recovery](evidence/phase-7/f8-part-2.txt)): 2.86 s lost, 0 holes, and 288 s. And on 30 December with the present build ([the loss](evidence/phase-9/f8-part-1.txt), [the recovery](evidence/phase-9/f8-part-2.txt)): 0.60 s lost, 0 holes, and 289 s. The last two runs cloned the branch with their build, which was not in `main` yet. A run before these two recovered just as well, with 2.72 s lost, but our test left one object behind in the bucket, so [we do not count it](evidence/README.md#runs-that-failed).
 
 ## Who it is for
 
@@ -300,29 +300,30 @@ On a server that is set up as above, after `. ~/akuda-env.sh`. The tests make th
 
 | Test | What we break | Result | Command |
 | --- | --- | --- | --- |
-| Restore | The database is destroyed, then restored both ways | [Pass](evidence/phase-7/phase2.txt) | `make virtax-phase2` |
-| F1 | The uploader is killed half way | [Pass](evidence/phase-7/f1.txt) | `test/failure/f1.sh` |
-| F2 | A database is forked under load | [Pass](evidence/phase-7/f2.txt) | `test/failure/f2.sh` |
-| F3 | The same, without the guest service | [Pass](evidence/phase-7/f3.txt) | `test/failure/f3.sh` |
-| F4 | A WAL segment is missing from the bucket | [Pass](evidence/phase-7/f4.txt): the restore stops and names it | `test/failure/f4.sh` |
-| F5 | A WAL segment is corrupted | [Pass](evidence/phase-7/f5.txt): the restore fails, and no port leads to it | `test/failure/f5.sh` |
-| F6 | The gateway is away for 5 minutes | [Pass](evidence/phase-7/f6.txt): 16,209 of 16,209 rows restored | `test/failure/f6.sh` |
-| F7 | The gateway stops during a restore | [Pass](evidence/phase-7/f7.txt): nothing is promoted early | `test/failure/f7.sh` |
-| F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-7/f8-part-1.txt), [the recovery](evidence/phase-7/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
-| F9 | A time outside the window is asked for | [Pass](evidence/phase-7/f9.txt): refused, with the window | `test/failure/f9.sh` |
-| F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-7/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
-| Stolen bucket key | With the real key: delete and overwrite locked backups, and add false records and backups | [Pass](evidence/phase-7/lock.txt), and [fails on the build before](evidence/phase-7/lock-before.txt) | `test/virtax/lock.sh` |
-| Second copy | Everything of a database is deleted from the first bucket. Also alerts and `prune` | [Pass](evidence/phase-7/copy.txt), and [fails on the build before](evidence/phase-7/copy-before.txt) | `test/virtax/copy.sh` |
-| TLS | From a second server: no TLS, a wrong certificate, a wrong name, and a recording of the network packets | [Pass](evidence/phase-7/tls.txt), and [fails on the build before](evidence/phase-7/tls-before.txt) | `make virtax-tls SERVER=HOST` |
+| Restore | The database is destroyed, then restored both ways | [Pass](evidence/phase-9/phase2.txt) | `make virtax-phase2` |
+| F1 | The uploader is killed half way | [Pass](evidence/phase-9/f1.txt) | `test/failure/f1.sh` |
+| F2 | A database is forked under load | [Pass](evidence/phase-9/f2.txt) | `test/failure/f2.sh` |
+| F3 | The same, without the guest service | [Pass](evidence/phase-9/f3.txt) | `test/failure/f3.sh` |
+| F4 | A WAL segment is missing from the bucket | [Pass](evidence/phase-9/f4.txt): the restore stops and names it | `test/failure/f4.sh` |
+| F5 | A WAL segment is corrupted | [Pass](evidence/phase-9/f5.txt): the restore fails, and no port leads to it | `test/failure/f5.sh` |
+| F6 | The gateway is away for 5 minutes | [Pass](evidence/phase-9/f6.txt): 15,580 of 15,580 rows restored | `test/failure/f6.sh` |
+| F7 | The gateway stops during a restore | [Pass](evidence/phase-9/f7.txt): nothing is promoted early | `test/failure/f7.sh` |
+| F8 | The server is deleted, and a clean one takes over | Pass: [the loss](evidence/phase-9/f8-part-1.txt), [the recovery](evidence/phase-9/f8-part-2.txt) | `test/failure/f8.sh`, `lose` and then `recover` |
+| F9 | A time outside the window is asked for | [Pass](evidence/phase-9/f9.txt): refused, with the window | `test/failure/f9.sh` |
+| F10 | A server loses its power, and comes back after the restore | [Pass](evidence/phase-9/f10.txt): it writes only to its old archive | `F10_SERVER=HOST test/failure/f10.sh` |
+| Stolen bucket key | With the real key: delete and overwrite locked backups, and add false records and backups | [Pass](evidence/phase-9/lock.txt), and [fails on the build before](evidence/phase-7/lock-before.txt) | `test/virtax/lock.sh` |
+| Second copy | Everything of a database is deleted from the first bucket. Also alerts and `prune` | [Pass](evidence/phase-9/copy.txt), and [fails on the build before](evidence/phase-7/copy-before.txt) | `test/virtax/copy.sh` |
+| TLS | From a second server: no TLS, a wrong certificate, a wrong name, and a recording of the network packets | [Pass](evidence/phase-9/tls.txt), and [fails on the build before](evidence/phase-7/tls-before.txt) | `make virtax-tls SERVER=HOST` |
 | Internet | A client on another server connects to the public address, through one firewall rule for its address and that port | [Pass](evidence/phase-7/internet.txt) | `test/virtax/internet.sh` |
-| Drill | A test restore that removes itself | [Pass](evidence/phase-7/drill.txt) | `make virtax-drill` |
+| WAL upload | A segment that is saved already, with the same and with other content, answers that get lost, a fork, and the gateway away | [Pass](evidence/phase-9/push.txt): nothing is overwritten | `BEFORE=PROGRAM test/virtax/push.sh` |
+| Drill | A test restore that removes itself | [Pass](evidence/phase-9/drill.txt) | `make virtax-drill` |
 
 F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and somebody to start it again. The first lines of both scripts say what they expect. [How the evidence is recorded](evidence/METHOD.md) is written down too.
 
 ## Limits and safety
 
-- **The last seconds are lost.** Writes that were not archived when the server died are gone: 1.5 to 7.6 seconds in our recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](demo).
-- **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [76 s of writes](evidence/phase-8/bulk-load.txt), 2,740 of the 3,630 MB loaded so far among them, with 0 holes. The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24). `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 0.6 to 7.6 seconds in our recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](demo).
+- **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [69 s of writes](evidence/phase-9/bulk-load.txt), 2,330 of the 3,500 MB loaded so far among them, with 0 holes. It was [76 s](evidence/phase-8/bulk-load.txt) before uploads became [about a third faster](RESULTS.md#pushing-wal-faster). The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](evidence/phase-5/bench-5gb.txt#L24), measured with the slower uploads. `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
 - **When virtax's storage pool is full, Postgres stands still with no error.** All databases on a server share one pool. When it has almost no room left, their writes wait, without a message from Postgres: in [one of our tests](evidence/phase-8/earlier/wal-pushes-pool-full.txt) for over an hour. They go on when a disk you no longer need is removed. Akuda does not watch the pool, so look yourself, before a big load and from time to time. `worker-0` is the server's name in `vx node list`:
 
   ```console

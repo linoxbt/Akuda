@@ -1,0 +1,100 @@
+test:         F7: the gateway stops during a restore
+command:      test/failure/f7.sh
+directory:    the root of the repo
+commit:       143d0719e3c4bb55916df7ad70486c0c538be85c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 143d0719e3c4, sha256 753cc93e5b3e6080...
+akuda-wal:    commit 143d0719e3c4, sha256 0d70a772482b3d11...
+akuda-guest:  commit 143d0719e3c4, sha256 bdd4b679fbd4dc8a...
+writer:       commit 143d0719e3c4, sha256 31d1f252477d2100...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T07:50:50.841Z
+=== output, stdout and stderr
+--- database f7-32764-shop: vx 0.1.23, bucket on cloudflarestorage.com
+$ akuda create f7-32764-shop --disk 5G --from 10.132.0.2/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB2YWBR73QQ3RBX561QK594V, machine mch_fb03abcf8df20a812366, lineage lin_01MB2YWBX925Q7PG39YEE0X0W2, 13.1 s
+ok    programs and settings in the machine are those of this build: yes
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- the gateway stops during recovery. The original still ran, so --replace has stopped it
+      stopped after 2 of the 43 segments were fetched
+      the restore ended 68 s after that
+ok    akuda restore --latest: 1
+      $ akuda restore f7-32764-shop --kit kit.json --name f7-32764-gone --from 10.132.0.2/32 --latest --replace
+      lin_01MB2YWBX925Q7PG39YEE0X0W2 can be restored to 2026-12-30T07:51:03Z to 2026-12-30T07:51:20Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000002D
+      Akuda sees only this server, not originals on other servers. If f7-32764-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      stopping the original, machine mch_fb03abcf8df20a812366. Its clients are cut off now, and its disks stay.
+      If this restore is killed before its end, start it again with: vx machine start mch_fb03abcf8df20a812366
+      the original has stopped, and all it wrote is in the bucket
+      machine mch_1a7b93012774ceb70118 will own lin_01MB2YX913EM500EN6KK01NAA5
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/30 07:51:39.273621 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MB2YWBX925Q7PG39YEE0X0W2/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/30 07:51:44.298702 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MB2YWBX925Q7PG39YEE0X0W2/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/30 07:51:59.322762 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MB2YWBX925Q7PG39YEE0X0W2/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/30 07:52:39.383302 check file for existence in "default": failed to head s3 object 'akuda/v1/lineages/lin_01MB2YWBX925Q7PG39YEE0X0W2/walg/wal_005/000000010000000000000005.zst': operation error S3: HeadObject, exceeded maximum number of attempts,
+      akuda-wal: fetch of 000000010000000000000005 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-30 07:52:39.383 UTC [62] FATAL:  could not restore file "000000010000000000000005" from archive: child process exited with exit code 255
+      The record of f7-32764-shop was read again and is unchanged
+      No port leads to machine mch_1a7b93012774ceb70118, which is left for a look
+      The original, machine mch_fb03abcf8df20a812366, was started again
+      asked 145 times over 68.6 s at each of its 2 addresses, at most 1.4 s apart
+ok    answers from the gateway while it was stopped: 0
+ok    it was asked often enough to notice (3 times or more, never over 3 s apart): yes
+      the gateway answers again 962 ms after its program was put back
+ok    promoted: no
+ok    Postgres runs: no
+ok    the record names: lin_01MB2YWBX925Q7PG39YEE0X0W2
+ok    the port still leads to: mch_fb03abcf8df20a812366
+ok    akuda says that it read the record again: 1
+ok    the original was started again and answers: yes
+--- the gateway is away for a short time only
+--- the machine is ended without a shutdown, and it and its disks are removed
+      stopped after 6 of the 43 segments were fetched
+      asked 9 times over 3.6 s at each of its 2 addresses, at most 0.5 s apart
+ok    answers from the gateway while it was stopped: 0
+ok    it was asked often enough to notice (3 times or more, never over 3 s apart): yes
+      the gateway answers again 26525 ms after its program was put back
+      it was away for 30577 ms
+ok    akuda restore --latest: 0
+      $ akuda restore f7-32764-shop --kit kit.json --name f7-32764-blip --from 10.132.0.2/32 --latest
+      lin_01MB2YWBX925Q7PG39YEE0X0W2 can be restored to 2026-12-30T07:51:03Z to 2026-12-30T07:51:21Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000002E
+      Akuda sees only this server, not originals on other servers. If f7-32764-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_e2b0941765948cca06c2 will own lin_01MB2YZXJDMS065S8MT27MF0PQ
+      recovery has ended after 96 s, verifying
+      verified, taking the first base backup into lin_01MB2YZXJDMS065S8MT27MF0PQ
+ok    the machine noticed: yes
+      akuda-wal: waiting: machine mch_e2b0941765948cca06c2 owns no lineage yet
+      akuda-wal: machine mch_e2b0941765948cca06c2 owns lineage lin_01MB2YZXJDMS065S8MT27MF0PQ
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 1s
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 2s
+      akuda-wal: fetch of 000000010000000000000005 failed: wal-g returned 1. Next attempt in 5s
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-30T07:51:13.059Z, 168 rows
+      newest restored    2026-12-30T07:51:13.059Z, 168 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+ok    the port now leads to: mch_e2b0941765948cca06c2
+F7 PASS
+removed: 72 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T07:54:34.525Z
+exit code:    0

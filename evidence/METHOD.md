@@ -21,6 +21,8 @@ was rewritten.
 | 5, benchmarks and port | `1f22b95` | Recorded at `6f828aa`, which differs only in the fork benchmark |
 | 6, all tests | `99fd704` | On both servers. The benchmarks were not run again |
 | 8, all measurements | `55675f1` | Recorded at `a748826`, `a26b704` and `6af38f9`, which add only benchmarks and tests. The server that was deleted ran `4ccd2f3`, which differs only in documents and evidence |
+| 9, all tests | `143d071` | On both servers. The uploads were recorded at `a639456`, which changes only that test |
+| 9, before and after | `610d18a` | Recorded at `6224320`, which changes only a test. `143d071` differs from it only in documents and tests |
 
 ## Older runs
 
@@ -46,6 +48,11 @@ that build's programs and boot disk, and the gateway of `724c49f`: the programs 
 file's header are not the ones it tested, its first lines name those. Three recordings
 at `724c49f` were stopped or replaced because the build changed after them. Before all
 this there was a round of trials, which are not kept.
+
+In Phase 9 the groups were: F9, F1 and F4; F2 and F3; create, drill and client; and the
+rest alone on `akuda-1`. The second copy and the locks ran on `akuda-3` at the same time, so
+the header of [the lock test](phase-9/lock.txt), which describes `akuda-1`, has no gateway:
+F7 had stopped it there at that moment. The gateway under test was the one on `akuda-3`.
 
 In F10, the old server's own kernel switches the power off at once, without a
 shutdown and without writing anything out. Somebody starts it again by hand.
