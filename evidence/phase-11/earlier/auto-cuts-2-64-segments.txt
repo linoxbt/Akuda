@@ -1,0 +1,67 @@
+test:         F11: power cuts with the automatic takeover, nobody types a command, part 2
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/cuts.sh akuda-2 akuda-3 12 auto
+directory:    the root of the repo
+commit:       b06835c2595083ca573b9d9f866b588d4a492bbd
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit b06835c25950, sha256 23dcdd18c02964e3..., as it runs on the server
+akuda:        commit b06835c25950, sha256 27312018ab457798...
+akuda-wal:    commit b06835c25950, sha256 0c3a11a03d3d2b22...
+akuda-guest:  commit b06835c25950, sha256 b9ea828325e24af7...
+writer:       commit b06835c25950, sha256 32bacb691952948e...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit b06835c25950, sha256 23dcdd18c02964e3..., as it runs on the server
+akuda:        commit b06835c25950, sha256 27312018ab457798...
+akuda-wal:    commit b06835c25950, sha256 0c3a11a03d3d2b22...
+akuda-guest:  commit b06835c25950, sha256 b9ea828325e24af7...
+writer:       commit b06835c25950, sha256 32bacb691952948e...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T19:35:03.602Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+      watching the first server of zl-cut-1, 10.132.0.35
+      10.132.0.35 has not answered for 6.0 s, to 24 probes. Taking zl-cut-1 over
+      from now on this server confirms nothing for the old one. The last WAL is in 000000010000000000000007
+      the standby has everything up to 0/7002C00, and is promoted
+      zl-cut-1 runs on this server now: machine mch_9659ef83ee40974e6bdf, lineage lin_01MB47674D13S6KZCGN1K6TZPJ
+      it has all WAL that was received, up to 0/7002C00
+      3.9 s: checked at 0.4, old server shut out at 0.8, awake at 1.2, replayed at 2.7, promoted at 3.3, recorded at 3.9
+      callers:     10.132.0.2/32
+      connection:  postgres://app@10.132.0.35:30484,10.132.0.32:32677/app?sslmode=verify-full&sslrootcert=zl-cut-1.crt&target_session_attrs=read-write&connect_timeout=2
+      The password is the one it had.
+      The database answers. Taking its first base backup: until that is done, it cannot be restored from the bucket
+      client: exit 1 ERROR:  cannot execute INSERT in a read-only transaction
+      superuser: exit 124 
+          1  akuda-2         473          0      0                         12.3                    12.3              3.9                    0
+          2  akuda-3         558          0      0                         12.3                    12.3              3.9                    0
+          3  akuda-2         462          0      0                         12.3                    12.3              3.7                    0
+          4  akuda-3         537          0      0                          9.8                     9.8              3.6                    0
+          5  akuda-2         460          0      0                         12.2                    12.2              3.8                    0
+          6  akuda-3         540          0      0                          9.8                     9.8              3.4                    0
+          7  akuda-2         453          0      0                         12.2                    12.2              3.6                    0
+          8  akuda-3         666          0      0                         11.9                    11.9              3.8                    0
+          9  akuda-2         433          0      0                         11.4                    11.4              3.5                    0
+         10  akuda-3         545          0      0                         12.3                    12.3              3.9                    0
+         11  akuda-2         393          0      0                         10.4                    10.4              4.0                    0
+         12  akuda-3         588          0      0                         12.3                    12.3              4.0                    0
+--- all rounds
+power cuts                                  12
+confirmed writes                            6108
+confirmed writes lost                       0
+holes                                       0
+from the cut to the first new write         median 12.2 s, worst 12.3 s
+from the command to the first new write     median 12.2 s, worst 12.3 s
+akuda takeover itself                       median 3.8 s, worst 4.0 s
+POWER CUTS PASS
+=== end of output
+ended:        2026-12-30T19:54:22.534Z
+exit code:    0
