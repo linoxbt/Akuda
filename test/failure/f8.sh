@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # F8: the server is deleted, disk and all, while a client writes to its database.
-# A new server is made from the stock image, README.md's quick start is followed on
+# A new server is made from the stock image, docs/INSTALL.md is followed on
 # it word for word, and the database is restored there from the bucket and the kit.
 #
 #   F8_STATE=DIR test/failure/f8.sh lose OLD       does README step 5 on OLD, then deletes OLD

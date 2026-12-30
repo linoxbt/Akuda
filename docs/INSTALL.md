@@ -1,0 +1,102 @@
+# Set up a server by hand
+
+These commands work on a clean server: [F8](../evidence/phase-9/f8-part-2.txt#L42) pasted them into a terminal on a new server made from the stock Ubuntu image. Steps 1 to 4 took 218 s there.
+
+## Quick start
+
+You need a server with Ubuntu 26.04, `/dev/kvm`, 4 CPUs, 16 GB of memory and a 100 GB disk, a user with passwordless `sudo`, and an R2 bucket with a key limited to it. On Google Cloud, use an `n2-standard-4` with nested virtualization. No firewall port has to be open. Run everything on the server, in one shell.
+
+**1. Tools and this repo**
+
+```bash
+sudo apt-get update && sudo apt-get install -y git make jq curl
+mkdir -p ~/.local && curl -fsSL https://go.dev/dl/go1.27.5.linux-amd64.tar.gz | tar xz -C ~/.local
+export PATH=$HOME/.local/bin:$HOME/.local/go/bin:$PATH
+git clone https://github.com/linoxbt/Akuda.git ~/akuda && cd ~/akuda && make build
+```
+
+**2. virtax**
+
+```bash
+# All of our Google Cloud servers have this setting. We have not tested without it.
+echo 'net.ipv4.conf.all.rp_filter = 2' | sudo tee /etc/sysctl.d/61-rp-filter.conf && sudo sysctl -q --system
+
+# The installer works over SSH, also from the server to itself.
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/virtax_self && cat ~/.ssh/virtax_self.pub >>~/.ssh/authorized_keys
+IP=$(ip route get 1.1.1.1 | grep -oP 'src \K\S+') CARD=$(ip route get 1.1.1.1 | grep -oP 'dev \K\S+')
+printf 'Host akuda-self\n  HostName %s\n  IdentityFile ~/.ssh/virtax_self\n  StrictHostKeyChecking accept-new\n' $IP >>~/.ssh/config
+
+mkdir -p ~/virtax && chmod 700 ~/virtax && cd ~/virtax
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-virtax-install.sh | VIRTAX_VERSION=0.1.23 sh
+curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | VIRTAX_VERSION=0.1.23 sh
+sed "s/SERVER_IP/$IP/; s/SERVER_CARD/$CARD/; s/SSH_TARGET/$USER@akuda-self/" ~/akuda/deploy/one-server.toml >cluster.toml
+./virtax-install up cluster.toml
+```
+
+Keep `~/virtax/.virtax-state` private and safe. Every later change needs it.
+
+**3. The bucket's keys, and the settings for `akuda`**
+
+```bash
+read -rp 'R2 endpoint, https://ACCOUNT_ID.r2.cloudflarestorage.com: ' R2_ENDPOINT; read -rp 'Bucket: ' R2_BUCKET
+read -rsp 'Access key ID: ' R2_KEY_ID; echo; read -rsp 'Secret access key: ' R2_SECRET; echo
+(umask 077; mkdir -p ~/.config/akuda
+ printf 'R2_%s=%q\n' ENDPOINT "$R2_ENDPOINT" BUCKET "$R2_BUCKET" KEY_ID "$R2_KEY_ID" SECRET "$R2_SECRET" >~/.config/akuda/r2.env)
+
+cat >~/akuda-env.sh <<END
+export PATH=\$HOME/.local/bin:\$HOME/.local/go/bin:\$PATH
+export VIRTAX_API=$IP VIRTAX_API_KEY=\$(cat ~/virtax/.virtax-state/api-key)
+set -a; . ~/.config/akuda/r2.env; set +a
+export AKUDA_GATEWAY=http://10.64.255.200:9000 AKUDA_PG_DISK=\$(cat ~/virtax/disk 2>/dev/null)
+END
+. ~/akuda-env.sh
+```
+
+**4. The gateway, the guest service and the Postgres disk**
+
+```bash
+STORE=$(vx secret store create --name akuda-r2 --json | jq -r .id)
+printf %s "$R2_KEY_ID" | vx secret set $STORE/r2-key-id; printf %s "$R2_SECRET" | vx secret set $STORE/r2-secret
+sudo install -D -m 755 ~/akuda/bin/akuda-gateway /opt/akuda/akuda-gateway
+sed "s/sto_\.\.\./$STORE/g; s/\"BUCKET\"/\"$R2_BUCKET\"/; s|https://ACCOUNT_ID.r2.cloudflarestorage.com|$R2_ENDPOINT|" \
+  ~/akuda/deploy/cluster.toml.example >>cluster.toml
+./virtax-install up cluster.toml
+cd ~/akuda && deploy/postgres-disk.sh >~/virtax/disk && . ~/akuda-env.sh
+```
+
+**5. A database**
+
+```bash
+bin/akuda create shop --disk 5G --from $IP/32 --kit shop.recovery.json
+bin/akuda status shop
+bin/akuda fork shop --name shop-test --from $IP/32
+bin/akuda drill shop --kit shop.recovery.json
+```
+
+`--from` says who may connect to the database's port, and can be given several times. Akuda does not guess: it wants `--from`, or `--public` for everyone who gets through the server's firewall, and prints who may connect.
+
+The connection is for the role `app`, which owns the database `app` and has no other right. The superuser stays inside the machine, for Akuda itself.
+
+Connections from the network must use TLS. The connection line ends in `sslmode=verify-full&sslrootcert=shop.crt`, so that a client also checks that it reached this database. **Give clients a copy of `shop.crt`**, in the folder they run in, or with its path in the line. It is no secret, and stays the same after a restore. A fork has [one of its own](../evidence/phase-7/tls.txt).
+
+**Copy `shop.recovery.json` off the server.** It holds the encryption key, and without
+it the backups cannot be read.
+
+**6. When the server is gone**, do steps 1 to 4 on another one, copy the kit there, and:
+
+```bash
+bin/akuda restore shop --latest --from $IP/32 --kit shop.recovery.json
+bin/akuda restore shop --at "2026-12-30T14:32:07+01:00" --from $IP/32 --replace --kit shop.recovery.json   # or a chosen time
+```
+
+The second command has `--replace` because after the first one `shop` runs on this server. Akuda refuses to restore beside a running original, because its clients would go on writing to a copy that is no longer the database. With `--replace` it shuts the original down first and keeps its disks. For `--latest` it also checks that every write of the original is in the bucket before it goes on. If the restore then fails, it starts the original again.
+
+**Akuda sees only the server it runs on.** If the original still runs on another one, Akuda cannot know. Stop it there yourself.
+
+**7. Before it holds data that matters**
+
+- **Lock the backups.** In Cloudflare, open the bucket's settings, add a bucket lock rule for the prefix `akuda/v1/lineages/`, and keep objects for 8 days or more. Then `bin/akuda lock-check` must say `locked`. Use no prefix above it: Akuda has to change the records next to it.
+- **Keep a second copy.** Make another bucket with a key of its own, and use the two lines for it in [deploy/cluster.toml.example](../deploy/cluster.toml.example). `akuda status` says whether the copy is complete.
+- **Get alerts.** [deploy/akuda-watch.service](../deploy/akuda-watch.service) runs `akuda watch`. Run it on another server than the database's: a dead server alerts nobody.
+
+[.env.example](../.env.example) lists every setting that `akuda` reads.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Follows README.md's quick start on a server, as a person would: it opens a
+"""Follows the steps of docs/INSTALL.md on a server, as a person would: it opens a
 terminal there with ssh, pastes each command block and answers the questions.
 
 usage: readme.py LOG ITEM... -- SSH-ARGUMENTS...
@@ -22,7 +22,7 @@ import os, pty, re, select, subprocess, sys, time
 log, args = sys.argv[1], sys.argv[2:]
 items, ssh = args[:args.index("--")], args[args.index("--") + 1:]
 env = os.environ
-blocks = dict(re.findall(r"^\*\*(\d)\. .*?```bash\n(.*?)```", open("README.md").read().split("## Quick start")[1], re.M | re.S))
+blocks = dict(re.findall(r"^\*\*(\d)\. .*?```bash\n(.*?)```", open("docs/INSTALL.md").read().split("## Quick start")[1], re.M | re.S))
 QUESTIONS = [
     (r"R2 endpoint, [^\n]*: $", lambda: env["R2_ENDPOINT"]), (r"Bucket: $", lambda: env["R2_BUCKET"]),
     (r"Access key ID: $", lambda: env["R2_KEY_ID"]), (r"Secret access key: $", lambda: env["R2_SECRET"]),

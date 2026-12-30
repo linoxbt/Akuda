@@ -227,7 +227,7 @@ commits in any run is in brackets.
 
 ## Run it yourself
 
-On a server set up as in the [quick start](README.md#quick-start), with nothing else running:
+On a server set up as in the [installation guide](docs/INSTALL.md), with nothing else running:
 
 ```bash
 make bench                      # everything but the port, about 85 minutes

@@ -1,0 +1,37 @@
+# Limits and safety
+
+Everything we know that Akuda does not do, does badly, or has not been tested for. The [README](../README.md#limits) has the eight that matter most.
+
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 0.6 to 7.6 seconds in our recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](../demo).
+- **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [69 s of writes](../evidence/phase-9/bulk-load.txt), 2,330 of the 3,500 MB loaded so far among them, with 0 holes. It was [76 s](../evidence/phase-8/bulk-load.txt) before uploads became [about a third faster](../RESULTS.md#pushing-wal-faster). The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](../evidence/phase-5/bench-5gb.txt#L24), measured with the slower uploads. `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
+- **When virtax's storage pool is full, Postgres stands still with no error.** All databases on a server share one pool. When it has almost no room left, their writes wait, without a message from Postgres: in [one of our tests](../evidence/phase-8/earlier/wal-pushes-pool-full.txt) for over an hour. They go on when a disk you no longer need is removed. Akuda does not watch the pool, so look yourself, before a big load and from time to time. `worker-0` is the server's name in `vx node list`:
+
+  ```console
+  $ vx node get worker-0 | grep Pool
+                  Pool: 100 GiB
+             Pool free: 97.1 GiB
+  ```
+
+- **It is recovery, not high availability.** The database is down until the restore ends.
+- **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
+- **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
+- **TLS certificates cannot be renewed.** Every connection from the network is encrypted, clients check that they reached the right database, and anything else is [refused](../evidence/phase-7/tls.txt). A certificate lasts 10 years, and only a restore makes a new one. Whoever has the recovery kit can sign for the database. The passwords are as safe as the place where you keep the connection line.
+- **A fork can read everything that its parent held at that moment**, including the encryption key, the private key of its TLS certificate, the passwords of other roles and data in memory. It gets a certificate of its own, but somebody who takes over a fork and can redirect your clients' traffic could pose as the parent. Its programs also share the original's random state, so restart anything that makes keys or tokens.
+- **A fork makes its parent wait**: [0.5 to 1.2 s](../evidence/phase-7/f3-alone-3.txt) for the longest commit in three runs of F3 alone, and up to [2.5 s](../evidence/phase-7/f2-with-f3-3.txt) with two forks at once. It was up to [40.6 s](../evidence/phase-7/earlier/f3-40-seconds.txt#L37) before, because Postgres [wrote everything twice](../evidence/phase-7/walwrites-before.txt) to a disk that was already busy saving the fork's memory. A slower disk, more memory or a bulk load, which was [up to 11 s](../RESULTS.md#forks) on an earlier build and was not measured again, makes it longer. Akuda does not warn before it forks a busy database.
+- **Databases made before 28 December 2026 have no role `app`.** Their superuser had been given to clients, and is now kept off the network. Make such a database again, or add the role by hand. **Databases made before 29 December 2026 have no TLS**: a restore with `--replace` gives them one, and until then `akuda fork` cannot fork them.
+- **Whoever runs the server can do everything.** The `akuda` command and the gateway have the bucket's keys. Without a lock on the bucket, those keys can delete every backup, and Akuda does not set the lock for you.
+- **With a lock, a stolen bucket key can still do harm.** It could not delete or overwrite any of [the stored backups](../evidence/phase-7/lock.txt), and a deleted or false database record was noticed and not believed. But it can add false objects, which you then pass over with `--stored-before`, and it can stop new backups, which `akuda watch` reports. When an object's lock ends, the key can delete it. Whoever can administer your Cloudflare account can remove the lock. A database made by an earlier version has no signed records until its next restore.
+- **The second copy is a little behind**, normally seconds. It is made by the gateway on the same server, so what had not been copied when the server died is only in the first bucket. The gateway never deletes there: `akuda prune --copy` does. Someone who takes over the server has the keys of both buckets, so lock both.
+- **`akuda watch` cannot report the death of its own server.** Run it on another one, or let something else watch that server.
+- **The gateway sets no limits.** One machine can fill the bucket, or slow down the archiving of the others.
+- **The bucket grows until you prune it, and commands get slower with it.** Every backup is a full one, every 6 hours. `akuda prune` deletes old ones, but only when you run it, and not what a new restore may still read. `status`, `create` and `restore` read the whole list of archived WAL. For a database that writes all the time that is, calculated and not measured, 14 requests after a day, 381 after 30 days and about 4,600 after a year. An idle database costs about 23,000 reads a day, also calculated.
+- **A restore that fails or is killed leaves its machine behind**, with the encryption key on it, and cannot go on. If it was killed after `--replace` had stopped the original, that stays stopped until you start it. Akuda prints the command for it first.
+- **If only the last step of a restore fails**, the port, no command can open the port later. Akuda says so, and the data is safe.
+- **`create` can get stuck for good** if its machine stops at a bad moment. The database's name is then taken.
+- **Some waits have no end**: for a recovery, for a first backup, and in the guest service for a scheduled backup that hangs, which holds up all later ones.
+- **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
+- **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
+
+**Not proven yet:** databases over 5 GB, a disk that runs full, and servers other than Google Cloud `n2-standard-4`.
+
+**Not built yet:** commands to list or delete a database or a fork, to check a server (`doctor`), and to change a port or a password. Pruning on a schedule. Resuming a restore. Incremental backups and parallel uploads of WAL. Public container images, and base images that are pinned by digest and not only by tag.

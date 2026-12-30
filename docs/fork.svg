@@ -3,9 +3,9 @@
 <text x="22" y="28" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#e6edf3">F2: a fork under load tries to write to its parent&#x27;s backups</text>
 <line x1="0" x2="940" y1="42" y2="42" stroke="#30363d"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14">
-<text x="22.0" y="66" fill="#79c0ff" xml:space="preserve" textLength="616.8" lengthAdjust="spacingAndGlyphs">$ akuda fork f2-5105-shop --name f2-5105-fork --from 10.132.0.2/32 --json</text>
+<text x="22.0" y="66" fill="#79c0ff" xml:space="preserve" textLength="633.8" lengthAdjust="spacingAndGlyphs">$ akuda fork f2-22792-shop --name f2-22792-fork --from 10.132.0.2/32 --json</text>
 <text x="22.0" y="87" fill="#7ee787" xml:space="preserve" textLength="160.5" lengthAdjust="spacingAndGlyphs">ok    akuda fork: 0</text>
-<text x="72.7" y="108" fill="#e6edf3" xml:space="preserve" textLength="667.5" lengthAdjust="spacingAndGlyphs">machine mch_beaca47b20e4380249ac is a copy of mch_81cd719af0952e78bdd6 and runs</text>
+<text x="72.7" y="108" fill="#e6edf3" xml:space="preserve" textLength="667.5" lengthAdjust="spacingAndGlyphs">machine mch_d9457c528feadf85ffa1 is a copy of mch_97e1b371f6268067359f and runs</text>
 <text x="22.0" y="129" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
 <text x="22.0" y="150" fill="#8b949e" xml:space="preserve" textLength="430.9" lengthAdjust="spacingAndGlyphs">--- the fork tries to write to the parent&#x27;s archive</text>
 <text x="22.0" y="171" fill="#79c0ff" xml:space="preserve" textLength="794.3" lengthAdjust="spacingAndGlyphs">$ akuda-wal push pg_wal/00000001000000000000002E, in the fork, with the parent&#x27;s identity file</text>
@@ -14,8 +14,8 @@
 <text x="22.0" y="234" fill="#7ee787" xml:space="preserve" textLength="490.1" lengthAdjust="spacingAndGlyphs">ok    a direct PUT of a new object: HTTP/1.1 403 Forbidden</text>
 <text x="22.0" y="255" fill="#7ee787" xml:space="preserve" textLength="557.7" lengthAdjust="spacingAndGlyphs">ok    a direct PUT over an existing object: HTTP/1.1 403 Forbidden</text>
 <text x="72.7" y="276" fill="#e6edf3" xml:space="preserve" textLength="312.6" lengthAdjust="spacingAndGlyphs">what the gateway logged for the fork:</text>
-<text x="123.4" y="297" fill="#e6edf3" xml:space="preserve" textLength="447.8" lengthAdjust="spacingAndGlyphs">1 get_object, none, refuse, 403, may not read lineage</text>
-<text x="123.4" y="318" fill="#e6edf3" xml:space="preserve" textLength="447.8" lengthAdjust="spacingAndGlyphs">2 put_object, none, refuse, 403, does not own lineage</text>
+<text x="123.4" y="297" fill="#e6edf3" xml:space="preserve" textLength="447.8" lengthAdjust="spacingAndGlyphs">3 get_object, none, refuse, 403, may not read lineage</text>
+<text x="123.4" y="318" fill="#e6edf3" xml:space="preserve" textLength="447.8" lengthAdjust="spacingAndGlyphs">4 put_object, none, refuse, 403, does not own lineage</text>
 <text x="22.0" y="339" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
 <text x="22.0" y="360" fill="#7ee787" xml:space="preserve" textLength="490.1" lengthAdjust="spacingAndGlyphs">ok    writes from the fork that the gateway let through: 0</text>
 <text x="22.0" y="381" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>

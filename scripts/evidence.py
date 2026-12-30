@@ -87,7 +87,7 @@ measured = bench.sub(lambda m: m[1] + rows + m[2], results)
 if sys.argv[1:] == ["--write-readme"]: Path("RESULTS.md").write_text(measured); results = measured
 if not bench.search(results) or measured != results: bad.append("RESULTS.md does not show these measurements. Run scripts/evidence.py --write-readme")
 if not block.search(readme) or fresh != readme: bad.append("README.md does not show these counts. Run scripts/evidence.py --write-readme")
-for page in ("README.md", "RESULTS.md", "evidence/README.md", "evidence/METHOD.md"):
+for page in ("README.md", "RESULTS.md", "docs/INSTALL.md", "docs/COMMANDS.md", "docs/LIMITS.md", "docs/TESTS.md", "evidence/README.md", "evidence/METHOD.md"):
     for link in re.findall(r"\]\((?!https?:|#)([^)#]+)", Path(page).read_text()):
         if not (Path(page).parent / link).exists(): bad.append(f"{page}: no such file: {link}")
 

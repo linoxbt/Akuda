@@ -1,4 +1,4 @@
-# A virtax cluster on one server, for README.md, which fills in SERVER_IP (the
+# A virtax cluster on one server, for docs/INSTALL.md, which fills in SERVER_IP (the
 # server's own address, as `ip -4 addr` shows it), SERVER_CARD and SSH_TARGET.
 # `virtax-install init` writes a version that explains every setting.
 [release]
