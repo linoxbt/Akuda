@@ -289,6 +289,18 @@ type fakeBucket struct {
 	get func(w http.ResponseWriter, key string) (answered bool)
 }
 
+func (b *fakeBucket) lock(on bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.locked = on
+}
+
+func (b *fakeBucket) size() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.objects)
+}
+
 func (b *fakeBucket) onPut(f func(b *fakeBucket, w http.ResponseWriter, key string, body []byte) bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

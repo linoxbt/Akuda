@@ -188,10 +188,10 @@ func TestPrune(t *testing.T) {
 	t.Parallel()
 	r := aged(t)
 	r.stopped()
-	n := len(r.bucket.objects)
+	n := r.bucket.size()
 	code, said := r.prune()
-	if code != 0 || len(r.bucket.objects) != n {
-		t.Fatalf("a look: exit code %d, %d objects of %d: %s", code, len(r.bucket.objects), n, said)
+	if code != 0 || r.bucket.size() != n {
+		t.Fatalf("a look: exit code %d, %d objects of %d: %s", code, r.bucket.size(), n, said)
 	}
 	want(t, "a look", said, "keeps base_000000010000000000000007 and all after it", "would delete 1 old backups, 7 objects", "nothing was deleted")
 	if code, said := r.prune("--yes"); code != 0 {
@@ -223,18 +223,18 @@ func TestPrune(t *testing.T) {
 func TestPruneLeavesWhatIsLockedOrRead(t *testing.T) {
 	t.Parallel()
 	r := aged(t)
-	n := len(r.bucket.objects)
-	r.bucket.locked = true
+	n := r.bucket.size()
+	r.bucket.lock(true)
 	code, said := r.prune("--yes")
-	if code != 0 || len(r.bucket.objects) != n {
-		t.Errorf("locked: exit code %d, %d objects of %d: %s", code, len(r.bucket.objects), n, said)
+	if code != 0 || r.bucket.size() != n {
+		t.Errorf("locked: exit code %d, %d objects of %d: %s", code, r.bucket.size(), n, said)
 	}
 	want(t, "locked", said, "deleted 0 of 1 old backups", "lock keeps the rest")
-	r.bucket.locked = false
+	r.bucket.lock(false)
 	r.set("akuda/v1/machines/mch_drill.json", `{"machine":"mch_drill","own":null,"read":["`+oldLin+`"],"read_until":"2099-01-01T00:00:00Z"}`, time.Now())
 	code, said = r.prune("--yes")
-	if code != 0 || len(r.bucket.objects) != n+1 {
-		t.Errorf("read: exit code %d, %d objects of %d: %s", code, len(r.bucket.objects), n+1, said)
+	if code != 0 || r.bucket.size() != n+1 {
+		t.Errorf("read: exit code %d, %d objects of %d: %s", code, r.bucket.size(), n+1, said)
 	}
 	want(t, "read", said, "keeps everything: machine mch_drill may read it")
 }
@@ -245,7 +245,7 @@ func TestLockCheck(t *testing.T) {
 	if code, out, _ := r.akuda("lock-check"); code != exitNotNow || !strings.Contains(out, "NOT locked") {
 		t.Errorf("exit code %d: %s", code, out)
 	}
-	r.bucket.locked = true
+	r.bucket.lock(true)
 	if code, out, _ := r.akuda("lock-check"); code != 0 || !strings.HasPrefix(out, "locked") {
 		t.Errorf("exit code %d: %s", code, out)
 	}
