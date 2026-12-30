@@ -21,9 +21,10 @@ const (
 	// row could still be missing there.
 	insertRow = `insert into akuda_writer values ($1, clock_timestamp())
 	  on conflict (n) do update set at = akuda_writer.at returning at`
-
-	answerTime = 10 * time.Second
 )
+
+// answerTime is how long the writer waits for an answer before it tries a new connection.
+var answerTime = 10 * time.Second
 
 // mismatch means that the table and the log do not belong together, or no longer
 // do. Writing on would leave a hole, and hide how much was lost.

@@ -118,3 +118,24 @@ func TestLineageChoice(t *testing.T) {
 		}
 	}
 }
+
+func TestInNoBucket(t *testing.T) {
+	const first = "000000020000000000000005"
+	for _, c := range []struct {
+		name, first string
+		want        bool
+	}{
+		{"000000020000000000000004", first, false}, // older than what was received
+		{"000000020000000000000005", first, true},
+		{"000000020000000000000006", first, true},
+		{"000000020000000000000004", "", true},
+		{"00000001.history", "", true},
+		{"00000002.history", first, false}, // the standby needs it
+		{"00000003.history", first, true},
+		{"00000002.history", "", false},
+	} {
+		if got := inNoBucket(c.name, c.first); got != c.want {
+			t.Errorf("%s, first %q: %v", c.name, c.first, got)
+		}
+	}
+}

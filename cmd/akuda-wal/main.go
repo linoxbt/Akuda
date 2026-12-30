@@ -50,6 +50,7 @@ func main() {
 	case len(args) == 1 && args[0] == "backup":
 		environ, err := environFor(pushLineage)
 		exitOn(err)
+		exitOn(settleTimeline())
 		exitOnCode(walg.PushBackup(context.Background(), environ, os.Getenv("PGDATA")))
 
 	case len(args) == 2 && args[0] == "fetch-backup":

@@ -17,7 +17,7 @@ import (
 )
 
 const usage = `usage:
-  writer write  --log FILE [--every 50ms] [--for 1m]
+  writer write  --log FILE [--every 50ms] [--for 1m] [--timeout 10s]
   writer verify --log FILE [--at TIME] [--json]
 
 DATABASE_URL names the database. Keep the log on another computer than the
@@ -44,8 +44,9 @@ func main() {
 	case "write":
 		every := flags.Duration("every", 50*time.Millisecond, "`pause` between rows")
 		length := flags.Duration("for", 0, "stop after this `time`, 0 for never")
+		flags.DurationVar(&answerTime, "timeout", answerTime, "try a new connection after this `time` without an answer")
 		flags.Parse(os.Args[2:])
-		check(*every >= 0)
+		check(*every >= 0 && answerTime > 0)
 		stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
 		if *length > 0 {

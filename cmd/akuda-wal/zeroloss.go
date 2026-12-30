@@ -25,6 +25,31 @@ import (
 
 const psqlTime = 30 * time.Second
 
+// settleTimeline makes a checkpoint if there was none since a promotion. Until then the
+// control file has the old timeline, and WAL-G would write that into the backup's record.
+func settleTimeline() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute) // it can be a long one
+	defer cancel()
+	ask := func(statement string) (string, error) {
+		out, err := exec.CommandContext(ctx, "psql", "-h", "/var/run/postgresql", "-U", "postgres", "-XAtqc", statement).CombinedOutput()
+		if err != nil {
+			err = fmt.Errorf("before the backup: %s: %w", strings.TrimSpace(string(out)), err)
+		}
+		return strings.TrimSpace(string(out)), err
+	}
+	const settled = "select timeline_id = ('x' || left(pg_walfile_name(pg_current_wal_lsn()), 8))::bit(32)::int from pg_control_checkpoint()"
+	if ok, err := ask(settled); err != nil || ok == "t" {
+		return err
+	}
+	if _, err := ask("checkpoint"); err != nil {
+		return err
+	}
+	if ok, err := ask(settled); err != nil || ok != "t" {
+		return errors.Join(err, errors.New("the control file still has the timeline from before the promotion"))
+	}
+	return nil
+}
+
 func rootSQL(ctx context.Context, statements ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, psqlTime)
 	defer cancel()
@@ -118,8 +143,8 @@ func fetchReceived(name, path string) int {
 		return exitMissing
 	case found:
 		return exitOK
-	case segmentName.MatchString(name) && (first == "" || name[8:] >= first[8:]):
-		return exitMissing // not received yet
+	case inNoBucket(name, first):
+		return exitMissing
 	}
 	run, err := walgFor(fetchLineage)
 	if err != nil {
@@ -132,6 +157,17 @@ func fetchReceived(name, path string) int {
 		return exitMissing
 	}
 	return code
+}
+
+// inNoBucket says that a file which was not received is not to be asked of the bucket
+// either. first is the first segment that was received, or "".
+func inNoBucket(name, first string) bool {
+	if segmentName.MatchString(name) {
+		return first == "" || name[8:] >= first[8:] // not received yet
+	}
+	// The first timeline has no history. A later one than the primary's begins only with
+	// the promotion, which asks for it, and should not wait for the bucket to say no.
+	return name == "00000001.history" || (first != "" && name[:8] > first[:8])
 }
 
 var receivedClient = &http.Client{Timeout: time.Minute}
