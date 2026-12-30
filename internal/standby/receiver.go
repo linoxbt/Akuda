@@ -167,6 +167,13 @@ func systemctl(ctx context.Context, args ...string) error {
 	if err != nil {
 		return fmt.Errorf("systemctl %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
 	}
+	if args[0] == "enable" { // what was promised must also hold after a loss of power
+		const folder = "/etc/systemd/system"
+		out, err := exec.CommandContext(ctx, "sudo", "-n", "sync", folder+"/"+args[len(args)-1], folder, folder+"/multi-user.target.wants").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("flush the service %s: %w: %s", args[len(args)-1], err, strings.TrimSpace(string(out)))
+		}
+	}
 	return nil
 }
 
