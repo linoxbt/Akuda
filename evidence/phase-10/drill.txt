@@ -1,0 +1,96 @@
+test:         akuda drill, akuda backup and backups by schedule
+command:      test/virtax/drill.sh
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:27:34.849Z
+=== output, stdout and stderr
+--- database drill-15855-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create drill-15855-shop --disk 5G --from 10.132.0.26/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB3B974TFJEK00CP31DDQ49A, machine mch_de1afdc136d49928e7f3, lineage lin_01MB3B979W09JH88JSQ4S4G90V, 9.3 s
+ok    programs and settings in the machine are those of this build: yes
+ok    base backups, the first one is by the guest service: 1 1
+--- akuda backup
+      a base backup of drill-15855-shop is in lin_01MB3B979W09JH88JSQ4S4G90V, after 2.3 s
+ok    base backups: 2
+ok    two at the same time take one: 3
+--- by schedule: the interval becomes 10 s
+ok    two more base backups within 70 s, without a command: yes
+--- akuda drill
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+ok    akuda drill: 0
+      $ akuda drill drill-15855-shop --kit kit.json 
+      lin_01MB3B979W09JH88JSQ4S4G90V can be restored to 2026-12-30T11:27:44Z to 2026-12-30T11:28:29Z
+      using base_00000001000000000000000B and the WAL up to 00000001000000000000000C
+      machine mch_8aa802afde64fd90a87d will own nothing
+      recovery has ended after 14 s, verifying
+      verified, removing the machine
+      the drill of drill-15855-shop passed: it can be restored from lin_01MB3B979W09JH88JSQ4S4G90V
+      last commit: 2026-12-30T11:28:29.424424Z
+      recovery 13.5 s, verification 0.5 s, total 14.4 s
+      Its machine is removed.
+ok    what its machine owned, and could read: null lin_01MB3B979W09JH88JSQ4S4G90V
+ok    a direct PUT from it: HTTP/1.1 403 Forbidden
+ok    its writes that the gateway let through: 0
+ok    the database's record and port, and what is on the server, are as before: cefb4b771da5443fd4a8dd00c44e5a015583470109461a85d263151326ff2a47  - mch_de1afdc136d49928e7f3 6
+ok    its machine's record is gone: 0
+      {"drill":"drl_01MB3BAWX0Z90V3KV5512DNKPE","database":"db_01MB3B974TFJEK00CP31DDQ49A","name":"drill-15855-shop","result":"passed","lineage":"lin_01MB3B979W09JH88JSQ4S4G90V","backup":"base_00000001000000000000000B","machine":"mch_8aa802afde64fd90a87d","target":null,"last_commit":"2026-12-30T11:28:29.424424Z","started":"2026-12-30T11:28:30.112363082Z","seconds":{"recovery":13.527604421,"verify":0.494076159,"total":14.402151733}}
+ok    its record in the bucket: passed
+ok    it got as far as the last row: yes
+ok    akuda drill --at: 0
+      $ akuda drill drill-15855-shop --kit kit.json --at 2026-12-30T11:28:27.856793Z
+      lin_01MB3B979W09JH88JSQ4S4G90V can be restored to 2026-12-30T11:27:44Z to 2026-12-30T11:28:29Z
+      using base_00000001000000000000000B and the WAL up to 00000001000000000000000C
+      machine mch_7456c9b8b378488b5d6e will own nothing
+      recovery has ended after 11 s, verifying
+      verified, removing the machine
+      the drill of drill-15855-shop passed: it can be restored from lin_01MB3B979W09JH88JSQ4S4G90V
+      last commit: 2026-12-30T11:28:27.850649Z
+      recovery 11.1 s, verification 0.5 s, total 12.1 s
+      Its machine is removed.
+ok    its last commit is not after the target: yes
+--- kill -9 to a drill and to a fork, half way, and once more
+ok    left on the server: yes
+      10 things more than before
+ok    akuda drill, again: 0
+      $ akuda drill drill-15855-shop --kit kit.json 
+      an earlier akuda drill did not finish, removing what is left of it
+ok    akuda fork, again: 0
+      an earlier akuda fork did not finish, removing what is left of it
+      machine mch_e894060e0f71a9985adb is a copy of mch_de1afdc136d49928e7f3 and runs
+ok    things on the server more than before: only the fork's: 5
+--- a drill that must fail
+ok    with a wrong key: 1
+      ERROR: 2026/12/30 11:30:38.487814 Extraction error in part_001.tar.zst: extractOne: tar extract failed: corrupted chunk
+      ERROR: 2026/12/30 11:30:38.488642 Failed to fetch backup: failed to extract files:
+      akuda-wal: wal-g returned 1
+ok    its record in the bucket: failed
+ok    and nothing of it is left: 5
+ok    of a database that does not exist, a fork: 3
+      error: database "drill-15855-none": object does not exist
+ok    the encryption key or the password in akuda's messages: 0
+      drill-15855-shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    2026-12-30T11:27:44Z to 2026-12-30T11:29:52Z
+        backups   5, the last finished at 2026-12-30T11:28:25Z
+        machine   mch_de1afdc136d49928e7f3, running
+        lineage   lin_01MB3B979W09JH88JSQ4S4G90V
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.26:30695, to mch_de1afdc136d49928e7f3, open to 10.132.0.26/32
+DRILL PASS
+removed: 63 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T11:30:43.603Z
+exit code:    0

@@ -1,0 +1,43 @@
+test:         A database's port, from another server and with --from, on virtax 0.1.27
+command:      test/bench/port.sh akuda-3
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:32:27.125Z
+=== output, stdout and stderr
+ERROR: (gcloud.compute.firewall-rules.list) You do not currently have an active account selected.
+Please run:
+
+  $ gcloud auth login
+
+to obtain new credentials.
+
+If you have already logged in with a different account, run:
+
+  $ gcloud config set account ACCOUNT
+
+to select an already authenticated account to use.
+=== end of output
+ended:        2026-12-30T11:32:32.655Z
+exit code:    1

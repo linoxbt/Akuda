@@ -1,0 +1,129 @@
+test:         F5: a WAL segment is corrupted
+command:      test/failure/f5.sh
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:30:44.649Z
+=== output, stdout and stderr
+--- database f5-31871-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create f5-31871-shop --disk 5G --from 10.132.0.26/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB3BF0FHVKGH55YDXW86EX25, machine mch_632b63ebacae5b271c91, lineage lin_01MB3BF0PGH3TE87WYKGCXDP5P, 9.6 s
+ok    programs and settings in the machine are those of this build: yes
+ok    last segment archived: yes
+ok    copies of the archive: 5 with 16 objects
+--- 000000010000000000000008, 2083802 bytes, is
+ok    intact: restore: 0
+      $ akuda restore f5-31871-shop-intact --kit intact.json --name f5-31871-intact --from 10.132.0.26/32 --latest
+      warning: the record of f5-31871-shop-intact is not signed, because an earlier version of Akuda made it. Whoever has the bucket's keys can have changed it
+      lin_01SB6314B3JSFVCR0HXN24YZXE can be restored to 2026-12-30T11:30:54Z to 2026-12-30T11:30:58Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      Akuda sees only this server, not originals on other servers. If f5-31871-shop-intact still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_f5ff619f5c7b4684449a will own lin_01MB3BFK1NBY2HM4BPAT4RTT6Z
+      recovery has ended after 24 s, verifying
+      verified, taking the first base backup into lin_01MB3BFK1NBY2HM4BPAT4RTT6Z
+ok    intact: the port leads to the new machine: mch_f5ff619f5c7b4684449a
+ok    flipped: restore: 1
+      $ akuda restore f5-31871-shop-flipped --kit flipped.json --name f5-31871-flipped --from 10.132.0.26/32 --latest
+      warning: the record of f5-31871-shop-flipped is not signed, because an earlier version of Akuda made it. Whoever has the bucket's keys can have changed it
+      lin_01DWMHJFYHCV39R68K8FAS3ZK4 can be restored to 2026-12-30T11:30:54Z to 2026-12-30T11:30:59Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      Akuda sees only this server, not originals on other servers. If f5-31871-shop-flipped still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_99956751d19f3ce55d12 will own lin_01MB3BFK1NWJPEW9SVR82ZZVRC
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/30 11:31:26.265514 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/30 11:31:31.616862 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/30 11:31:47.008656 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/30 11:32:27.449586 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-30 11:32:27.451 UTC [66] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31871-shop-flipped was read again and is unchanged
+      No port leads to machine mch_99956751d19f3ce55d12, which is left for a look
+ok    flipped: the record names: lin_01DWMHJFYHCV39R68K8FAS3ZK4
+ok    flipped: the port leads: nowhere
+ok    flipped: ports that lead to its machine: 0
+ok    flipped: promoted: no
+ok    flipped: Postgres runs: no
+ok    cut: restore: 1
+      $ akuda restore f5-31871-shop-cut --kit cut.json --name f5-31871-cut --from 10.132.0.26/32 --latest
+      warning: the record of f5-31871-shop-cut is not signed, because an earlier version of Akuda made it. Whoever has the bucket's keys can have changed it
+      lin_01F62HSTGHRHCKMVMBTAXFCC39 can be restored to 2026-12-30T11:30:54Z to 2026-12-30T11:31:00Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      Akuda sees only this server, not originals on other servers. If f5-31871-shop-cut still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_45a83d71ee5be5499417 will own lin_01MB3BFK1FWCZZ3A8NGD0T0YJG
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/30 11:31:25.593644 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/30 11:31:30.900269 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/30 11:31:46.269041 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/30 11:32:26.684133 corrupted chunk
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-30 11:32:26.690 UTC [63] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31871-shop-cut was read again and is unchanged
+      No port leads to machine mch_45a83d71ee5be5499417, which is left for a look
+ok    cut: the record names: lin_01F62HSTGHRHCKMVMBTAXFCC39
+ok    cut: the port leads: nowhere
+ok    cut: ports that lead to its machine: 0
+ok    cut: promoted: no
+ok    cut: Postgres runs: no
+ok    empty: restore: 1
+      $ akuda restore f5-31871-shop-empty --kit empty.json --name f5-31871-empty --from 10.132.0.26/32 --latest
+      warning: the record of f5-31871-shop-empty is not signed, because an earlier version of Akuda made it. Whoever has the bucket's keys can have changed it
+      lin_01R4RY07VKPSJQWRJFKBYQF0HJ can be restored to 2026-12-30T11:30:54Z to 2026-12-30T11:31:01Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      Akuda sees only this server, not originals on other servers. If f5-31871-shop-empty still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_8a0cdfd6c093085e6458 will own lin_01MB3BFK1PVCAZWP3HGH75ZHM5
+      error: the recovery failed:
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 2s
+      ERROR: 2026/12/30 11:31:26.235958 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 5s
+      ERROR: 2026/12/30 11:31:31.588775 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 15s
+      ERROR: 2026/12/30 11:31:46.926777 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed: wal-g returned 1. Next attempt in 40s
+      ERROR: 2026/12/30 11:32:27.322367 failed to read libsodium header: EOF
+      akuda-wal: fetch of 000000010000000000000008 failed 6 times, last with: wal-g returned 1. Recovery must stop here
+      2026-12-30 11:32:27.325 UTC [65] FATAL:  could not restore file "000000010000000000000008" from archive: child process exited with exit code 255
+      The record of f5-31871-shop-empty was read again and is unchanged
+      No port leads to machine mch_8a0cdfd6c093085e6458, which is left for a look
+ok    empty: the record names: lin_01R4RY07VKPSJQWRJFKBYQF0HJ
+ok    empty: the port leads: nowhere
+ok    empty: ports that lead to its machine: 0
+ok    empty: promoted: no
+ok    empty: Postgres runs: no
+ok    swapped: restore: 10
+      $ akuda restore f5-31871-shop-swapped --kit swapped.json --name f5-31871-swapped --from 10.132.0.26/32 --latest
+      warning: the record of f5-31871-shop-swapped is not signed, because an earlier version of Akuda made it. Whoever has the bucket's keys can have changed it
+      lin_018S698TJ4EAG33WJTRZE8AHG7 can be restored to 2026-12-30T11:30:54Z to 2026-12-30T11:31:02Z
+      using base_000000010000000000000004 and the WAL up to 00000001000000000000000A
+      Akuda sees only this server, not originals on other servers. If f5-31871-shop-swapped still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_b405c2d256e391824429 will own lin_01MB3BFK1VVBCJ7E4ECWQVFTZA
+      recovery has ended after 21 s, verifying
+      error: restored, but the verification failed: recovery ended at 0/8000000, before WAL segment 00000001000000000000000A
+      The record of f5-31871-shop-swapped was read again and is unchanged
+      No port leads to machine mch_b405c2d256e391824429, which is left for a look
+ok    swapped: the record names: lin_018S698TJ4EAG33WJTRZE8AHG7
+ok    swapped: the port leads: nowhere
+ok    swapped: ports that lead to its machine: 0
+F5 PASS
+removed: 139 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T11:32:39.518Z
+exit code:    0

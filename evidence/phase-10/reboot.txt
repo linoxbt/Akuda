@@ -1,0 +1,47 @@
+test:         The server is started again while a database runs, and the gateway comes back from /opt/akuda
+command:      test/virtax/reboot.sh akuda-3 shop
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:18:12.754Z
+=== output, stdout and stderr
+      virtax vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2., up since 2026-12-30 11:11:53 UTC
+ok    the gateway's program: /opt/akuda/akuda-gateway
+ok    it is the one of this build: yes
+      it runs as virtax-akuda-gateway, and /opt/akuda is root 755 root 755
+ok    it answers: yes
+ok    shop: PROTECTED
+--- sudo reboot
+      it answers over ssh again after 157 s
+      shop is PROTECTED 159 s after the order
+      virtax vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2., up since 2026-12-30 11:19:02 UTC
+ok    the gateway's program: /opt/akuda/akuda-gateway
+ok    it is the one of this build: yes
+      it runs as virtax-akuda-gateway, and /opt/akuda is root 755 root 755
+ok    it answers: yes
+ok    shop: PROTECTED
+ok    the same machine: mch_abf811e85a364b88982d running
+ok    its rows: 1
+ok    a new write is archived within 16 s: yes
+      shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    2026-12-30T11:15:58Z to 2026-12-30T11:21:08Z
+        backups   2, the last finished at 2026-12-30T11:17:47Z
+        machine   mch_abf811e85a364b88982d, running
+        lineage   lin_01MB3AKBD9B82KJW6SQRXKHQ5K
+        disk      19.4 of 19.6 GiB free
+        port      10.132.0.26:31465, to mch_abf811e85a364b88982d, open to 10.132.0.26/32
+REBOOT PASS
+=== end of output
+ended:        2026-12-30T11:21:15.205Z
+exit code:    0

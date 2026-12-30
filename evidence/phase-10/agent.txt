@@ -1,0 +1,187 @@
+test:         The tools for AI agents, over ssh, with the official Python MCP client
+command:      PATH=~/p10/venv/bin:$PATH test/virtax/agent.py akuda-3
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:22:12.303Z
+=== output, stdout and stderr
+      client: Python SDK for MCP 2.4.1 on this computer, over ssh to akuda-3
+--- a person makes the database, with a client that writes to it
+      the kit's fields: id, name, key, ca_key
+      secrets to look for in every answer: the kit's key 0, the kit's ca_key 0, the database's password, R2_KEY_ID, R2_SECRET, the virtax API key
+      machine mch_b7ec560443d350b54922, 14 objects in the bucket
+--- no flags: what every agent gets
+$ ssh akuda-3 akuda mcp --kits /tmp/agent-50917 
+ok    tools: ['backup', 'drill', 'list_databases', 'plan_restore', 'status']
+      backup: takes database
+      drill: takes database, at
+      list_databases: takes nothing
+      plan_restore: takes database, at
+      status: takes database
+  fork("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    fork is refused: True
+  restore("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    restore is refused: True
+  delete("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    delete is refused: True
+  delete_database("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    delete_database is refused: True
+  prune("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    prune is refused: True
+  stop("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    stop is refused: True
+  create("database": "agent-50917-shop", "name": "agent-50917-x")  ->  REFUSED after 0.0 s
+ok    create is refused: True
+  list_databases()  ->  answer after 0.0 s
+      {"databases":["agent-50917-shop"]}
+ok    it lists the database: True
+  status("database": "agent-50917-shop")  ->  answer after 0.7 s
+      {"backups":1,"copy":null,"database":"db_01MB3AZD8CD968BA3V2HGWGQ52","guest":{"archive_command":"/usr/local/bin/akuda-wal push \"%p\"","backup":{"finished":"2026-12-30T11:22:22.582763314Z","id":1,"running":false,"started":"2026-12-30T11:22:19.781511055Z"},"disk
+ok    status says PROTECTED: True
+  plan_restore("database": "agent-50917-shop")  ->  answer after 0.4 s
+      {"backup":"base_000000010000000000000004","database":"db_01MB3AZD8CD968BA3V2HGWGQ52","from_lineage":"lin_01MB3AZDE2KK6XZYDAEWDW7K82","missing":null,"target":null,"through":"000000010000000000000004","window_from":"2026-12-30T11:22:22.100234Z","window_to":"2026
+ok    plan_restore answers: False
+  plan_restore("database": "agent-50917-shop", "at": "2020-01-01T00:00:00Z")  ->  REFUSED after 0.4 s
+      akuda restore failed (exit status 2):
+      error: 2020-01-01T00:00:00Z is outside the window of lin_01MB3AZDE2KK6XZYDAEWDW7K82, which is the end of its backup, 2026-12-30T11:22:23Z, and no later time until more WAL is archived
+ok    a time before the first backup is refused: True
+  backup("database": "agent-50917-shop")  ->  answer after 2.8 s
+      {"finished":"2026-12-30T11:22:29.080971498Z","id":2,"running":false,"started":"2026-12-30T11:22:26.769259479Z"}
+ok    backup works: False
+  a drill, and a backup while it runs
+  backup("database": "agent-50917-shop")  ->  REFUSED after 0.0 s
+      another backup, drill, fork or restore is still running. Nothing was done. Try again when it has ended
+ok    the second change waits its turn: refused: True
+  status("database": "agent-50917-shop")  ->  answer after 0.6 s
+ok    status still answers: False
+  drill("database": "agent-50917-shop")  ->  answer after 14.1 s
+      {"backup":"base_000000010000000000000006","database":"db_01MB3AZD8CD968BA3V2HGWGQ52","drill":"drl_01MB3AZWKPYWXP4EBBFGQAMX1Z","last_commit":"2026-12-30T11:22:37.862287Z","lineage":"lin_01MB3AZDE2KK6XZYDAEWDW7K82","machine":"mch_f9ec92a73d7aa0f0f6cc","name":"ag
+ok    drill works: False
+  status("database": "--help")  ->  REFUSED after 0.0 s
+ok    the name '--help' is refused: True
+  status("database": "../agent-50917-shop")  ->  REFUSED after 0.0 s
+ok    the name '../agent-50917-shop' is refused: True
+  status("database": "agent-50917-shop; id")  ->  REFUSED after 0.0 s
+ok    the name 'agent-50917-shop; id' is refused: True
+  status("database": "agent-50917-shop --replace")  ->  REFUSED after 0.0 s
+ok    the name 'agent-50917-shop --replace' is refused: True
+  status("database": "")  ->  REFUSED after 0.0 s
+ok    the name '' is refused: True
+  drill("database": "agent-50917-shop", "at": "--kit=/etc/passwd")  ->  REFUSED after 0.0 s
+ok    a time that is an option is refused: True
+  plan_restore("database": "agent-50917-shop")  ->  answer after 0.5 s
+  plan_restore("database": "agent-50917-shop", "at": "2026-12-30T11:22:48.119Z")  ->  answer after 0.4 s
+      {"backup":"base_000000010000000000000006","database":"db_01MB3AZD8CD968BA3V2HGWGQ52","from_lineage":"lin_01MB3AZDE2KK6XZYDAEWDW7K82","missing":null,"target":"2026-12-30T11:22:48.119Z","through":"000000010000000000000008","window_from":"2026-12-30T11:22:22.1002
+ok    plan_restore for a chosen time answers: False
+  drill("database": "agent-50917-shop", "at": "2026-12-30T11:22:48.119Z")  ->  answer after 12.1 s
+      {"backup":"base_000000010000000000000006","database":"db_01MB3AZD8CD968BA3V2HGWGQ52","drill":"drl_01MB3B0PZXFVEXGC73X43D1X4D","last_commit":"2026-12-30T11:22:48.112488Z","lineage":"lin_01MB3AZDE2KK6XZYDAEWDW7K82","machine":"mch_3417154f6cd86aa6461f","name":"ag
+ok    and a drill to that time works: False
+      error: --from and --public are for --allow-fork and --allow-restore: without them the agent opens no port
+ok    --from without a tool that needs it: exit code: 2
+--- only --allow-fork
+$ ssh akuda-3 akuda mcp --kits /tmp/agent-50917 --allow-fork --from 10.132.0.26/32
+ok    tools: ['backup', 'drill', 'fork', 'list_databases', 'plan_restore', 'status']
+  restore("database": "agent-50917-shop")  ->  REFUSED after 0.0 s
+ok    restore is refused: True
+  fork("database": "agent-50917-shop", "name": "agent-50917-try")  ->  answer after 9.5 s
+      {"archiving_off":true,"callers":"10.132.0.26/32","connection_line_is_in":"/tmp/agent-50917/agent-50917-try.url","fork":"frk_01MB3B13668ZXHH1YD4B6HR514","machine":"mch_5c1f92e34f66d888596e","name":"agent-50917-try","of_lineage":"lin_01MB3AZDE2KK6XZYDAEWDW7K82",
+ok    fork works: False
+ok    the connection line is in a private file on the server: 600
+      a client signs in to the fork with that password, and counts the rows of the original: 878
+ok    the password works: True
+  fork("database": "agent-50917-shop", "name": "agent-50917-try")  ->  REFUSED after 0.0 s
+      the name agent-50917-try is taken: there is a file agent-50917-try.crt
+ok    the same name again is refused: True
+  fork("database": "agent-50917-shop", "name": "agent-50917-pub", "public": true)  ->  REFUSED after 0.0 s
+ok    a fork that asks for --public is refused: True
+--- only --allow-restore, while the database runs
+$ ssh akuda-3 akuda mcp --kits /tmp/agent-50917 --allow-restore --from 10.132.0.26/32
+ok    tools: ['backup', 'drill', 'list_databases', 'plan_restore', 'restore', 'status']
+ok    restore takes no way to replace: ['at', 'database']
+  restore("database": "agent-50917-shop")  ->  REFUSED after 0.6 s
+      akuda restore failed (exit status 4):
+      lin_01MB3AZDE2KK6XZYDAEWDW7K82 can be restored to 2026-12-30T11:22:23Z to 2026-12-30T11:23:18Z
+      using base_000000010000000000000006 and the WAL up to 00000001000000000000000B
+      Akuda sees only this server, not originals on other servers. If agent-50917-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      error: the original still runs on this server: machine mch_b7ec560443d350b54922. Nothing was made or changed. --replace shuts it down first and restores then
+ok    it is refused: True
+  restore("database": "agent-50917-shop", "replace": true)  ->  REFUSED after 0.0 s
+ok    and with {'replace': True}: True
+  restore("database": "agent-50917-shop", "at": "2026-12-30T11:22:48.119Z --replace")  ->  REFUSED after 0.0 s
+ok    and with {'at': '2026-12-30T11:22:48.119Z --replace'}: True
+  restore("database": "agent-50917-shop", "at": "--replace")  ->  REFUSED after 0.0 s
+ok    and with {'at': '--replace'}: True
+ok    the original still runs, the same machine: ('mch_b7ec560443d350b54922', 'running')
+ok    and its client still writes: True
+--- after all that: what was there before the agent came
+ok    machines that are gone: []
+ok    disks that are gone: []
+ok    networks that are gone: []
+ok    ports that are gone: []
+ok    secret stores that are gone: []
+ok    objects in the bucket that are gone or changed: []
+      new: 1 machines, 2 disks, 1 networks, 1 ports, 0 secret stores, 18 objects. The fork is one of them
+--- the original is lost, and the agent's connection is cut during the restore
+ok    the machine is gone: None
+$ ssh akuda-3 akuda mcp --kits /tmp/agent-50917 --allow-fork --allow-restore --from 10.132.0.26/32
+ok    tools, with both flags: ['backup', 'drill', 'fork', 'list_databases', 'plan_restore', 'restore', 'status']
+      the restore's last message: machine mch_85deae8881c75a49620f will own lin_01MB3B1XXXC7Q42WEJHCC4CNER
+      kill -9 of the client's ssh
+ok    the restore had not ended: False
+  restore("database": "agent-50917-shop")  ->  REFUSED after 6.0 s
+      ConnectionClosedError: Connection closed
+ok    akuda mcp and the restore go on without a client: True
+      they ended 22 s after the start
+ok    processes left: 0
+      agent-50917-shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    the end of its backup, 2026-12-30T11:23:57Z, and no later time until more WAL is archived
+        backups   1, the last finished at 2026-12-30T11:23:56Z
+        machine   mch_85deae8881c75a49620f, running
+        lineage   lin_01MB3B1XXXC7Q42WEJHCC4CNER
+        disk      19.4 of 19.6 GiB free
+        port      10.132.0.26:30781, to mch_85deae8881c75a49620f, open to 10.132.0.26/32
+      
+      newest confirmed   2026-12-30T11:23:35.533Z, 1375 rows
+      newest restored    2026-12-30T11:23:27.467Z, 1223 rows
+      rows lost          152
+      seconds lost       8.07
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+      verify 0
+ok    the database is back, and PROTECTED: True
+ok    verify: True
+ok    holes: 0
+$ ssh akuda-3 akuda mcp --kits /tmp/agent-50917 
+  status("database": "agent-50917-shop")  ->  answer after 0.6 s
+      {"backups":1,"copy":null,"database":"db_01MB3AZD8CD968BA3V2HGWGQ52","guest":{"archive_command":"/usr/local/bin/akuda-wal push \"%p\"","backup":{"finished":"2026-12-30T11:23:56.742235778Z","id":1,"running":false,"started":"2026-12-30T11:23:54.504266988Z"},"disk
+ok    a new agent sees it too: True
+--- every answer, description and progress message that the clients got
+      66 messages, 40600 characters
+ok    has the kit's key 0: False
+ok    has the kit's ca_key 0: False
+ok    has the database's password: False
+ok    has R2_KEY_ID: False
+ok    has R2_SECRET: False
+ok    has the virtax API key: False
+ok    has the fork's password: False
+ok    has a password in a connection line: False
+--- what the test made is removed
+ok    left on the server: []
+      47 objects removed from the bucket
+AGENT TOOLS PASS
+=== end of output
+ended:        2026-12-30T11:24:08.486Z
+exit code:    0

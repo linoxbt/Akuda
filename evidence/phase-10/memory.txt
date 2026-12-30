@@ -1,0 +1,49 @@
+test:         What a database may use of the server's memory, on virtax 0.1.27
+command:      test/virtax/memory.sh
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:34:34.648Z
+=== output, stdout and stderr
+      virtax vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+      the server has 15.6 GiB, and promises machines at most 1.0 times that
+--- database memory-6315-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create memory-6315-shop --disk 5G --from 10.132.0.26/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB3BP0F4EAX1RX0BEQBSJM0Q, machine mch_3a613662d0057a7c0067, lineage lin_01MB3BP0KWJWDM3YKHMJGKVV4Q, 8.9 s
+ok    programs and settings in the machine are those of this build: yes
+--- the database, mch_3a613662d0057a7c0067
+ok    memory and CPUs of the machine: 1073741824 1
+      the system in it sees 987456 kB
+ok    no more than 1 GiB: yes
+ok    a program in it that takes 2 GB is killed, exit code: 137
+ok    Postgres in it still answers: 1
+--- its fork, mch_11a0b004caa7e3d2e66d
+ok    memory and CPUs of the machine: 1073741824 1
+      the system in it sees 987456 kB
+ok    no more than 1 GiB: yes
+ok    a program in it that takes 2 GB is killed, exit code: 137
+ok    Postgres in it still answers: 1
+--- a database that is larger than what is free
+      free: 10 GiB, asked for: 11 GiB
+      error: create the machine: vx machine --json create: exit status 5: {"failure":"exhausted","reason":"no worker has room for the machine","why":"every worker lacks free memory: worker-0 has 10.9 GiB free of 15.6 GiB and the machine needs 11.0 GiB"}
+      Run the same command again to go on
+ok    exit code: 1
+ok    it says that there is no room: yes
+ok    machines made: 0
+ok    the database is still: PROTECTED
+MEMORY PASS
+removed: 16 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T11:35:13.962Z
+exit code:    0

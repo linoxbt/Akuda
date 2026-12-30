@@ -1,0 +1,56 @@
+test:         F9: a time outside the window
+command:      test/failure/f9.sh
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:24:09.545Z
+=== output, stdout and stderr
+--- database f9-28208-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create f9-28208-shop --disk 5G --from 10.132.0.26/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB3B2YNKBDEWTAB86D6KXBTE, machine mch_09d97cb1cbb46e63ffe7, lineage lin_01MB3B2YTYNYTQQVGVHSC51KPB, 11.2 s
+ok    programs and settings in the machine are those of this build: yes
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- times outside the window
+ok    far in the future: 2
+      $ akuda restore f9-28208-shop --kit kit.json --name f9-28208-future --from 10.132.0.26/32 --at 2099-01-01T00:00:00Z
+      error: 2099-01-01T00:00:00Z is outside the window of lin_01MB3B2YTYNYTQQVGVHSC51KPB, which is 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+ok    the window is printed: yes
+ok    one second after the window: 2
+      $ akuda restore f9-28208-shop --kit kit.json --name f9-28208-after --from 10.132.0.26/32 --at 2026-12-30T11:24:27Z
+      error: 2026-12-30T11:24:27Z is outside the window of lin_01MB3B2YTYNYTQQVGVHSC51KPB, which is 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+ok    the window is printed: 1
+ok    one second before the window: 2
+      $ akuda restore f9-28208-shop --kit kit.json --name f9-28208-before --from 10.132.0.26/32 --at 2026-12-30T11:24:19Z
+      error: 2026-12-30T11:24:19Z is outside the window of lin_01MB3B2YTYNYTQQVGVHSC51KPB, which is 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+ok    the window is printed: 1
+ok    before the database existed: 2
+      $ akuda restore f9-28208-shop --kit kit.json --name f9-28208-never --from 10.132.0.26/32 --at 2020-01-01T00:00:00Z
+      error: 2020-01-01T00:00:00Z is outside the window of lin_01MB3B2YTYNYTQQVGVHSC51KPB, which is 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+ok    the window is printed: 1
+ok    what the refusals made or removed on the server: 0
+ok    the record names: lin_01MB3B2YTYNYTQQVGVHSC51KPB
+ok    the port leads to: mch_09d97cb1cbb46e63ffe7
+--- its first and last second
+ok    first second, --dry-run: 0
+      lin_01MB3B2YTYNYTQQVGVHSC51KPB can be restored to 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+ok    last second, --dry-run: 0
+      lin_01MB3B2YTYNYTQQVGVHSC51KPB can be restored to 2026-12-30T11:24:20Z to 2026-12-30T11:24:26Z
+      backup base_000000010000000000000004, WAL up to 000000010000000000000006
+F9 PASS
+removed: 16 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T11:24:36.690Z
+exit code:    0

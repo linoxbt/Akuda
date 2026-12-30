@@ -1,0 +1,58 @@
+test:         One sentence to a real AI agent: check the database, back it up and rehearse a restore
+command:      PATH=~/.local/bin:$PATH test/virtax/agent-claude.sh akuda-3 shop
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:17:39.156Z
+=== output, stdout and stderr
+client:   Claude Code 2.1.358, on this computer
+server:   ssh akuda-3 akuda mcp
+sentence: Check my database shop, back it up, and rehearse a restore to prove that it can be brought back.
+--- what the agent was given, did and said
+tools: mcp__akuda__backup, mcp__akuda__drill, mcp__akuda__list_databases, mcp__akuda__plan_restore, mcp__akuda__status
+  calls mcp__akuda__list_databases {}
+  calls mcp__akuda__status {"database":"shop"}
+  gets  {"databases":["shop"]}
+  gets  {"backups":1,"copy":null,"database":"db_01MB3AKB6CWNVDS75VZCSR84GN","guest":{"archive_command":"/usr/local/bin/akuda-wal push \"%p\"","backup":{"finished":"2026-12-30T11:15:57.572386623Z","id":1,"running":false,"started":"2026-12-30T11:15:54.883871192Z"},"disk_free_bytes":20904812544,"disk_size_byte
+agent: The database is `PROTECTED` with 0 seconds of writes at risk. Taking the backup now, then the drill.
+  calls mcp__akuda__backup {"database":"shop"}
+  gets  {"finished":"2026-12-30T11:17:47.907018144Z","id":2,"running":false,"started":"2026-12-30T11:17:44.733483078Z"}
+  calls mcp__akuda__drill {"database":"shop"}
+  gets  {"backup":"base_000000010000000000000008","database":"db_01MB3AKB6CWNVDS75VZCSR84GN","drill":"drl_01MB3AQB9MMXSXH4KE389P9ZZZ","last_commit":null,"lineage":"lin_01MB3AKBD9B82KJW6SQRXKHQ5K","machine":"mch_1e0dc73f8fad0b74dcf0","name":"shop","result":"passed","seconds":{"recovery":13.365328511,"total":
+agent: Your `shop` database is protected and freshly backed up, and the restore rehearsal passed.
+
+| Step | Result |
+|---|---|
+| **Check** | `PROTECTED` and running, with 0 seconds of writes at risk |
+| **Backup** | Backup #2 finished at 11:17:47 UTC and took about 3 seconds. Backup #1, from 11:15:57 UTC, was already there. |
+| **Restore rehearsal** | Passed in 14.3 seconds: about 13.4 to recover and 0.5 to check every table and index |
+
+The rehearsal restored the latest state into a separate copy, which nobody could connect to. The copy is removed as part of the drill, and `shop` kept running throughout.
+
+**What this doesn't prove:**
+- **Your data's content:** the drill shows that the database restores and its tables and indexes are sound. It doesn't check that the rows are what your application expects.
+- **Going back to an earlier time:** I only rehearsed the latest state. When I checked, before the new backup, the restore window ran from 11:15:57 to 11:17:06 UTC today, so you can't go back further than 11:15:57.
+
+I can also rehearse a restore to a specific time within the window if you want to test recovery from something like an accidental delete.
+--- ended: success, 5 turns, 29 s
+--- was it done?
+ok    tools of other kinds that it had: 0
+ok    it called status: yes
+ok    it called backup: yes
+ok    it called drill: yes
+ok    backups of shop now, and before: 2 1
+ok    shop is: PROTECTED
+AGENT PASS
+=== end of output
+ended:        2026-12-30T11:18:11.958Z
+exit code:    0

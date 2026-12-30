@@ -1,0 +1,65 @@
+test:         A database's port, from another server and with --from, on virtax 0.1.27
+command:      PATH=${PATH//:\/snap\/bin/} test/bench/port.sh akuda-3
+directory:    the root of the repo
+commit:       3c1398166055eb0b0d922d569746fe0d20eb85e1
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 3c1398166055, sha256 e7807b7f33bfcc57..., as it runs on the server
+akuda:        commit 3c1398166055, sha256 c3e929c646a85162...
+akuda-wal:    commit 3c1398166055, sha256 473cf3f60785ce8e...
+akuda-guest:  commit 3c1398166055, sha256 420baeba233e863e...
+writer:       commit 3c1398166055, sha256 906a96c4d682673c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-30T11:32:52.828Z
+=== output, stdout and stderr
+      firewall rules: 
+      this server: 10.132.0.25. The other one, akuda-3: 10.132.0.26, and it says it is akuda-3.europe-west1-b.c.[removed].internal 10.132.0.26
+--- database port-6584-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create port-6584-shop --disk 5G --from 10.132.0.26/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB3BJXW9PM1XDH0TS3GS9TKA, machine mch_40af0e503acdc00fb9fc, lineage lin_01MB3BJY3ZVMG8VKE22WMQJF3G, 9.8 s
+ok    programs and settings in the machine are those of this build: yes
+      its port: {"address":"10.132.0.25","from":["10.132.0.26/32"],"id":"prt_7a2e8a14d243c2a32c27","made":"2026-12-30T11:33:03.031386980Z","name":"port-6584-shop","port":31523,"protocol":"tcp","range":"ports","tags":[],"to":{"machine":"mch_40af0e503acdc00fb9fc","net":"eth0","port":5432}}
+      akuda says: 10.132.0.25 port 31523
+ok    the address is this server's private one: 10.132.0.25
+--- akuda-3 is on the list
+ok    a TCP connection from akuda-3: connected
+      rows confirmed to the client on akuda-3 in 5 s: 97
+ok    it is more than 0, and the database has as many: yes 97
+ok    rows with a wrong password: 0
+      password authentication failed for user "app" 
+--- akuda-3 is not on the list of another port: a fork, with --from 10.132.0.25/32
+ok    a TCP connection from akuda-3: no answer
+ok    rows confirmed to a client there, with the right password: 0
+      11:33:42  row 1 is not confirmed: failed to connect to `user=app database=app`: 10.132.0.25:32641 (10.132.0.25): dial error: timeout: context deadline exceeded
+ok    the first port still lets it in at that moment: connected
+--- the same port of the fork, once akuda-3 is on its list
+$ vx port allow PORT --from 10.132.0.26/32
+ok    a TCP connection from akuda-3: connected
+--- and the database's port, once akuda-3 is taken off its list
+$ vx port allow PORT --from 10.132.0.25/32
+ok    a TCP connection from akuda-3, try 1: no answer
+ok    a TCP connection from akuda-3, try 2: no answer
+ok    a TCP connection from akuda-3, try 3: no answer
+$ vx port allow PORT --from 10.132.0.26/32
+ok    back on the list: connected
+ok    the firewall's rules are the same as before: yes
+PORT PASS
+removed: 18 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-30T11:34:11.723Z
+exit code:    0
