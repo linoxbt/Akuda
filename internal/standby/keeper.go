@@ -17,7 +17,8 @@ import (
 const (
 	WakeEvery  = 6 * time.Hour
 	SleepEvery = 4 * time.Hour // each sleep costs space in the pool
-	WakeAt     = 64            // segments, 1 GiB
+	// WakeAt is in segments. A takeover replays what waits first, at about 0.3 s each.
+	WakeAt = 8
 )
 
 const (

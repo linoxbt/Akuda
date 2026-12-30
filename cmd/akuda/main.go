@@ -40,7 +40,7 @@ const usage = `usage:
   akuda zero-loss on NAME --receiver ADDRESS [--link FILE] [--wait 30m]
   akuda zero-loss off NAME
   akuda standby NAME --link FILE --kit FILE (--from CIDR... | --public) [--replace]
-      [--wake-every 6h] [--sleep-every 4h] [--wake-at 64]
+      [--wake-every 6h] [--sleep-every 4h] [--wake-at 8]
   akuda standby NAME --remove
   akuda takeover NAME [--accept-loss] [--json]
   akuda takeover NAME --auto on|off
