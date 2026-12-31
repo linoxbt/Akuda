@@ -17,7 +17,7 @@ And a copy of the database can never damage its backups. That is harder than it 
 
 Akuda is self-hosted managed Postgres on virtax, for people who run a database on servers of their own.
 
-**[Watch it, 2:35](https://youtu.be/9uapHNQnhT4)** (recorded before the zero-loss mode) · **[Website and guide](https://akuda-postgres.netlify.app)** · **[Every test result](evidence/README.md)** · **[Benchmarks](RESULTS.md)** · **[Design](docs/SPEC.md)**
+**[Watch the takeover, 2:16](https://youtu.be/Zosa_yR2fgU)** · **[Watch a deleted server come back, 2:35](https://youtu.be/9uapHNQnhT4)** (an earlier build) · **[Website and guide](https://akuda-postgres.netlify.app)** · **[Every test result](evidence/README.md)** · **[Benchmarks](RESULTS.md)** · **[Design](docs/SPEC.md)**
 
 ![The recorded output of F11: the power of the first server is cut 13 times, the second server takes over without a command, and 0 of 6958 confirmed writes are lost](docs/takeover.svg)
 
