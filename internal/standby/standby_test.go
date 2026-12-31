@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -296,7 +298,7 @@ func TestAutoMakesTheStandbyReady(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 3500*time.Millisecond)
 	defer stop()
 	p := autoPlace(t, "auto")
-	if err := writeJSON(p.file("setup.json"), Setup{Link: Link{Host: "192.0.2.1", Port: 1}}); err != nil { // nobody has this address
+	if err := writeJSON(p.file("setup.json"), Setup{Link: Link{Host: "127.0.0.1", Port: neverAnswers(t)}}); err != nil {
 		t.Fatal(err)
 	}
 	err := (Runner{Machines: f, Log: t.Logf}).auto(ctx, p, "shop", silent, func(context.Context, func() error) error {
@@ -306,6 +308,38 @@ func TestAutoMakesTheStandbyReady(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) || !slices.Equal(f.did, []string{"wake"}) {
 		t.Errorf("did %v, %v", f.did, err)
 	}
+}
+
+// neverAnswers is a port of this computer at which no connection is accepted or refused: the
+// queue of its listener is full. So no test needs an address elsewhere, where another
+// network can refuse for it, which counts as an answer.
+func neverAnswers(t *testing.T) int {
+	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Close(fd) })
+	if err := errors.Join(syscall.Bind(fd, &syscall.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}), syscall.Listen(fd, 0)); err != nil {
+		t.Fatal(err)
+	}
+	name, err := syscall.Getsockname(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := name.(*syscall.SockaddrInet4).Port
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	for silent := 0; silent < 2; {
+		conn, err := net.DialTimeout("tcp", address, 300*time.Millisecond)
+		if err == nil {
+			t.Cleanup(func() { conn.Close() })
+			continue
+		}
+		if e, ok := err.(net.Error); !ok || !e.Timeout() {
+			t.Fatalf("a full queue must not answer: %v", err)
+		}
+		silent++
+	}
+	return port
 }
 
 func TestPulse(t *testing.T) {

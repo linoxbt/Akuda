@@ -30,6 +30,11 @@ A recording names the server that the test ran on. With virtax 0.1.27 the tests 
 
 In Phase 11 the servers were deleted and made again many times. Google's quota leaves room for one 100 GB `pd-balanced` disk beside `akuda-1`, so one of the two always had a 500 GB `pd-standard` one, which is slower. That was `akuda-2` in the fork tests, the price, the deletions and the tests without the mode, and `akuda-3` in the power cuts, the false alarms, the outages, the killed takeovers and F20. The two take turns as first and second server, so half of the power cuts had the slow disk on the second one. In F8 both had the faster disk. `akuda-1` was only the client. A power cut is a reset of the server through its own kernel, without a shutdown and without writing anything out.
 
+The unit test `TestAutoMakesTheStandbyReady` was corrected after `198e1dd`, together with
+documents and demo scripts. No program changed, so the recordings on servers stay those of
+`198e1dd`. In F10 of Phase 11 the old server was started again by hand, with `gcloud`. One
+recording of power cuts was stopped by hand before its first result, and is not kept.
+
 Before that last group, both servers got all updates of Ubuntu and were restarted, see [the failed runs](README.md#runs-that-failed).
 
 ## Older runs

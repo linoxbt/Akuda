@@ -101,6 +101,7 @@ With the last build it was 5.58 s in [Phase 2](phase-11/phase2.txt), 2.23 s in [
 | The port over the internet | From `akuda-3` to `akuda-1`'s public address, through one firewall rule for that address and port. TLS 1.3 works, no TLS is refused, and an address that is not on Akuda's list gets no answer. The rule existed for 127 s, and the rules are as before. On virtax 0.1.23, not repeated | ✅ Pass | [output](phase-7/internet.txt) |
 | The database's port | A second server connects over the private network. When it is not on the list it gets no answer. No firewall rule was changed | ✅ Pass | [output](phase-11/port.txt) |
 | Unit tests | All packages, with vet and the race detector | ✅ Pass (unit test) | [output](phase-11/make-verify.txt) |
+| Unit tests on any network | All of them in a network without a way out, in one that refuses every connection and in one that never answers. The test of the standby that is made ready early, 20 times in each | ✅ Pass (unit test) | [all](phase-11/any-network.txt), [20 times](phase-11/standby-ready-20.txt) |
 | The fixes | 16 new tests of the commands, with a virtax and a bucket that are fakes, `make evidence` given bad results, and a search for known vulnerabilities: each fails before the fixes and passes after | ✅ Pass (unit test) | [output](phase-6/before-fixes.txt) |
 
 ## Benchmarks
@@ -220,6 +221,7 @@ In Phase 6, on 28 December:
 | Phase 11, [TLS](phase-11/earlier/tls-no-ssh.txt), [port](phase-11/earlier/port-no-ssh.txt), [F10](phase-11/earlier/f10-no-ssh.txt) | The new server that ran them had no ssh to the other one | It got a key |
 | Phase 11, F8, [part 1](phase-11/earlier/f8-part-1-object-left.txt) | One object was in the bucket before the test. **The test that deletes both servers had left it**, the record of the standby's machine, although it had reported that nothing was left | It was removed. F8 was run again on new servers |
 | Phase 11, power cuts, [first](phase-11/earlier/auto-falling-system-updates.txt), [second](phase-11/earlier/auto-cuts-1-system-updates.txt) | Ubuntu's automatic updates began on the new server and restarted virtax's worker 8 times, so a command of `akuda` got no answer. The database went on. The second run failed because of what the first had left | The updates were finished first. It is in the [limits](../docs/LIMITS.md) |
+| Phase 11, a unit test, [output](phase-11/earlier/standby-ready-refused.txt) | `TestAutoMakesTheStandbyReady` failed on two other computers. It counted on an address that never answers, and their networks refused for it, which counts as an answer. The recording repeats that on a network that refuses. Akuda itself was not involved | The test has a listener of its own that never answers |
 
 In Phase 10 one recording of the interrupted install was stopped by hand and not kept: it was
 downloading the installer from before the fixes, because the fixes had not been pushed yet.

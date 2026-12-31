@@ -20,7 +20,7 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev), for 
 
 *30 December 2026: Google Cloud deleted a server, disk and all, while a client was writing to its database. A new, empty server, set up with one line, had the database back, checked, 321 seconds after we ordered it.*
 
-**On this page:** [Scorecard](#scorecard) · [The proof](#the-proof-a-deleted-server-and-its-database-on-a-new-one) · [The problem](#the-problem) · [The hard part](#the-hard-part-a-copy-that-believes-it-is-the-original) · [What is new](#what-is-new) · [Who it is for](#who-it-is-for) · [Quick start](#quick-start) · [For AI agents](#for-ai-agents) · [Commands](#commands) · [How it works](#how-it-works) · [Zero-loss mode](#the-zero-loss-mode-a-second-server-that-confirms) · [Failure tests](#tested-by-breaking-it) · [Benchmarks](#benchmarks) · [What went wrong](#what-went-wrong-and-what-we-did) · [Security](#who-can-do-what) · [Limits](#limits) · [Check it yourself](#check-it-yourself)
+**On this page:** [Scorecard](#scorecard) · [The proof](#the-proof-a-deleted-server-and-its-database-on-a-new-one) · [The problem](#the-problem) · [The hard part](#the-hard-part-a-copy-that-believes-it-is-the-original) · [What Akuda joins together](#what-akuda-joins-together) · [Who it is for](#who-it-is-for) · [Quick start](#quick-start) · [For AI agents](#for-ai-agents) · [Commands](#commands) · [How it works](#how-it-works) · [Zero-loss mode](#the-zero-loss-mode-a-second-server-that-confirms) · [Failure tests](#tested-by-breaking-it) · [Benchmarks](#benchmarks) · [What went wrong](#what-went-wrong-and-what-we-did) · [Security](#who-can-do-what) · [Limits](#limits) · [Check it yourself](#check-it-yourself)
 
 ## Scorecard
 
@@ -134,9 +134,9 @@ The fork gets [`403 Forbidden`](evidence/phase-11/f2.txt#L75), even with its par
 
 ![The recorded output of F2: the fork's writes are refused with 403, and its parent is restored with 0 rows lost](docs/fork.svg)
 
-## What is new
+## What Akuda joins together
 
-Postgres archives its log, WAL-G packs it and R2 keeps it. Those parts are well known. New here is what joins them:
+Postgres archives its log, WAL-G packs it and R2 keeps it. Those parts are well known. Keeping a fork away from the original's backups is not something that only Akuda does, either. This is what Akuda puts together, and each part has its recordings:
 
 - **The platform decides who may write a backup.** virtax's own word for which machine is calling takes the place of a password or key, which a copied machine would have too.
 - **A fork of a live database that you can really use.** It has the data, a password and a port of its own, and no way to write to the original's archive.
@@ -269,6 +269,8 @@ An option, and **off unless you switch it on**. Without it, nothing changes.
 2. **A copy of the database sleeps there**, as a hibernated virtax machine. It wakes now and then to catch up.
 3. **The first server dies.** `akuda takeover shop` on the second one, or nothing at all with `--auto on`: the copy wakes, replays the last changes and is the database.
 4. **Clients find it by themselves.** Their connection line names both servers.
+
+The automatic takeover starts only when **nothing answers for the first server any more**. If the server lives and only its database has stopped, or a network device refuses connections in its place, type `akuda takeover`. [Why, and what it cost once](docs/LIMITS.md#the-zero-loss-mode).
 
 **Why two servers can never both confirm a write.** A takeover first makes sure, on the disk, that the receiver never answers the first server again. Only then does the copy wake up. The first server cannot confirm anything without that answer, whether it is dead, cut off or only slow. So a wrong guess costs a switch, and never a confirmed write.
 

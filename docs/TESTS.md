@@ -25,6 +25,7 @@ On a server that is set up as [INSTALL.md](INSTALL.md) says, after `. ~/akuda-en
 | F18 | Both servers are deleted, and the bucket is all that is left | [Pass](../evidence/phase-11/deleted-both.txt): 4.18 s lost, 0 holes | `test/zero-loss/deletions.sh FIRST SECOND both` |
 | F19 | A restart of Postgres, a short network break and a busy server, 10 times each. None may start a takeover | [Pass](../evidence/phase-11/alarms.txt) | `test/zero-loss/alarms.sh FIRST SECOND 10` |
 | F20 | After a takeover the old server becomes the second one, and the database moves back | [Pass](../evidence/phase-11/again.txt) | `test/zero-loss/again.sh FIRST SECOND` |
+| Falling asleep | What a client notices while the second server's copy falls asleep | [Measured](../evidence/phase-11/asleep.txt) | `test/zero-loss/asleep.sh FIRST SECOND` |
 | Broken rules | Ten safety rules are broken on purpose, one at a time | [Pass](../evidence/phase-11/broken-rules.txt) | `test/zero-loss/broken.py` |
 | Stolen bucket key | With the real key: delete and overwrite locked backups, and add false records and backups | [Pass](../evidence/phase-11/lock.txt), and [fails on the build before](../evidence/phase-7/lock-before.txt) | `test/virtax/lock.sh` |
 | Second copy | Everything of a database is deleted from the first bucket. Also alerts and `prune` | [Pass](../evidence/phase-11/copy.txt), and [fails on the build before](../evidence/phase-7/copy-before.txt) | `test/virtax/copy.sh` |
@@ -42,5 +43,7 @@ On a server that is set up as [INSTALL.md](INSTALL.md) says, after `. ~/akuda-en
 The install, reboot and agent tests run on another computer than SERVER, and the first two change it. F8 deletes a Google Cloud server and makes a new one. F10 needs a second server and somebody to start it again. The first lines of both scripts say what they expect. [How the evidence is recorded](../evidence/METHOD.md) is written down too.
 
 F11 to F20 need two servers with virtax and the same build of Akuda, and run on a third computer that can reach both over SSH and over the private network. They cut the power of a server or, in F17 and F18, delete a Google Cloud server, so use servers that hold nothing else. `test/zero-loss/lib.sh` says what they expect.
+
+**On any computer with Go:** `make verify` runs the unit tests, which need no network. `test/any-network.sh` runs them in three networks of their own: one without a way out, one where every address refuses, and one where nothing answers. [All pass](../evidence/phase-11/any-network.txt). It needs Linux and `sudo`.
 
 **On GitHub, without any server:** the workflow [fork test](../.github/workflows/) installs virtax on GitHub's own runner and runs F3 there. A runner has no R2 bucket, so a local S3 server stands in for it. That is weaker than the recorded runs, which all used real R2.
