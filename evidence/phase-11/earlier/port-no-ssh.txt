@@ -1,0 +1,105 @@
+test:         The database's port, from another server, with the zero-loss mode off
+command:      PATH=${PATH//:\/snap\/bin/} test/bench/port.sh akuda-3
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T03:23:07.885Z
+=== output, stdout and stderr
+      firewall rules: 
+Host key verification failed.
+      this server: 10.132.0.40. The other one, akuda-3: akuda-3, and it says it is 
+--- database port-26708-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create port-26708-shop --disk 5G --from akuda-3/32 --kit kit.json --kit-saved --json
+FAIL  akuda create: got '2', want '0'
+      invalid value "akuda-3/32" for flag -from: want a block of addresses, such as 203.0.113.7/32
+      Usage of create:
+        -cpus int
+          	 (default 1)
+        -disk size
+          	size of the data disk (default "20G")
+        -from CIDR
+          	let in callers from this CIDR. Can be given several times
+        -json
+          	print the result as JSON
+        -kit file
+          	file to write the recovery kit to (default "port-26708-shop.recovery.json")
+        -kit-saved
+          	say that you will keep a copy of the kit off this server, instead of being asked
+        -memory string
+          	 (default "1G")
+        -public
+          	let in everyone who gets through the server's firewall
+      error: usage:
+        akuda create NAME [--disk 20G] [--cpus 1] [--memory 1G] (--from CIDR... | --public) [--kit FILE] [--kit-saved] [--json]
+        akuda status NAME [--json]
+        akuda backup NAME [--json]
+        akuda fork NAME --name FORK (--from CIDR... | --public) [--cert FILE] [--json]
+        akuda drill NAME --kit FILE [--at TIME] [--from-copy] [--json]
+        akuda restore NAME (--latest | --at TIME) --kit FILE (--from CIDR... | --public) [--replace] [--name MACHINE] [--json]
+        akuda restore NAME (--latest | --at TIME) --kit FILE --dry-run [--json]
+        akuda restore ... [--from-copy] [--stored-before TIME]
+        akuda watch NAME --kit FILE --alert COMMAND [--every 1m] [--drill-every 24h]
+        akuda prune NAME --kit FILE --keep 7d [--copy] [--yes] [--json]
+        akuda lock-check [--json]
+        akuda zero-loss on NAME --receiver ADDRESS [--link FILE] [--wait 30m]
+        akuda zero-loss off NAME
+        akuda standby NAME --link FILE --kit FILE (--from CIDR... | --public) [--replace]
+            [--wake-every 6h] [--sleep-every 4h] [--wake-at 8]
+        akuda standby NAME --remove
+        akuda takeover NAME [--accept-loss] [--json]
+        akuda takeover NAME --auto on|off
+        akuda mcp [--kits FOLDER] [--allow-fork] [--allow-restore] [--from CIDR... | --public]
+      
+      TIME is like 2026-12-30T14:32:07+01:00. --from says who may connect to the
+      database's port, and can be given several times. --public lets in everyone who gets
+      through the server's firewall. A restore sets it anew, also on a port that exists.
+      --replace lets a restore stop the original, if it still runs on this server.
+      --from-copy reads the backups from the second bucket. --stored-before, with --at, leaves
+      out what the bucket got after that time, for when somebody else had the bucket's keys.
+      
+      watch runs until it is stopped, and runs COMMAND in a shell when the database is not
+      PROTECTED or a drill fails. prune only lists what it would delete, until you give --yes.
+      zero-loss makes each commit wait until a second server has it too. on and off are run on
+      the database's server, standby and takeover on the second one. takeover makes that the
+      database's server, for when the first is lost, and can be run again if it is interrupted.
+      With --auto on it happens by itself once the first server has not answered for 6 seconds.
+      lock-check tells whether a bucket lock keeps backups from being deleted.
+      mcp lets an AI agent look, back up and drill, over MCP on standard input and output. It
+      finds the kits in FOLDER, as NAME.recovery.json. Forks and restores need their flags.
+      
+      The bucket and its keys come from R2_ENDPOINT, R2_BUCKET, R2_KEY_ID and
+      R2_SECRET, and the gateway's URL, as machines reach it, from AKUDA_GATEWAY.
+      The second bucket, if there is one, comes from R2_COPY_BUCKET,
+      R2_COPY_KEY_ID, R2_COPY_SECRET and, if it is elsewhere, R2_COPY_ENDPOINT.
+      AKUDA_PG_DISK is the ID of the Postgres boot disk to copy, and vx finds the
+      cluster by VIRTAX_API and VIRTAX_API_KEY. AKUDA_PUBLIC_ADDRESS is the server's
+      address in connection strings and certificates, if callers use another one than virtax
+      knows.
+      
+      A connection string names a file NAME.crt, which create, restore and fork write. Clients
+      need a copy of it to check that they have reached the right database.
+removed: 0 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-31T03:23:08.719Z
+exit code:    1

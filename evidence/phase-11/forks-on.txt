@@ -1,0 +1,68 @@
+test:         F12: a zero-loss database is forked 20 times, with the guest service
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/forks.sh akuda-3 akuda-2 on 20
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T01:59:33.116Z
+=== output, stdout and stderr
+      fork  commits wait  its client's commit  waiting in it  its text at the receiver  the original's text there  confirmed meanwhile  longest wait
+         1         false            confirmed              0                         0                        yes                  431         0.8 s
+         2         false            confirmed              0                         0                        yes                  693         0.6 s
+         3         false            confirmed              0                         0                        yes                  778         0.5 s
+         4         false            confirmed              0                         0                        yes                  715         0.7 s
+         5         false            confirmed              0                         0                        yes                  713         0.5 s
+         6         false            confirmed              0                         0                        yes                  746         0.6 s
+         7         false            confirmed              0                         0                        yes                  595         0.6 s
+         8         false            confirmed              0                         0                        yes                  739         0.6 s
+         9         false            confirmed              0                         0                        yes                  769         0.6 s
+        10         false            confirmed              0                         0                        yes                  702         0.8 s
+        11         false            confirmed              0                         0                        yes                  669         0.5 s
+        12         false            confirmed              0                         0                        yes                  714         0.6 s
+        13         false            confirmed              0                         0                        yes                  757         0.6 s
+        14         false            confirmed              0                         0                        yes                  740         0.6 s
+        15         false            confirmed              0                         0                        yes                  658         0.6 s
+        16         false            confirmed              0                         0                        yes                  766         0.6 s
+        17         false            confirmed              0                         0                        yes                  716         0.5 s
+        18         false            confirmed              0                         0                        yes                  778         0.6 s
+        19         false            confirmed              0                         0                        yes                  688         0.8 s
+        20         false            confirmed              0                         0                        yes                  708         0.8 s
+--- at the end the second server takes over, and must have all that the original confirmed
+ok    akuda takeover: 0
+ok    the original's 20 confirmed texts, in the database on the second server: 20
+ok    texts of a fork in it: 0
+ok    verify: 0
+      newest confirmed   2026-12-31T02:04:23.379Z, 15548 rows
+      newest restored    2026-12-31T02:04:23.379Z, 15548 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+ok    holes: 0
+FORKS PASS
+=== end of output
+ended:        2026-12-31T02:04:25.934Z
+exit code:    0

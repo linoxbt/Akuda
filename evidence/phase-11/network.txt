@@ -1,30 +1,30 @@
 test:         F14: the network between the servers is cut while both run, then a takeover
 command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/outages.sh akuda-3 akuda-2 network
 directory:    the root of the repo
-commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
 server:       akuda-3
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
 server:       akuda-2
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
-started:      2026-12-31T01:26:50.830Z
+started:      2026-12-31T08:08:25.279Z
 === output, stdout and stderr
 ok    status on the first server: PROTECTED
   zero loss on, every confirmed commit is on the second server too
@@ -40,16 +40,16 @@ ok    akuda takeover: 0
 ok    writes are confirmed again, by the second server: yes
       after 0.5 s
 --- the network is back
-      tries to write to the first server, from before the takeover until 12 s after the network was back: 31
+      tries to write to the first server, from before the takeover until 12 s after the network was back: 30
 ok    confirmed by the first server: 0
       what became of them (124 is no answer in 4 s):
-           30 1 ERROR:  cannot execute INSERT in a read-only transaction 
+           29 1 ERROR:  cannot execute INSERT in a read-only transaction 
             1 124 
 ok    status on the second server: PROTECTED
-  at risk   5.3 s of writes
+  at risk   5.5 s of writes
 ok    verify: 0
-      newest confirmed   2026-12-31T01:27:57.410Z, 1630 rows
-      newest restored    2026-12-31T01:27:57.410Z, 1630 rows
+      newest confirmed   2026-12-31T08:09:31.630Z, 1635 rows
+      newest restored    2026-12-31T08:09:31.630Z, 1635 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -60,5 +60,5 @@ ok    confirmed rows lost: 0
 ok    holes: 0
 OUTAGE PASS
 === end of output
-ended:        2026-12-31T01:27:59.852Z
+ended:        2026-12-31T08:09:34.427Z
 exit code:    0

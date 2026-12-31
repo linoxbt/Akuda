@@ -1,0 +1,44 @@
+test:         F11: power cuts with the automatic takeover, nobody types a command, part 1
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/cuts.sh akuda-3 akuda-2 13 auto
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T06:01:59.383Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+error: there is a database with this name: zl-cut-1 is db_01MB5B0B485ZF51MXYZM0DD9W2
+FAIL  akuda create zl-cut-1: got 1, want 0
+--- all rounds
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp.xddCvlQOCv/all'
+awk: fatal: cannot open file `/tmp/tmp.xddCvlQOCv/all' for reading: No such file or directory
+FAIL  the first new write came within 15 s of the cut, in every round: got , want yes
+test/zero-loss/cuts.sh: line 107: /tmp/tmp.xddCvlQOCv/all: No such file or directory
+FAIL  rounds: got , want 13
+POWER CUTS FAIL
+=== end of output
+ended:        2026-12-31T06:02:00.459Z
+exit code:    1

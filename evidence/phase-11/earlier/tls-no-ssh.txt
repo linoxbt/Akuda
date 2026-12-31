@@ -1,0 +1,33 @@
+test:         TLS from another server, with the zero-loss mode off
+command:      test/virtax/tls.sh akuda-3
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T03:23:05.254Z
+=== output, stdout and stderr
+Host key verification failed.
+removed: 0 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-31T03:23:06.100Z
+exit code:    255

@@ -1,37 +1,37 @@
 test:         F20: after a takeover the old server becomes the second one, and the database moves back
 command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/again.sh akuda-3 akuda-2
 directory:    the root of the repo
-commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
 server:       akuda-3
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
 server:       akuda-2
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
-started:      2026-12-31T01:29:15.802Z
+started:      2026-12-31T08:10:48.285Z
 === output, stdout and stderr
 $ akuda takeover zl-again     (on akuda-2, while akuda-3 still runs)
 ok    akuda takeover: 0
 ok    writes are confirmed, by akuda-2: yes
 ok    status on akuda-2: PROTECTED
 --- akuda-3 becomes the second server
-$ akuda zero-loss on zl-again --receiver 10.132.0.32 --link zl-again.link.json     (on akuda-2)
+$ akuda zero-loss on zl-again --receiver 10.132.0.44 --link zl-again.link.json     (on akuda-2)
 $ akuda standby zl-again --link zl-again.link.json --kit zl-again.kit.json --from 10.132.0.2/32 --replace     (on akuda-3)
 ok    akuda standby --replace: 0
 ok    akuda zero-loss on: 0
@@ -43,8 +43,8 @@ $ akuda takeover zl-again     (on akuda-3)
 ok    akuda takeover: 0
 ok    writes are confirmed, by akuda-3: yes
 ok    verify, over both takeovers: 0
-      newest confirmed   2026-12-31T01:30:41.960Z, 2737 rows
-      newest restored    2026-12-31T01:30:41.960Z, 2737 rows
+      newest confirmed   2026-12-31T08:12:19.162Z, 3005 rows
+      newest restored    2026-12-31T08:12:19.162Z, 3005 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -55,5 +55,5 @@ ok    confirmed rows lost: 0
 ok    holes: 0
 AGAIN PASS
 === end of output
-ended:        2026-12-31T01:31:11.824Z
+ended:        2026-12-31T08:12:49.427Z
 exit code:    0

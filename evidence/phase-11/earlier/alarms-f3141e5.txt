@@ -1,0 +1,73 @@
+test:         F19: what must not start an automatic takeover, 10 times each
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/alarms.sh akuda-2 akuda-3 10
+directory:    the root of the repo
+commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T00:25:34.687Z
+=== output, stdout and stderr
+$ akuda takeover zl-alarm --auto on, on the second server
+this server takes zl-alarm over by itself once the first server has not answered for 6 s. Before you restart that one: akuda takeover zl-alarm --auto off
+ok    akuda takeover --auto on: 0
+--- Postgres and its machine are stopped and started, 10 times
+      the longest wait for a commit in each: 4.1 4.6 4.7 5.1 4.1 4.3 4.3 4.1 4.1 4.9 s
+ok    Postgres and its machine are stopped and started: times without a takeover: 10
+--- the network between the servers is away for 4 s, 10 times
+      the longest wait for a commit in each: 6.9 6.8 6.8 6.7 6.9 6.8 6.8 6.0 6.9 6.7 s
+ok    the network between the servers is away for 4 s: times without a takeover: 10
+--- the server is busy, 10 times
+      the longest wait for a commit in each: 0.4 0.4 0.4 0.2 0.7 0.9 2.5 2.9 0.7 3.0 s
+ok    the server is busy: times without a takeover: 10
+      load of the first server after 15 s, with 4 CPUs: 5.09 8.96 11.12 11.91 12.74 13.35 12.75 13.01 13.44 13.21
+      what the watcher said:
+      watching the first server of zl-alarm, 10.132.0.35
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.35 has not answered for 2.0 s, so the standby is made ready
+ok    verify: 0
+      newest confirmed   2026-12-31T00:36:38.066Z, 27518 rows
+      newest restored    2026-12-31T00:36:38.066Z, 27518 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+--- it is still able to: the first server's power goes
+ok    the second server takes over by itself: yes
+      a new write is confirmed 10.1 s after the cut
+ok    that is less than 15 s: yes
+ok    verify: 0
+ok    confirmed rows lost: 0
+FALSE ALARMS PASS
+=== end of output
+ended:        2026-12-31T00:37:47.492Z
+exit code:    0

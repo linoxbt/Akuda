@@ -16,7 +16,8 @@ Everything we know that Akuda does not do, does badly, or has not been tested fo
 - **A server holds only as many databases as fit in its memory.** virtax 0.1.27 promises the server's memory once, and 0.1.23 promised it twice. A fork, a drill and a restore each need room for a machine of the same size, so leave some free. When there is none, Akuda [says so and makes nothing](../evidence/phase-10/memory.txt).
 - **The one-line install is for an empty server.** It stops if virtax is there already, and it has no way to update or remove Akuda. It was tried on Ubuntu 26.04 only.
 - **An AI agent with `--allow-fork` can read the data.** The fork's connection line is in a private file on the server and not in the answer, but an agent that may also read files there can use it. The tools run with the rights of the SSH user, so [no tool deletes anything](../evidence/phase-10/agent.txt), but an agent with a shell on the server needs no tool.
-- **It is recovery, not high availability.** The database is down until the restore ends.
+- **Ubuntu's automatic updates restart virtax's worker.** On a new server they did it 8 times within minutes. The database went on, and its archive too, but `akuda` commands [failed for about a minute](../evidence/phase-11/earlier/auto-falling-system-updates.txt). Run `sudo unattended-upgrade` once before you create a database, and run a command that failed again.
+- **It is recovery, not high availability.** The database is down until the restore ends. The [zero-loss mode](#the-zero-loss-mode) shortens that to seconds, at a price.
 - **Lose the kit and the server, and the backups are unreadable.** Nobody can make the key again, so keep a copy off the server.
 - **Akuda sees only its own server.** It refuses to restore beside an original that runs there, and cannot see one on another server. An old server that comes back runs its old database. Its backups are kept apart, but a client that still connects there writes to the old copy, and `akuda status` there says LAGGING. Two servers can also each create a database with the same name at the same moment. Commands that take only a name then refuse to work.
 - **TLS certificates cannot be renewed.** Every connection from the network is encrypted, clients check that they reached the right database, and anything else is [refused](../evidence/phase-7/tls.txt). A certificate lasts 10 years, and only a restore makes a new one. Whoever has the recovery kit can sign for the database. The passwords are as safe as the place where you keep the connection line.
@@ -35,6 +36,27 @@ Everything we know that Akuda does not do, does badly, or has not been tested fo
 - **Some waits have no end**: for a recovery, for a first backup, and in the guest service for a scheduled backup that hangs, which holds up all later ones.
 - **Postgres has fixed settings.** `shared_buffers` stays at 128 MB, whatever `--memory` says. The WAL interval of 10 seconds and the backup interval of 6 hours have no option. `akuda status` shows some problems of the guest service only with `--json`.
 - **The unit tests cover the commands and the rules, and little of the rest.** The gateway program and the guest service have none, and GitHub's checks run no test on virtax. Most of what this page claims rests on the recorded runs.
+
+## The zero-loss mode
+
+It is off unless you switch it on, and then these come with it:
+
+- **Writes are slower.** Each commit waits until a second server has it on its disk too: 2.8 ms in place of 0.7 for one commit, and 380 in place of 496 `pgbench` transactions a second, see [the price](../RESULTS.md#what-the-zero-loss-mode-costs).
+- **Writes stop when the second server or its receiver is down**, or its disk is full. Nothing is confirmed falsely, and `akuda status` says why. `akuda zero-loss off` releases them.
+- **A cancelled commit can be saved on the first server without being on the second one.** Postgres then answers with a warning. Such a commit is not confirmed, and a takeover can lose it.
+- **A client can leave the mode for itself**, with `synchronous_commit`. Its commits are then not covered.
+- **After a restart, the old server can show writes that were never confirmed.** After a takeover it accepts no new ones from clients.
+- **The second server can read the data.** It holds the received changes, the copy and the recovery kit's key. Protect it like the first.
+- **If both servers are lost at once, the bucket is left**, with seconds lost: [4.18 s](../evidence/phase-11/deleted-both.txt) in our test.
+- **After a takeover the mode is off** until you give the database another second server. Until the first new backup is done, some seconds, it cannot be restored from the bucket either.
+- **The automatic takeover sees only whether the server answers.** If Postgres hangs on a server that still answers, it does nothing: use `akuda takeover`. A server that shuts down slowly also answers for a while. In [one deletion](../evidence/phase-11/deleted-load.txt) clients waited 98.8 s because of that.
+- **A slow disk on the second server makes a takeover slower.** With a 500 GB `pd-standard` disk there, the first new write came up to [14.7 s](../evidence/phase-11/earlier/auto-cuts-1-f3141e5.txt) after the cut by itself, and up to [12.7 s](../evidence/phase-11/earlier/cuts-1-f3141e5.txt) after the command. Give it an SSD.
+- **After a false alarm the copy stays awake** for up to 4 hours, and takes its memory meanwhile. A copy that is stopped while it falls asleep reads the log again from its last checkpoint. How long that takes after very heavy writes was not measured.
+- **It can guess wrong.** If only the network between the two servers is away for 6 seconds, it takes over although the first one lives. That costs a switch, and no confirmed write. Switch it off before you restart the first server.
+- **It needs the bucket to decide.** If the second server cannot reach the bucket, no takeover begins.
+- **Whoever has the bucket's key can mislead a takeover.** The note that commits wait is in the database's record there. A false one is refused or warned about, but it can hold up a takeover.
+- **A sleeping copy costs storage.** Each sleep keeps about 0.26 GiB of virtax's pool until the copy is removed. It sleeps at most 6 times a day, and stays awake once less than 35% of the pool is free.
+- **Tried only with two servers in one Google Cloud zone**, and databases of 1 CPU and 1 GB of memory. Farther apart, every commit takes longer.
 
 **Not proven yet:** databases over 5 GB, a disk that runs full, and servers other than Google Cloud `n2-standard-4`.
 

@@ -20,10 +20,12 @@ restore beside a running original first stops it.
 | Question | Answer |
 | --- | --- |
 | How long does a restore take? | **55 s** for 1 GB and **2 min 30 s** for 5 GB, with every row compared afterwards. The target was under 5 minutes for 1 GB |
-| What is lost when a server dies? | **8.1 s** of writes at most, in 19 runs with small rows. **69 s during a bulk load**, see below |
+| What is lost when a server dies? | **8.1 s** of writes at most, in 23 runs with small rows. **69 s during a bulk load**, see below |
 | What does archiving cost? | About **6%** of `pgbench` throughput, but the runs overlap |
 | How long does a fork take? | **10 to 22 s**, by load |
 | How long does its parent wait? | Its longest commit took **0.3 s** under light load, **0.5 s** (1.2 s at worst) under `pgbench`, and **6 s** (11 s at worst) during a bulk load, where it was already 5 s without a fork |
+| What does the zero-loss mode cost? | One commit takes **2.83 ms** in place of 0.68, and `pgbench` does **23% less**. It is off unless you want it |
+| How long is the database away when the first server dies? | With that mode, **9.8 s** in the middle and **12.2 s** at worst, and no confirmed write is lost |
 | What does it store? | About **80 MB of WAL an hour** at 50 `pgbench` transactions a second, and nothing for an idle database |
 
 ## The slow results
@@ -237,6 +239,48 @@ commits in any run is in brackets.
   ends a segment every 10 s, and writes 68 MB to its disks each time instead of 18 MB, about
   435 GB a day more. Akuda does not support them: `akuda backup` fails, and the search for
   gaps counts 16 MB segments.
+
+## What the zero-loss mode costs
+
+With the [zero-loss mode](docs/INSTALL.md#the-zero-loss-mode) a commit is confirmed only when a
+second server has it on its disk. [Three runs of each](evidence/phase-11/price.txt), in turns, on virtax 0.1.27. The
+client was a third computer. Medians, with the range in brackets:
+
+| | Mode off | Mode on |
+| --- | --- | --- |
+| One client, one row in each commit | 0.68 ms (0.65 to 0.73) | **2.83 ms** (2.78 to 3.21) |
+| The same, 99% are under | 1.51 ms (1.47 to 2.48) | **4.74 ms** (4.23 to 5.52) |
+| `pgbench`, 8 clients | 496 a second (495 to 496) | **380** (350 to 415), 23% less |
+| `pgbench`, average time of a transaction | 16.1 ms (16.1 to 16.2) | **21.1 ms** (19.3 to 22.8) |
+
+**So a client that writes one row after the other gets about a quarter as many done.** The second
+server had a slow disk, 500 GB `pd-standard`. A faster one may cost less, and we did not measure it.
+
+**What it gives.** The first server's power was cut under a writing client. All times in seconds:
+
+| From | Cuts | Median | Worst | Confirmed writes lost |
+| --- | --- | --- | --- | --- |
+| The cut, and nobody types anything, [1](evidence/phase-11/auto-cuts-1.txt), [2](evidence/phase-11/auto-cuts-2.txt) | 25 | **9.8** | **12.2** | 0 of 13,762 |
+| The command, [1](evidence/phase-11/cuts-1.txt), [2](evidence/phase-11/cuts-2.txt) | 25 | **5.7** | **10.7** | 0 of 16,897 |
+| The cut, in those same 25 | | 9.7 | 14.8 | |
+| The cut, while the copy sleeps and 7 pieces of the log wait, by itself, [output](evidence/phase-11/auto-slept.txt) | 4 | 10.4 | 10.7 | 0 of 18,217 |
+| The cut, while the copy falls asleep, by itself, [output](evidence/phase-11/auto-falling.txt) | 4 | 10.8 | 12.2 | 0 of 948 |
+
+- **The same tests one commit earlier**, with the same programs, had worse times and no loss either:
+  up to [14.7 s](evidence/phase-11/earlier/auto-cuts-1-f3141e5.txt) from the cut by itself, and up to
+  [12.7 s](evidence/phase-11/earlier/cuts-1-f3141e5.txt) from the command, which was 16.7 s from the cut.
+- **6 of those seconds are waiting on purpose.** The second server acts only after 6 s of silence, so
+  that a restart of Postgres or a short network break does not set it off.
+- **The times come in steps of about 2.4 s**, because our client tries the dead server first in each
+  round and gives it 2 s.
+- **The slowest ones had the slow disk on the second server.** With the faster one, `pd-balanced`,
+  the first new write came in under 10 s in all of those 25 cuts by itself.
+- **A server that is deleted dies slowly.** Google Cloud shuts it down first, and it went on
+  confirming for about 35 s after the order. In [the 5 GB load](evidence/phase-11/deleted-load.txt#L65) it
+  then still answered a ping while its database had stopped. Clients waited **98.8 s**, because the
+  second server takes over only from a server that is silent. Nothing confirmed was lost.
+- **A sleeping copy costs storage.** Each sleep kept [about 0.26 GiB](evidence/phase-11/pool.txt) of virtax's
+  pool, and 1,000 sleeps of [a machine that writes nothing](evidence/phase-11/wakes.txt) had no failure.
 
 ## Not measured
 

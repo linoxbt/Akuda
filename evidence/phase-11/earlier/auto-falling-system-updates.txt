@@ -1,0 +1,48 @@
+test:         F11: power cuts while the standby goes to sleep, with the automatic takeover
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql SLEPT=falling test/zero-loss/cuts.sh akuda-3 akuda-2 4 auto
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T06:01:12.839Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+The link is in /home/g0xlinofx/zl-cut-1.link.json. It holds a password that lets the second server read all data.
+Copy it and the recovery kit to 10.132.0.43, and run there:
+  akuda standby zl-cut-1 --link FILE --kit KIT --from CIDR
+Port 30824 is open only to 10.132.0.43. Commits do not wait yet. Waiting for the second server, up to 6m0s
+error: vx machine exec mch_310095b32c5a83d40812: exit status 125: {"failure":"unavailable","machine":"mch_310095b32c5a83d40812","reason":"the machine's worker, or init in the machine, does not answer"}
+FAIL  akuda zero-loss on zl-cut-1: got 1, want 0
+--- all rounds
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp.5O4WVI14U7/all'
+awk: fatal: cannot open file `/tmp/tmp.5O4WVI14U7/all' for reading: No such file or directory
+FAIL  the first new write came within 15 s of the cut, in every round: got , want yes
+test/zero-loss/cuts.sh: line 107: /tmp/tmp.5O4WVI14U7/all: No such file or directory
+FAIL  rounds: got , want 4
+POWER CUTS FAIL
+=== end of output
+ended:        2026-12-31T06:01:53.953Z
+exit code:    1

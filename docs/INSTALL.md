@@ -109,4 +109,46 @@ The second command has `--replace` because after the first one `shop` runs on th
 - **Keep a second copy.** Make another bucket with a key of its own, and use the two lines for it in [deploy/cluster.toml.example](../deploy/cluster.toml.example). `akuda status` says whether the copy is complete.
 - **Get alerts.** [deploy/akuda-watch.service](../deploy/akuda-watch.service) runs `akuda watch`. Run it on another server than the database's: a dead server alerts nobody.
 
+## The zero-loss mode
+
+An option, and off unless you switch it on. A second server then confirms every commit before your client hears of it, so a write that was confirmed is not lost with the first server. The price: writes are slower, and they **stop while the second server is away**. Read [its limits](LIMITS.md#the-zero-loss-mode) first.
+
+You need a second server, set up with steps 1 to 4 and the same bucket, and a private network between the two. Nothing has to be reachable from the internet. `A` and `B` are their private addresses.
+
+**On the second server**, once:
+
+```bash
+sudo apt-get install -y postgresql-client-18      # for pg_receivewal
+```
+
+**On the first server**, where `shop` runs. The command waits until the second server is ready, so leave it running:
+
+```bash
+bin/akuda zero-loss on shop --receiver $B --link shop.link.json
+```
+
+Copy `shop.link.json` and the recovery kit to the second server. The link file holds a password: delete it when you are done. **Then on the second server:**
+
+```bash
+bin/akuda standby shop --link shop.link.json --kit shop.recovery.json --from 203.0.113.7/32
+```
+
+It prints **one connection line with both servers in it**. Give clients that line: they use whichever server accepts writes, and `shop.crt` stays the same.
+
+**When the first server is gone**, on the second one:
+
+```bash
+bin/akuda takeover shop
+```
+
+**Or let it take over by itself:**
+
+```bash
+bin/akuda takeover shop --auto on      # and --auto off before you restart the first server
+```
+
+It acts once the first server has answered nothing for 6 seconds, no ping and no connection. A restart of Postgres does not set it off, but a restart of the whole server does.
+
+`akuda status shop` says on both servers how the mode is, and `akuda watch` raises an alert when it is not well. After a takeover the mode is off. Set up another second server, and switch it on again.
+
 [.env.example](../.env.example) lists every setting that `akuda` reads.

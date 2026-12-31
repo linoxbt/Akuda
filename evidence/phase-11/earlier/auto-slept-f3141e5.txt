@@ -1,0 +1,61 @@
+test:         F11: power cuts at the worst moment, while the standby sleeps and 7 WAL segments wait for it
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql SLEPT=7 test/zero-loss/cuts.sh akuda-3 akuda-2 4 auto
+directory:    the root of the repo
+commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T00:14:44.921Z
+=== output, stdout and stderr
+      nobody types a command here, so its column counts from the cut
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+      watching the first server of zl-cut-1, 10.132.0.32
+      10.132.0.32 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.32 has not answered for 6.0 s, to 24 probes. Taking zl-cut-1 over
+      from now on this server confirms nothing for the old one. The last WAL is in 00000001000000000000000E
+      the standby has everything up to 0/E003220, and is promoted
+      zl-cut-1 runs on this server now: machine mch_106565f1dec493a406b7, lineage lin_01MB4Q6AZFM3NFR3TGNREG88WD
+      it has all WAL that was received, up to 0/E003220
+      2.2 s: checked at 0.3, old server shut out at 0.7, awake at 0.7, replayed at 1.2, promoted at 1.6, recorded at 2.2
+      callers:     10.132.0.2/32
+      connection:  postgres://app@10.132.0.32:30034,10.132.0.35:32330/app?sslmode=verify-full&sslrootcert=zl-cut-1.crt&target_session_attrs=read-write&connect_timeout=2
+      The password is the one it had.
+      The database answers. Taking its first base backup: until that is done, it cannot be restored from the bucket
+      first base backup: done in 3.7 s
+      The zero-loss mode is off until this database has a second server again
+      client: exit 1 ERROR:  cannot execute INSERT in a read-only transaction
+      superuser: exit 124 
+          1  akuda-3        4634          0      0                         10.4                    10.4              2.2                    0
+          2  akuda-2        4839          0      0                         10.4                    10.4              2.4                    0
+          3  akuda-3        4486          0      0                         10.4                    10.4              2.3                    0
+          4  akuda-2        4749          0      0                         10.3                    10.3              2.3                    0
+--- all rounds
+power cuts                                  4
+confirmed writes                            18708
+confirmed writes lost                       0
+holes                                       0
+from the cut to the first new write         median 10.4 s, worst 10.4 s
+akuda takeover itself                       median 2.3 s, worst 2.4 s
+POWER CUTS PASS
+=== end of output
+ended:        2026-12-31T00:25:31.492Z
+exit code:    0

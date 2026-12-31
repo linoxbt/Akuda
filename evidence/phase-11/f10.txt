@@ -1,0 +1,119 @@
+test:         F10: a server dies, another restores, and the old one comes back, with the zero-loss mode off
+command:      F10_SERVER=akuda-3 test/failure/f10.sh
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T03:26:25.400Z
+=== output, stdout and stderr
+--- two servers, each with its own virtax cluster and gateway
+ok    the old server runs the same build: b93c5bd38b37d0a4 dda2c33a37b4f9e5 6744fc1b24c142dc be17b22e0aa0f768
+      old server: Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, vx 0.1.27, ens4 UP 10.132.0.39/32 metric 100
+      this server: Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, vx 0.1.27, ens4 UP 10.132.0.40/32 metric 100
+--- the database, on the old server
+$ akuda create f10-6313-shop --disk 5G --from 10.132.0.39/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB524YSQK6SS0P8BVC2D155Q, machine mch_90297f142e69973a9b42, lineage lin_01MB524Z056BR7SKG9TPHD0A7W, 10.2 s
+ok    a segment is archived: yes
+--- the old server loses its power, while the writer writes
+ok    it is gone from the network: yes
+ok    rows confirmed after that: 0
+ok    the writer stops when asked: 0
+--- its database is restored on this server
+ok    akuda restore --latest: 0
+      $ akuda restore f10-6313-shop --kit kit.json --name f10-6313-latest --from 10.132.0.40/32 --latest
+      lin_01MB524Z056BR7SKG9TPHD0A7W can be restored to 2026-12-31T03:26:37Z to 2026-12-31T03:26:56Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000007
+      Akuda sees only this server, not originals on other servers. If f10-6313-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_c985a109202b197fb8d7 will own lin_01MB5267ES9RXEA4EGFRB4ZTCJ
+      recovery has ended after 17 s, verifying
+      verified, taking the first base backup into lin_01MB5267ES9RXEA4EGFRB4ZTCJ
+      restored f10-6313-shop on machine mch_c985a109202b197fb8d7, lineage lin_01MB5267ES9RXEA4EGFRB4ZTCJ
+      last commit: 2026-12-31T03:26:56.429228Z
+      recovery 17.3 s, verification 0.6 s, first backup 2.8 s, total 21.3 s
+      callers:     10.132.0.40/32
+      connection:  postgres://app@10.132.0.40:32729/app?sslmode=verify-full&sslrootcert=f10-6313-shop.crt, with the password it had
+      certificate: clients go on with the root certificate they have. It is in /tmp/tmp.o16zTG2kiy/f10-6313-shop.crt too
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-31T03:26:58.659Z, 2899 rows
+      newest restored    2026-12-31T03:26:56.429Z, 2579 rows
+      rows lost          320
+      seconds lost       2.23
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    holes: 0
+ok    seconds lost, at most 15: yes
+ok    a new lineage: yes
+ok    the old server is still off: yes
+--- START THE OLD SERVER NOW. Waiting for it, up to 24 hours
+--- the old server comes back
+ok    it has booted again: yes
+      it answers at 2026-12-31T03:36:17.961050Z, up since 2026-12-31 03:35:53 UTC
+ok    its gateway runs again, with nobody's help: yes
+      the old machine runs again by itself
+ok    its Postgres runs with its rows: yes
+ok    it is the old machine, and not a copy: archiving is on: on
+ok    it archives a new segment: yes
+      new objects in the old lineage: 1
+ok    objects of the old lineage that are gone or differ: 0
+--- it tries to write to the new lineage
+ok    a direct PUT of a new object: HTTP/1.1 403 Forbidden
+ok    a direct PUT over an existing object: HTTP/1.1 403 Forbidden
+--- the new database goes on meanwhile
+ok    it archives a new segment: yes
+      new objects in the new lineage: 2
+--- who wrote where, by the logs of both gateways
+      requests in the old server's log since it came back: 5
+ok    lineages that the old server's gateway let anyone write to: lin_01MB524Z056BR7SKG9TPHD0A7W
+ok    refusals to the old machine: 2
+ok    machines that wrote to the new lineage: mch_c985a109202b197fb8d7
+ok    objects of the new lineage that are gone or differ: 0
+ok    the record names the new lineage, and this server's port leads to the new machine: lin_01MB5267ES9RXEA4EGFRB4ZTCJ mch_c985a109202b197fb8d7
+ok    the new database still has every restored row: 0
+      akuda status, on the old server:
+      f10-6313-shop: LAGGING
+        reason    its machine does not run, so writes that were not archived may be lost
+        at risk   not known
+        window    2026-12-31T03:27:29Z to 2026-12-31T03:36:25Z
+        backups   1, the last finished at 2026-12-31T03:27:28Z
+        machine   mch_c985a109202b197fb8d7, not running
+        lineage   lin_01MB5267ES9RXEA4EGFRB4ZTCJ
+        port      10.132.0.39:30785, to mch_90297f142e69973a9b42, open to 10.132.0.39/32
+      akuda status, on this server:
+      f10-6313-shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    2026-12-31T03:27:29Z to 2026-12-31T03:36:25Z
+        backups   1, the last finished at 2026-12-31T03:27:28Z
+        machine   mch_c985a109202b197fb8d7, running
+        lineage   lin_01MB5267ES9RXEA4EGFRB4ZTCJ
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.40:32729, to mch_c985a109202b197fb8d7, open to 10.132.0.40/32
+F10 PASS
+left on the old server: 0
+removed: 34 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-31T03:36:31.200Z
+exit code:    0

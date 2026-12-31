@@ -10,6 +10,9 @@
 | `akuda watch NAME --kit FILE --alert COMMAND` | Runs until you stop it. Does a drill every day, and runs your command when the database is not PROTECTED, when a drill fails, and when it is well again |
 | `akuda prune NAME --kit FILE --keep 7d` | Lists the backups that no restore within the last 7 days needs, and deletes them with `--yes` |
 | `akuda mcp` | Tools for an AI agent, over MCP on standard input and output. `--allow-fork` and `--allow-restore` add those two. It has no tool that deletes, stops or shows a key |
+| `akuda zero-loss on NAME --receiver ADDRESS` | Makes every commit wait until a second server has it too. `off` ends that and releases what waits. An option, see [the zero-loss mode](INSTALL.md#the-zero-loss-mode) |
+| `akuda standby NAME --link FILE --kit FILE` | On the second server: receives every change, and keeps a sleeping copy of the database. `--remove` takes it away |
+| `akuda takeover NAME` | On the second server: shuts the first one out, and makes the copy the database. `--auto on` lets the second server do it by itself once the first one is gone |
 | `akuda lock-check` | Tries to delete a small new object among the backups, to show whether the bucket's lock works |
 | `akuda restore NAME --latest` or `--at TIME` | The database again, on a new machine. `--replace` stops an original that still runs on this server. `--dry-run` only says what would be restored |
 

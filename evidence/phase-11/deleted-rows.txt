@@ -1,0 +1,69 @@
+test:         F17: the first server is deleted while a client writes, and the second one takes over by itself
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql BENCH=~/p10/bin/walbench test/zero-loss/deletions.sh akuda-3 akuda-2 rows auto
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T02:26:31.243Z
+=== output, stdout and stderr
+      akuda-3 and akuda-2: Akuda 198e1dd and 198e1dd
+ok    zl-del-rows is on akuda-3, its standby on akuda-2, and commits wait for akuda-2
+$ akuda takeover zl-del-rows --auto on     (on akuda-2)
+this server takes zl-del-rows over by itself once the first server has not answered for 6 s. Before you restart that one: akuda takeover zl-del-rows --auto off
+ok    akuda takeover --auto on: 0
+$ gcloud compute instances delete akuda-3 --zone europe-west1-b --delete-disks=all --quiet     (246 small rows so far)
+      watching the first server of zl-del-rows, 10.132.0.32
+      10.132.0.32 has not answered for 2.0 s, so the standby is made ready
+      10.132.0.32 has not answered for 6.0 s, to 23 probes. Taking zl-del-rows over
+      from now on this server confirms nothing for the old one. The last WAL is in 00000001000000000000000B
+      the standby has everything up to 0/B01ED48, and is promoted
+      zl-del-rows runs on this server now: machine mch_918a8cea9080769e286e, lineage lin_01MB4YQN95GY9NCEBFF4PR6908
+      it has all WAL that was received, up to 0/B01ED48
+      2.3 s: checked at 0.3, old server shut out at 0.7, awake at 0.7, replayed at 1.3, promoted at 1.7, recorded at 2.3
+      callers:     10.132.0.2/32
+      connection:  postgres://app@10.132.0.32:31614,10.132.0.35:30367/app?sslmode=verify-full&sslrootcert=zl-del-rows.crt&target_session_attrs=read-write&connect_timeout=2
+      The password is the one it had.
+      The database answers. Taking its first base backup: until that is done, it cannot be restored from the bucket
+      first base backup: done in 4.5 s
+      The zero-loss mode is off until this database has a second server again
+ok    verify: 0
+      newest confirmed   2026-12-31T02:28:07.820Z, 3389 rows
+      newest restored    2026-12-31T02:28:07.820Z, 3389 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    confirmed rows lost: 0
+ok    holes: 0
+ok    commits waited at the end of the WAL: true
+      the old server went on confirming for 35.4 s after the order to delete it
+      akuda takeover took 2.3 s, and the first new write was confirmed 7.6 s after the server fell silent, 9.7 s after the last old one
+      Deleted [https://www.googleapis.com/compute/v1/projects/[removed]/zones/europe-west1-b/instances/akuda-3].
+ok    servers and disks named akuda-3: 0 0
+ok    left in the bucket of zl-del-rows: 0
+DELETION PASS
+=== end of output
+ended:        2026-12-31T02:28:16.824Z
+exit code:    0

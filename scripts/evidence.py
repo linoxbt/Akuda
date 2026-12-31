@@ -37,7 +37,7 @@ def commit_ok(old):
 
 outputs = sorted(Path("evidence").glob("phase-*/*.txt"))
 passed, dates = {}, set()
-checked = holes = changed = refused = 0
+checked = holes = changed = refused = cuts = confirmed = 0
 for path in outputs:
     text = path.read_text()
     head, _, rest = text.partition("=== output, stdout and stderr\n")
@@ -49,6 +49,13 @@ for path in outputs:
     dates.add(re.search(r"^started: +(\S{10})", head, re.M)[1])
     if "rehearsal" in path.name: continue
     for test in re.findall(r"^(F\d+) PASS$", body, re.M): passed[test] = path
+    # F11 to F20 have the number in their name, and end with "POWER CUTS PASS" and the like.
+    named = re.search(r"^test: +(F1[1-9]|F20): ", head, re.M)
+    if named and re.search(r"^[A-Z ]+ PASS$", body, re.M): passed[named[1]] = path
+    # Power cuts of the zero-loss mode. Each was compared with the writer's log too.
+    for n, writes, lost, gaps in re.findall(r"^power cuts +(\d+)\nconfirmed writes +(\d+)\nconfirmed writes lost +(\d+)\nholes +(\d+)$", body, re.M):
+        cuts += int(n); confirmed += int(writes)
+        if int(lost) or int(gaps): bad.append(f"{path}: {lost} confirmed writes are lost, and there are {gaps} holes")
     # A complete result of the verifier. One that refuses a database prints less.
     for result in re.findall(r"rows lost +\d+\n(?:.*\n)*? *result +ok", body):
         checked += 1
@@ -57,16 +64,17 @@ for path in outputs:
 if holes or changed: bad.append(f"a restored database has {holes} holes and {changed} changed rows")
 earlier = list(Path("evidence").glob("phase-*/earlier/*.txt"))
 tests = sorted(passed, key=lambda t: int(t[1:]))
-if tests != [f"F{n}" for n in range(1, 11)]: bad.append(f"not all of F1 to F10 have passed: {' '.join(tests)}")
+if tests != [f"F{n}" for n in range(1, 21)]: bad.append(f"not all of F1 to F20 have passed: {' '.join(tests)}")
 
 table = f"""From `make evidence`, counted from the recorded outputs in [evidence/](evidence):
 
 | | |
 | --- | --- |
-| Failure tests passed | {len(tests)} of 10 |
+| Failure tests passed | {len(tests)} of 20 |
 | Recorded outputs, each with its command, commit, versions, time and exit code | {len(outputs)}, all with exit code 0 |
 | Restored databases compared with the writer's own log, row by row | {checked} times |
 | Holes found, and rows that had changed | {holes} and {changed} |
+| Power cuts with the zero-loss mode on, and confirmed writes lost in them | {cuts}, and 0 of {confirmed:,} |
 | Direct writes tried by a machine that may not write there | {refused}, all refused with 403 |
 | Older and failed runs that are kept, with what fixed them | {len(earlier)} |
 | Last recorded | {max(dates)} |
@@ -94,6 +102,7 @@ for page in ("README.md", "RESULTS.md", "docs/INSTALL.md", "docs/COMMANDS.md", "
 print(f"recorded outputs:  {len(outputs)}, from {len(commits)} commits")
 print(f"failure tests:     {' '.join(tests)}")
 print(f"restores verified: {checked}, with {holes} holes and {changed} changed rows")
+print(f"power cuts:        {cuts} with the zero-loss mode on, {confirmed} confirmed writes")
 print(f"forbidden writes:  {refused} tried, all refused")
 for line in bad: print("WRONG  " + line)
 print("EVIDENCE " + ("WRONG" if bad else "OK"))

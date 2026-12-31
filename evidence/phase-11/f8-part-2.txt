@@ -1,0 +1,316 @@
+test:         F8, part 2: a clean server is set up with the one-line install, and the database is restored there
+command:      README_BRANCH=zero-loss F8_STATE=~/p10/f8 test/failure/f8.sh recover akuda-2
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-2. Its versions are in the output. This computer only drives the test
+started:      2026-12-31T05:51:32.856Z
+=== output, stdout and stderr
+ok    servers and disks named akuda-3, the lost one: 0 0
+ok    servers named akuda-2 before this: 0
+ok    the README here is the public one, by the commit of zero-loss: 198e1ddc12531eb807256d1ae772db2a16836c83
+--- a new server from the stock image
+$ gcloud compute instances create akuda-2 --zone europe-west1-b --machine-type n2-standard-4 --image ubuntu-2604-resolute-amd64-v20261222 --boot-disk-size 100GB --boot-disk-type pd-balanced --network default --enable-nested-virtualization --no-service-account --no-scopes, and an SSH key
+      Created [https://www.googleapis.com/compute/v1/projects/[removed]/zones/europe-west1-b/instances/akuda-2].
+      WARNING: Some requests generated warnings:
+       - Disk size: '100 GB' is larger than image size: '10 GB'. You might need to resize the root repartition manually if the operating system does not support automatic resizing. See https://cloud.google.com/compute/docs/disks/add-persistent-disk#resize_pd for details.
+      
+      NAME     ZONE            MACHINE_TYPE   PREEMPTIBLE  INTERNAL_IP  EXTERNAL_IP  STATUS
+      akuda-2  europe-west1-b  n2-standard-4               10.132.0.43  34.62.71.91  RUNNING
+      it answers over ssh after 36 s
+--- what is on it
+      Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, 15 GiB, disk 96G, up since 2026-12-31 05:51:53 UTC
+      home: .bash_logout .bashrc .cache .profile .ssh
+      ls: cannot access '/opt/akuda': No such file or directory
+      ls: cannot access '/var/lib/virtax': No such file or directory
+      ls: cannot access '/etc/virtax': No such file or directory
+      virtax services: 0
+      crw-rw---- 1 root kvm 10, 232 Dec 31 05:51 /dev/kvm
+--- the one line of README.md, then the kit is copied there, then the restores
+
+(NOT AS IN THE README: it installs the branch zero-loss, which is not merged yet)
+
+===== README, the one-line install
+$ curl -fsSL https://raw.githubusercontent.com/linoxbt/Akuda/zero-loss/install.sh | AKUDA_BRANCH=zero-loss bash
+-----
+The bucket for the backups, and a key that is limited to it:
+R2 endpoint, https://ACCOUNT_ID.r2.cloudflarestorage.com: https://[removed].r2.cloudflarestorage.com
+Bucket: akuda-dev
+Access key ID: 
+Secret access key: 
+
+1 of 4: tools, and Akuda itself
+Scanning processes...                                                                                                                                                                                                       
+Scanning linux images...                                                                                                                                                                                                    
+make: Entering directory '/home/g0xlinofx/akuda'
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+go: downloading google.golang.org/grpc v1.86.0
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/jackc/pgx/v5 v5.14.1
+go: downloading github.com/modelcontextprotocol/go-sdk v1.9.1
+go: downloading github.com/aws/aws-sdk-go-v2 v1.51.2
+go: downloading golang.org/x/net v0.65.0
+go: downloading google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459
+go: downloading github.com/jackc/pgpassfile v1.0.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading golang.org/x/text v0.45.0
+go: downloading github.com/google/jsonschema-go v0.4.3
+go: downloading github.com/yosida95/uritemplate/v3 v3.0.2
+go: downloading golang.org/x/oauth2 v0.37.0
+go: downloading golang.org/x/sync v0.25.0
+go: downloading golang.org/x/time v0.15.0
+go: downloading golang.org/x/sys v0.51.0
+go: downloading github.com/aws/smithy-go v1.32.0
+go: downloading github.com/segmentio/encoding v0.5.4
+go: downloading github.com/segmentio/asm v1.1.3
+make: Leaving directory '/home/g0xlinofx/akuda'
+
+2 of 4: virtax
+Installing virtax-install 0.1.27 (linux-x86_64)...
+Installed virtax-install 0.1.27 to /home/g0xlinofx/virtax/virtax-install
+
+This script checks the program against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+  gh attestation verify virtax-install-linux-x86_64 --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Write a starter cluster file beside it with:
+  /home/g0xlinofx/virtax/virtax-install init
+Installing vx 0.1.27 (linux-x86_64)...
+Installed vx to /home/g0xlinofx/.local/bin/vx
+
+This script checks the archive against the release's SHA256SUMS only. To check where it was built too, with the GitHub CLI:
+  curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/vx-linux-x86_64.tar.gz
+  gh attestation verify vx-linux-x86_64.tar.gz --repo boxd-sh/virtax --signer-workflow boxd-sh/virtax/.github/workflows/release.yml --source-ref refs/heads/main
+
+Enable shell completions with:
+  vx completion --help
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.43:7400
+virtax-install: converging control node 'ctl-0' on g0xlinofx@akuda-self (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+  virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[control]: the single node's network is made
+  virtax-node[control]: virtax-control.service started
+  virtax-node[control]: virtax-console.service started
+virtax-install: minting operator API key on 'ctl-0'...
+  saved operator API key to ./.virtax-state/api-key
+virtax-install: connected to control plane leader ctl-0
+virtax-install: adding worker node 'worker-0' on g0xlinofx@akuda-self...
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[worker]: downloading virtax-host-dkms_0.1.27_all.deb
+  virtax-node[worker]: installing gcc-15 to build the host module for kernel 7.0.0-1022-gcp
+  virtax-node[worker]: another package manager runs on the host (/usr/share/unattended-upgrades/unattended-upgrade-shutdown (925)): apt waits up to 5 minutes for it at each step
+  virtax-node[worker]: installing virtax-host-dkms_0.1.27_all.deb: DKMS builds the host module for kernel 7.0.0-1022-gcp
+  virtax-node[worker]: the host module DKMS built for kernel 7.0.0-1022-gcp is loaded: ABI 2, source 3e0e4824860261181ae1f0ac42622632d3787df7dc1b79e33959c40934783ec7
+  virtax-node[worker]: warning: kvm_intel has enable_ipiv=N and CPU does not advertise ipi_virt; skipping IPIv reload
+  virtax-node[worker]: warning: reloaded kvm_intel with /etc/modprobe.d/99-virtax-kvm-intel.conf, but kernel kept enable_apicv=N enable_ipiv=N
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage and virtax-worker restarted
+  joined worker 'worker-0' to cluster
+  worker 'worker-0' is healthy and ready
+virtax-install: adding ingress node 'ingress-0' on g0xlinofx@akuda-self...
+  virtax-node[ingress]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service started
+  joined ingress 'ingress-0' to cluster
+  ingress 'ingress-0' is healthy and ready
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.43:7400
+  web console: http://10.255.255.251:7480
+
+3 of 4: the gateway, which alone has the bucket's key
+The store sto_f501217f5882512ae75b holds r2-key-id.
+The store sto_f501217f5882512ae75b holds r2-key-id, r2-secret.
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (g0xlinofx@akuda-self)
+  ok: ingress-0 (g0xlinofx@akuda-self)
+  ok: worker-0 (g0xlinofx@akuda-self)
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.132.0.43:7400
+virtax-install: converging control node 'ctl-0' on g0xlinofx@akuda-self (control.toml changed)...
+  virtax-node[control]: control binaries 0.1.27 are already installed
+  virtax-node[control]: the single node's network is already up to date
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service is already up to date
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on g0xlinofx@akuda-self (worker.toml changed)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: worker binaries 0.1.27 are already installed
+  virtax-node[worker]: warning: kvm_intel has enable_ipiv=N and CPU does not advertise ipi_virt; skipping IPIv reload
+  virtax-node[worker]: stopping virtax-worker to reload kvm_intel with APICv/IPIv enabled
+  virtax-node[worker]: warning: reloaded kvm_intel with /etc/modprobe.d/99-virtax-kvm-intel.conf, but kernel kept enable_apicv=N enable_ipiv=N
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: guest bundle 0.1.27 is already installed
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service is already up to date
+  virtax-node[worker]: virtax-worker.service started
+  undrained worker 'worker-0'
+virtax-install: converging ingress node 'ingress-0' on g0xlinofx@akuda-self (ingress.toml changed)...
+  virtax-node[ingress]: ingress binary 0.1.27 is already installed
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service restarted
+
+Virtax 0.1.27 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.132.0.43:7400
+  web console: http://10.255.255.251:7480
+
+4 of 4: the Postgres disk
+/tmp/tmp.QZQcJx2J6S/w.tgz: OK
+│ Waiting for the disk dsk_ef3e257a4c15dc43ca9e…
+The disk dsk_ef3e257a4c15dc43ca9e is ready.
+│ Creating machine mch_e1716fd8c4ecc9a2fba6
+Wrote 54.3 MiB to /usr/local/bin/wal-g.
+Wrote 12.4 MiB to /usr/local/bin/akuda-wal.
+Wrote 12.1 MiB to /usr/local/bin/akuda-guest.
+Wrote 3.8 KiB to /usr/local/bin/akuda-entrypoint.
+Wrote 966 B to /usr/local/bin/akuda-verify.
+Wrote 1.1 KiB to /etc/akuda/postgresql.conf.
+Wrote 756 B to /etc/akuda/pg_hba.conf.
+Wrote 676 B to /docker-entrypoint-initdb.d/client.sql.
+wal-g version v3.0.10	c4f30d4	2026.11.17_20:44:42	PostgreSQL
+│ Stopping machine mch_e1716fd8c4ecc9a2fba6
+The machine mch_e1716fd8c4ecc9a2fba6 is stopped.
+
+Akuda is ready.
+Make a database. --from says which computers may connect to it, at 10.132.0.43. It has to be
+another computer: a port never answers the server that it is on.
+
+  akuda create shop --from ADDRESS/32
+
+Keep ~/virtax/.virtax-state private and safe: every later change of virtax needs it.
+----- exit code 0, 202.8 s
+[on the operator's server] $ date +%s >/home/g0xlinofx/p10/f8/installed; scp -q -i /home/g0xlinofx/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/home/g0xlinofx/p10/f8/known-10.132.0.43-5764435186223174533  /home/g0xlinofx/p10/f8/shop.recovery.json g0xlinofx@10.132.0.43:shop.recovery.json && echo copied
+copied
+
+(the README's example address is replaced by 10.132.0.43)
+
+===== README, restore 1
+$ akuda restore shop --latest --kit shop.recovery.json --from 10.132.0.43/32
+-----
+lin_01MB5AA3SGVWR56XQHFRJZ1M1S can be restored to 2026-12-31T05:49:24Z to 2026-12-31T05:50:54Z
+using base_000000010000000000000004 and the WAL up to 00000001000000000000000C
+Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+machine mch_22465ab0d85767f17e23 will own lin_01MB5AP7DP17X5PFSYCSBHC08D
+recovery has ended after 28 s, verifying
+verified, taking the first base backup into lin_01MB5AP7DP17X5PFSYCSBHC08D
+restored shop on machine mch_22465ab0d85767f17e23, lineage lin_01MB5AP7DP17X5PFSYCSBHC08D
+last commit: 2026-12-31T05:50:53.842746Z
+recovery 28.4 s, verification 1.1 s, first backup 1.9 s, total 32.0 s
+callers:     10.132.0.43/32
+connection:  postgres://app@10.132.0.43:30769/app?sslmode=verify-full&sslrootcert=shop.crt, with the password it had
+certificate: clients go on with the root certificate they have. It is in shop.crt too
+----- exit code 0, 32.4 s
+[on the operator's server] $ date +%s >/home/g0xlinofx/p10/f8/restored; test/failure/f8.sh after latest
+ok    a new lineage: yes
+      lineage lin_01MB5AP7DP17X5PFSYCSBHC08D, machine mch_22465ab0d85767f17e23
+$ writer verify --log rows.log 
+      newest confirmed   2026-12-31T05:51:00.397Z, 10023 rows
+      newest restored    2026-12-31T05:50:53.842Z, 9071 rows
+      rows lost          952
+      seconds lost       6.55
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    verify: 0
+ok    holes: 0
+ok    seconds lost, at most 15: yes
+      shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    the end of its backup, 2026-12-31T05:56:13Z, and no later time until more WAL is archived
+        backups   1, the last finished at 2026-12-31T05:56:12Z
+        machine   mch_22465ab0d85767f17e23, running
+        lineage   lin_01MB5AP7DP17X5PFSYCSBHC08D
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.43:30769, to mch_22465ab0d85767f17e23, open to 10.132.0.43/32
+ok    akuda status: shop: PROTECTED
+
+===== NOT IN THE README
+$ cp ~/shop.recovery.json ~/akuda/ && . ~/akuda-env.sh; cd ~/akuda; IP=10.132.0.43
+-----
+
+----- exit code 0, 0.4 s
+
+(the README's example time is replaced by 2026-12-31T05:50:26.095764Z)
+
+===== README step 6, line 2
+$ bin/akuda restore shop --at "2026-12-31T05:50:26.095764Z" --from $IP/32 --replace --kit shop.recovery.json   # or a chosen time
+-----
+lin_01MB5AA3SGVWR56XQHFRJZ1M1S can be restored to 2026-12-31T05:49:24Z to 2026-12-31T05:50:54Z
+using base_000000010000000000000004 and the WAL up to 00000001000000000000000C
+Akuda sees only this server, not originals on other servers. If shop still runs on another one, stop it there: its clients would go on writing to the old copy
+stopping the original, machine mch_22465ab0d85767f17e23. Its clients are cut off now, and its disks stay.
+If this restore is killed before its end, start it again with: vx machine start mch_22465ab0d85767f17e23
+machine mch_b2a6c7612ed5024dbbcb will own lin_01MB5AQ91H86X6C9NV9D21NDH0
+recovery has ended after 16 s, verifying
+verified, taking the first base backup into lin_01MB5AQ91H86X6C9NV9D21NDH0
+restored shop on machine mch_b2a6c7612ed5024dbbcb, lineage lin_01MB5AQ91H86X6C9NV9D21NDH0
+last commit: 2026-12-31T05:50:26.089054Z
+recovery 15.6 s, verification 0.6 s, first backup 2.8 s, total 19.7 s
+original:    machine mch_22465ab0d85767f17e23 is stopped, and its disks are kept
+callers:     10.132.0.43/32
+connection:  postgres://app@10.132.0.43:30769/app?sslmode=verify-full&sslrootcert=shop.crt, with the password it had
+certificate: clients go on with the root certificate they have. It is in shop.crt too
+----- exit code 0, 20.1 s
+[on the operator's server] $ test/failure/f8.sh after at
+ok    a new lineage: yes
+      lineage lin_01MB5AQ91H86X6C9NV9D21NDH0, machine mch_b2a6c7612ed5024dbbcb
+$ writer verify --log rows.log --at 2026-12-31T05:50:26.095764Z
+      target             2026-12-31T05:50:26.095Z
+      newest confirmed   2026-12-31T05:50:26.089Z, 5010 rows
+      newest restored    2026-12-31T05:50:26.089Z, 5010 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      after the target   0
+      unconfirmed rows   0
+      result             ok
+ok    verify: 0
+ok    holes: 0
+ok    rows lost up to the chosen time: 0
+      shop: PROTECTED
+        at risk   0 s, every commit is in the bucket
+        window    the end of its backup, 2026-12-31T05:56:35Z, and no later time until more WAL is archived
+        backups   1, the last finished at 2026-12-31T05:56:34Z
+        machine   mch_b2a6c7612ed5024dbbcb, running
+        lineage   lin_01MB5AQ91H86X6C9NV9D21NDH0
+        disk      4.7 of 4.9 GiB free
+        port      10.132.0.43:30769, to mch_b2a6c7612ed5024dbbcb, open to 10.132.0.43/32
+ok    akuda status: shop: PROTECTED
+
+README STEPS DONE
+--- times
+      from the order for a server to ssh: 36 s
+      the one-line install, from a clean server to a ready one: 208 s
+      akuda restore --latest, with the check of its rows: 32 s
+      all, from no server to a verified database: 276 s
+--- what the test made is removed, on akuda-2 and in the bucket
+ok    left of the database on akuda-2: 0
+      removed 53 objects
+ok    left in the bucket: 0
+F8 PASS
+=== end of output
+ended:        2026-12-31T05:56:40.859Z
+exit code:    0

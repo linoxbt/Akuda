@@ -1,40 +1,40 @@
 test:         F13: the receiver dies, comes back, and the mode is switched off
 command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/outages.sh akuda-3 akuda-2 receiver
 directory:    the root of the repo
-commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
 server:       akuda-3
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
 server:       akuda-2
 virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
 nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
 system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
 go:           go1.27.5
-gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
-akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
-akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
-akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
-writer:       commit f3141e5646bc, sha256 74b675818417741d...
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
 postgres:     postgres:17.12-trixie
-started:      2026-12-31T01:28:01.652Z
+started:      2026-12-31T08:09:35.859Z
 === output, stdout and stderr
 ok    status on the first server: PROTECTED
   zero loss on, every confirmed commit is on the second server too
 --- the receiver is killed once. systemd starts it again
 ok    writes are confirmed again, after a kill: yes
-      after 3.1 s
+      after 2.0 s
 --- it dies and stays away
 ok    rows confirmed in 6 s, without a receiver: 0
 ok    status on the first server: WRITES STOPPED
-  reason    the second server does not confirm commits, and 1 of them wait, the oldest for 0 s. If it does not come back, akuda zero-loss off zl-receiver lets them go on
+  reason    the second server does not confirm commits, and 1 of them wait, the oldest for 1 s. If it does not come back, akuda zero-loss off zl-receiver lets them go on
 ok    status on the second server: STANDBY NOT READY
   reason    the receiver is not connected, so writes on the primary stop: its service akuda-receiver-zl-receiver.service does not run, or has only just started
 --- it comes back
@@ -45,8 +45,8 @@ ok    status on the first server: PROTECTED
 ok    status on the second server: STANDBY READY
   receiver  connected for 6 s, last segment 000000010000000000000009
 ok    verify: 0
-      newest confirmed   2026-12-31T01:28:57.979Z, 752 rows
-      newest restored    2026-12-31T01:28:57.979Z, 752 rows
+      newest confirmed   2026-12-31T08:10:30.847Z, 763 rows
+      newest restored    2026-12-31T08:10:30.847Z, 763 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -55,7 +55,7 @@ ok    verify: 0
       result             ok
 ok    confirmed rows lost: 0
 ok    holes: 0
-ok    the record in the bucket says that commits wait: lin_01MB4VC47KRB3VP6B5V8CKCN4T
+ok    the record in the bucket says that commits wait: lin_01MB5JBDRN2BMWY76VMG45VQDW
 --- it dies again, and the mode is switched off
 ok    rows confirmed in 6 s, without a receiver: 0
 the zero-loss mode of zl-receiver is off. Commits do not wait any more, and those that did have gone on
@@ -67,8 +67,8 @@ error: zl-receiver: commits do not wait for this server, so the newest ones can 
 ok    because commits do not wait: yes
 ok    and has not shut the first server out: no
 ok    verify: 0
-      newest confirmed   2026-12-31T01:29:11.808Z, 1035 rows
-      newest restored    2026-12-31T01:29:11.808Z, 1035 rows
+      newest confirmed   2026-12-31T08:10:44.529Z, 1035 rows
+      newest restored    2026-12-31T08:10:44.529Z, 1035 rows
       rows lost          0
       seconds lost       0.00
       holes              0
@@ -79,5 +79,5 @@ ok    confirmed rows lost: 0
 ok    holes: 0
 OUTAGE PASS
 === end of output
-ended:        2026-12-31T01:29:13.710Z
+ended:        2026-12-31T08:10:46.460Z
 exit code:    0

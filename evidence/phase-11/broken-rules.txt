@@ -1,0 +1,75 @@
+test:         Safety rules are broken on purpose, one at a time, and a test notices each
+command:      test/zero-loss/broken.py
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 143d0719e3c4, sha256 753cc93e5b3e6080...
+akuda-wal:    commit 143d0719e3c4, sha256 0d70a772482b3d11...
+akuda-guest:  commit 143d0719e3c4, sha256 bdd4b679fbd4dc8a...
+writer:       commit 143d0719e3c4, sha256 31d1f252477d2100...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T02:25:48.184Z
+=== output, stdout and stderr
+broken: a receiver starts although a takeover has begun
+      internal/standby/receiver.go: return ErrFenced   ->   return ErrFenced
+      TestFenceStopsEveryLaterReceiver before: passes
+      standby_test.go:56: a receiver after the fence: pg_receivewal 17 or newer is not installed: sudo apt-get install postgresql-client-18
+ok    TestFenceStopsEveryLaterReceiver notices it: yes
+broken: a takeover goes on although the receiver still lives
+      internal/standby/takeover.go: if err != nil {   ->   if err != nil && false {
+      TestFenceFailsWhileAReceiverLives before: passes
+      standby_test.go:76: the fence was reported while the receiver has its lock
+      standby_test.go:79: the partial file was released while the receiver lives
+ok    TestFenceFailsWhileAReceiverLives notices it: yes
+broken: a takeover is allowed although commits did not wait for this server
+      internal/policy/policy.go: case current == follows && waits != follows:   ->   case current == follows && waits != follows && false:
+      TestMayTakeOver before: passes
+      standby_test.go:58: {current:a follows:a own:b waits: ok:false loses:true}: <nil>
+      standby_test.go:58: {current:a follows:a own:b waits:z ok:false loses:true}: <nil>
+ok    TestMayTakeOver notices it: yes
+broken: the standby gets WAL that is not complete while it still arrives
+      internal/policy/policy.go: case partial && stopped:   ->   case partial:
+      TestReceivedFile before: passes
+      standby_test.go:38: {complete:false partial:true stopped:false want:}: "5.partial"
+ok    TestReceivedFile notices it: yes
+broken: the keeper deletes WAL that the standby still needs
+      internal/standby/keeper.go: if place(name) < place(keep) {   ->   if place(name) <= place(keep) {
+      TestKeeperSleepsAndKeepsWhatIsNeeded before: passes
+      standby_test.go:187: left [000000010000000000000005] and 000000010000000000000006: the standby needs all from 04 on
+ok    TestKeeperSleepsAndKeepsWhatIsNeeded notices it: yes
+broken: a fork is not recognised, so it would stay with the receiver's settings
+      cmd/akuda-guest/service.go: was.Machine != now.Machine && now.Own == nil   ->   was.Machine == now.Machine && now.Own == nil
+      TestIsCopy before: passes
+      service_test.go:32: a fork of a fork: false, want true
+      service_test.go:32: a fork: false, want true
+ok    TestIsCopy notices it: yes
+broken: a changed record in the bucket is believed when it says that commits waited
+      internal/store/signed.go: // Not signed itself.   ->   // Not signed itself.
+      TestZeroLossIsKeptAndNotBelievedInAChangedRecord before: passes
+      signed_test.go:115: a changed record was believed: "lin_01MB4YP8P05Q25PTR2MRKG02DB", [the record of shop in the bucket does not agree with the signed records, so somebody changed it. It is not believed]
+ok    TestZeroLossIsKeptAndNotBelievedInAChangedRecord notices it: yes
+broken: a receiver that has not answered for long counts as one that confirms
+      internal/zeroloss/zeroloss.go: s.Heard != nil && *s.Heard < 6   ->   s.Heard != nil
+      TestConfirms before: passes
+      zeroloss_test.go:17: {"on":true,"sync":true,"heard_seconds":30}: true, <nil>
+ok    TestConfirms notices it: yes
+broken: a second server that was itself held up takes its own pause for the first one's silence
+      internal/policy/silence.go: && s.Unanswered >= int(needed.Seconds()*4*3/4)   ->   && s.Unanswered >= 0
+      TestServerGone before: passes
+      silence_test.go:20: the second server itself was held up: true
+ok    TestServerGone notices it: yes
+broken: a second server takes over by itself although the first one answers
+      internal/standby/auto.go: p.since, p.seen, p.unanswered = time.Now(), true, 0   ->   p.seen = true
+      TestPulse before: passes
+      standby_test.go:317: this computer does not answer itself: {Seen:true For:700.526307ms Unanswered:3}
+ok    TestPulse notices it: yes
+RESULT  10 rules broken, 10 noticed
+BROKEN RULES PASS
+=== end of output
+ended:        2026-12-31T02:26:05.513Z
+exit code:    0

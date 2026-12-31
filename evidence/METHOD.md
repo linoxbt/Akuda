@@ -24,8 +24,13 @@ was rewritten.
 | 9, all tests | `143d071` | On both servers. The uploads were recorded at `a639456`, which changes only that test |
 | 9, before and after | `610d18a` | Recorded at `6224320`, which changes only a test. `143d071` differs from it only in documents and tests |
 | 10, all tests | `3c13981` | On both servers, with virtax 0.1.27. The two servers were installed from this branch by its own `install.sh` or by the steps of the guide. The agent tools and two of the three runs of F3 alone were recorded at `5ed81f9`, which changes only tests. `install-stopped.txt` was recorded at `aa1e3ea`, and `install.sh` did not change after it |
+| 11, all tests | `198e1dd` | On both servers, with virtax 0.1.27. The first tries by hand, the sleeps and the first killed takeovers ran on earlier commits, which each recording names |
 
 A recording names the server that the test ran on. With virtax 0.1.27 the tests ran on `akuda-2` and `akuda-3`, and `akuda-1`, which stays on 0.1.23, only drove some of them. Until F8, `akuda-2` had a 500 GB `pd-standard` disk, which is slower, because of the project's quota. It ran the interrupted install and the lock, copy, TLS, port and by-hand tests and was the second server of F10. All others had 100 GB `pd-balanced`.
+
+In Phase 11 the servers were deleted and made again many times. Google's quota leaves room for one 100 GB `pd-balanced` disk beside `akuda-1`, so one of the two always had a 500 GB `pd-standard` one, which is slower. That was `akuda-2` in the fork tests, the price, the deletions and the tests without the mode, and `akuda-3` in the power cuts, the false alarms, the outages, the killed takeovers and F20. The two take turns as first and second server, so half of the power cuts had the slow disk on the second one. In F8 both had the faster disk. `akuda-1` was only the client. A power cut is a reset of the server through its own kernel, without a shutdown and without writing anything out.
+
+Before that last group, both servers got all updates of Ubuntu and were restarted, see [the failed runs](README.md#runs-that-failed).
 
 ## Older runs
 

@@ -1,0 +1,46 @@
+test:         The price: commit time and pgbench with the mode on and off, 3 runs each
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql PGBENCH=~/p10/pgb/pgbench test/zero-loss/price.sh akuda-3 akuda-2
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T02:18:24.730Z
+=== output, stdout and stderr
+      both on akuda-3 with the default 1 CPU and 1 GiB, the second server is akuda-2, the client is this computer. pgbench (PostgreSQL) 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1)
+      run 1 from 02:20:09, mode off: one client, one row in each commit: median 0.68 ms, 99% under 1.47 ms. pgbench: 496 tps, 16.1 ms, 0 failed
+      run 2 from 02:21:04, mode on : one client, one row in each commit: median 2.78 ms, 99% under 4.23 ms. pgbench: 415 tps, 19.3 ms, 0 failed
+      run 3 from 02:22:00, mode on : one client, one row in each commit: median 2.83 ms, 99% under 4.74 ms. pgbench: 380 tps, 21.1 ms, 0 failed
+      run 4 from 02:22:55, mode off: one client, one row in each commit: median 0.65 ms, 99% under 1.51 ms. pgbench: 496 tps, 16.1 ms, 0 failed
+      run 5 from 02:23:50, mode off: one client, one row in each commit: median 0.73 ms, 99% under 2.48 ms. pgbench: 495 tps, 16.2 ms, 0 failed
+      run 6 from 02:24:45, mode on : one client, one row in each commit: median 3.21 ms, 99% under 5.52 ms. pgbench: 350 tps, 22.8 ms, 0 failed
+      when the standby slept and woke, on the second server's disk, where the receiver also writes:
+      2026-12-31T02:18:56+00:00  the standby has all complete segments and goes to sleep
+      2026-12-31T02:19:09+00:00  waking the standby: 8 segments wait
+RESULT  one commit, median, ms: off 0.68 (0.65 to 0.73), on 2.83 (2.78 to 3.21), 3 runs each
+RESULT  one commit, 99% under, ms: off 1.51 (1.47 to 2.48), on 4.74 (4.23 to 5.52), 3 runs each
+RESULT  pgbench, 8 clients, tps: off 496 (495 to 496), on 380 (350 to 415), 3 runs each
+RESULT  pgbench, 8 clients, average ms: off 16.1 (16.1 to 16.2), on 21.1 (19.3 to 22.8), 3 runs each
+PRICE DONE
+=== end of output
+ended:        2026-12-31T02:25:47.673Z
+exit code:    0

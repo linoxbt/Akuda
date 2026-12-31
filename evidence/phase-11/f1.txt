@@ -1,0 +1,73 @@
+test:         F1: the uploader is killed half way, with the zero-loss mode off
+command:      test/failure/f1.sh
+directory:    the root of the repo
+commit:       198e1ddc12531eb807256d1ae772db2a16836c83
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T03:04:57.542Z
+=== output, stdout and stderr
+--- database f1-28171-shop: vx 0.1.27, bucket on cloudflarestorage.com
+$ akuda create f1-28171-shop --disk 5G --from 10.132.0.39/32 --kit kit.json --kit-saved --json
+ok    akuda create: 0
+      db_01MB50XKPACE0FAKX7GEBZFHCM, machine mch_6ebab1a7e326e47c6d17, lineage lin_01MB50XKW5C1QSAWZ77MDBS171, 13.9 s
+ok    programs and settings in the machine are those of this build: yes
+--- kill -9 wal-g, after 2 MB of the segment have left the machine
+ok    processes killed: 1
+ok    000000010000000000000005 archived in the end: yes
+      object: 14671512 bytes. Its uploads, as the gateway saw them:
+      {"bytes_in":5731944,"status":502,"error":"the bucket is not available: Put \"https://[removed].r2.cloudflarestorage.com/akuda-dev/akuda/v1/lineages/lin_01MB50XKW5C1QSAWZ77MDBS171/walg/wal_005/000000010000000000000005.zst?x-id=PutObject\": context canceled"}
+      {"bytes_in":14671512,"status":200,"error":null}
+ok    an upload broke off half way: true
+--- kill -9 wal-g, after 2 MB of the segment have left the machine
+ok    processes killed: 1
+ok    000000010000000000000006 archived in the end: yes
+      object: 14586004 bytes. Its uploads, as the gateway saw them:
+      {"bytes_in":5795024,"status":502,"error":"the bucket is not available: Put \"https://[removed].r2.cloudflarestorage.com/akuda-dev/akuda/v1/lineages/lin_01MB50XKW5C1QSAWZ77MDBS171/walg/wal_005/000000010000000000000006.zst?x-id=PutObject\": unexpected EOF"}
+      {"bytes_in":14586004,"status":200,"error":null}
+ok    an upload broke off half way: true
+--- kill -9 akuda-wal, after 2 MB of the segment have left the machine
+ok    processes killed: 1
+ok    000000010000000000000007 archived in the end: yes
+      object: 14587502 bytes. Its uploads, as the gateway saw them:
+      {"bytes_in":14587502,"status":200,"error":null}
+      {"bytes_in":14587502,"status":412,"error":null}
+      failed attempts that Postgres counted: 0
+--- the archive is whole
+ok    the writer stops when asked: 0
+ok    last segment archived: yes
+--- the machine is ended without a shutdown, and it and its disks are removed
+ok    akuda restore --latest: 0
+      $ akuda restore f1-28171-shop --kit kit.json --name f1-28171-latest --from 10.132.0.39/32 --latest
+      lin_01MB50XKW5C1QSAWZ77MDBS171 can be restored to 2026-12-31T03:05:11Z to 2026-12-31T03:05:25Z
+      using base_000000010000000000000004 and the WAL up to 000000010000000000000008
+      Akuda sees only this server, not originals on other servers. If f1-28171-shop still runs on another one, stop it there: its clients would go on writing to the old copy
+      machine mch_ceb13984aba22129ee5e will own lin_01MB50YFDC4HQQVBPJJ0NM72NB
+      recovery has ended after 20 s, verifying
+      verified, taking the first base backup into lin_01MB50YFDC4HQQVBPJJ0NM72NB
+ok    recovered up to: 000000010000000000000008
+ok    verify: 0
+      $ writer verify --log rows.log 
+      newest confirmed   2026-12-31T03:05:24.681Z, 521 rows
+      newest restored    2026-12-31T03:05:24.681Z, 521 rows
+      rows lost          0
+      seconds lost       0.00
+      holes              0
+      changed rows       0
+      unconfirmed rows   0
+      result             ok
+ok    rows lost: 0
+ok    holes: 0
+F1 PASS
+removed: 32 objects. Left in the bucket: 0, and on the server: 0
+=== end of output
+ended:        2026-12-31T03:05:56.283Z
+exit code:    0
