@@ -30,8 +30,10 @@ if [[ ${1:-} == prepare ]]; then
   touch "$STATE/ready"; echo "Ready: demo/takeover.sh run cuts the power of the server $A, for real."; exit 0
 fi
 if [[ ${1:-} == clean ]]; then
-  . "$STATE/ids"; clear_server "$A" $SHOP $SHOP-test; clear_server "$B" $SHOP $(on "$B" "vx machine list --json" | jq -r --arg n "$SHOP" '.machines[].name | select(test("^" + $n + "-[0-9-]+$"))'); clear_bucket "$DB"; sweep
-  left=$(sort -u "$T/lineages" | while read -r l; do keys "akuda/v1/lineages/$l/"; done | wc -l)
+  . "$STATE/ids"; clear_server "$A" $SHOP $SHOP-test; clear_server "$B" $SHOP $(on "$B" "vx machine list --json" | jq -r --arg n "$SHOP" '.machines[].name | select(test("^" + $n + "-[0-9-]+$"))'); clear_bucket "$DB"
+  [[ -z ${FORK:-} ]] || operator DELETE "/akuda/v1/machines/$FORK.json" >/dev/null # the fork's own record
+  sleep 20; sweep # an upload can still be on its way
+  left=$({ sort -u "$T/lineages" | while read -r l; do keys "akuda/v1/lineages/$l/"; done; [[ -z ${FORK:-} ]] || keys "akuda/v1/machines/$FORK.json"; } | wc -l)
   echo "left in the bucket: $left"; rm -rf "$T"; [[ $left == 0 ]]; exit
 fi
 [[ ${1:-} == run && -e $STATE/ready ]] || fail "Run demo/takeover.sh prepare first."
@@ -69,6 +71,7 @@ sleep 5
 scene 2 "Fork the live database. The fork must not touch its backups." "It is a full copy, but virtax gives it a machine ID of its own."
 show "$A" "bin/akuda fork $SHOP --name $SHOP-test --from $ME/32"
 F=$(on "$A" "vx machine list --json" | jq -r --arg n "$SHOP-test" '.machines[] | select(.name == $n) | .id')
+echo "FORK=$F" >>"$STATE/ids"
 note "The fork ($F) tries to write into the original's backups:"
 show "$A" "bin/put $F $LIN"
 note "Akuda's gateway asks virtax who is calling, and logs why it refused:"
