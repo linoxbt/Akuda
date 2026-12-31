@@ -1,0 +1,55 @@
+test:         F11: power cuts, and akuda takeover, part 2
+command:      WRITER=~/p10/bin/writer PSQL=~/p10/pg/psql test/zero-loss/cuts.sh akuda-2 akuda-3 12
+directory:    the root of the repo
+commit:       f3141e5646bc7b415b68b9bf0fe0b200ab0ca44a
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit f3141e5646bc, sha256 a17802c99884c00c..., as it runs on the server
+akuda:        commit f3141e5646bc, sha256 242525e4777118cf...
+akuda-wal:    commit f3141e5646bc, sha256 e7c6c8dacaa35bd2...
+akuda-guest:  commit f3141e5646bc, sha256 c68e60ef13f6d01e...
+writer:       commit f3141e5646bc, sha256 74b675818417741d...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T01:08:22.444Z
+=== output, stdout and stderr
+      round  primary   confirmed  rows lost  holes  from the cut to a new write  from the command to it  takeover itself  old server confirms
+      client: exit 1 ERROR:  cannot execute INSERT in a read-only transaction
+      superuser: exit 124 
+          1  akuda-2         721          0      0                          9.7                     5.7              3.1                    0
+          2  akuda-3         613          0      0                         14.7                    10.7              7.4                    0
+          3  akuda-2         672          0      0                          9.6                     5.6              3.0                    0
+          4  akuda-3         716          0      0                         12.2                     8.2              6.3                    0
+          5  akuda-2         906          0      0                          7.3                     3.2              2.8                    0
+          6  akuda-3         750          0      0                         12.2                     8.2              6.4                    0
+          7  akuda-2         658          0      0                          9.4                     5.4              3.0                    0
+          8  akuda-3         711          0      0                         12.3                     8.3              6.9                    0
+          9  akuda-2         608          0      0                          9.5                     5.5              2.9                    0
+         10  akuda-3         649          0      0                         14.7                    10.7              8.2                    0
+         11  akuda-2         630          0      0                          9.7                     5.7              3.1                    0
+         12  akuda-3         760          0      0                         12.2                     8.2              7.2                    0
+--- all rounds
+power cuts                                  12
+confirmed writes                            8394
+confirmed writes lost                       0
+holes                                       0
+from the cut to the first new write         median 10.9 s, worst 14.7 s
+from the command to the first new write     median 6.9 s, worst 10.7 s
+akuda takeover itself                       median 4.7 s, worst 8.2 s
+POWER CUTS PASS
+=== end of output
+ended:        2026-12-31T01:26:46.981Z
+exit code:    0
