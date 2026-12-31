@@ -1,0 +1,50 @@
+test:         Every program is built, and all unit tests run with vet and the race detector
+command:      make verify
+directory:    the root of the repo
+commit:       8c6515911e30c972a6ccd8c97e8d43a69935459c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 143d0719e3c4, sha256 753cc93e5b3e6080...
+akuda-wal:    commit 143d0719e3c4, sha256 0d70a772482b3d11...
+akuda-guest:  commit 143d0719e3c4, sha256 bdd4b679fbd4dc8a...
+writer:       commit 143d0719e3c4, sha256 31d1f252477d2100...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T08:33:18.530Z
+=== output, stdout and stderr
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-gateway-dev ./cmd/akuda-gateway
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-dev ./cmd/akuda
+go vet ./... && go vet -tags dev ./...
+go test -race ./...
+ok  	github.com/linoxbt/akuda/cmd/akuda	66.424s
+?   	github.com/linoxbt/akuda/cmd/akuda-gateway	[no test files]
+ok  	github.com/linoxbt/akuda/cmd/akuda-guest	1.036s
+ok  	github.com/linoxbt/akuda/cmd/akuda-wal	1.043s
+ok  	github.com/linoxbt/akuda/internal/certs	1.050s
+?   	github.com/linoxbt/akuda/internal/client	[no test files]
+ok  	github.com/linoxbt/akuda/internal/create	1.026s
+ok  	github.com/linoxbt/akuda/internal/fork	1.057s
+ok  	github.com/linoxbt/akuda/internal/gateway	1.771s
+?   	github.com/linoxbt/akuda/internal/guest	[no test files]
+?   	github.com/linoxbt/akuda/internal/identity	[no test files]
+ok  	github.com/linoxbt/akuda/internal/mirror	1.056s
+ok  	github.com/linoxbt/akuda/internal/pending	(cached)
+?   	github.com/linoxbt/akuda/internal/pgfile	[no test files]
+ok  	github.com/linoxbt/akuda/internal/policy	1.037s
+ok  	github.com/linoxbt/akuda/internal/restore	4.736s
+ok  	github.com/linoxbt/akuda/internal/standby	7.053s
+?   	github.com/linoxbt/akuda/internal/standbyfiles	[no test files]
+ok  	github.com/linoxbt/akuda/internal/status	1.027s
+ok  	github.com/linoxbt/akuda/internal/store	1.042s
+ok  	github.com/linoxbt/akuda/internal/vx	1.078s
+ok  	github.com/linoxbt/akuda/internal/walg	1.022s
+ok  	github.com/linoxbt/akuda/internal/zeroloss	1.017s
+?   	github.com/linoxbt/akuda/tools/walbench	[no test files]
+ok  	github.com/linoxbt/akuda/tools/writer	1.017s
+=== end of output
+ended:        2026-12-31T08:34:39.194Z
+exit code:    0

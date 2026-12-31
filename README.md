@@ -351,7 +351,7 @@ From `make evidence`, counted from the recorded outputs in [evidence/](evidence)
 | | |
 | --- | --- |
 | Failure tests passed | 20 of 20 |
-| Recorded outputs, each with its command, commit, versions, time and exit code | 211, all with exit code 0 |
+| Recorded outputs, each with its command, commit, versions, time and exit code | 212, all with exit code 0 |
 | Restored databases compared with the writer's own log, row by row | 135 times |
 | Holes found, and rows that had changed | 0 and 0 |
 | Power cuts with the zero-loss mode on, and confirmed writes lost in them | 58, and 0 of 49,824 |
