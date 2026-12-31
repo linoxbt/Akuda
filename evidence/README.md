@@ -127,6 +127,7 @@ With the last build it was 5.58 s in [Phase 2](phase-11/phase2.txt), 2.23 s in [
 | A server deleted during a 5 GB load, again | ⚠️ **68.6 s lost**, 2,149 of 6,306 small rows and 2,330 of 3,500 MB, 0 holes. Restored in 95.1 s | [output](phase-9/bulk-load.txt) |
 | The zero-loss mode, one commit | ⚠️ **2.83 ms** with it and 0.68 without. 99% are under 4.74 and 1.51 ms | [output](phase-11/price.txt) |
 | The zero-loss mode, `pgbench` with 8 clients | ⚠️ **380** and 496 transactions/s, 23% less | [output](phase-11/price.txt) |
+| The same commit in the 5 s in which the second server's copy falls asleep | ⚠️ 99% are under **209 to 440 ms**, the longest took 680 ms. Before and after it, 99% are under 3.6 to 7.5 ms | [output](phase-11/asleep.txt) |
 | 100 sleeps of a standby | About 0.26 GiB of virtax's pool each, until the copy is removed | [output](phase-11/pool.txt) |
 | 1,000 sleeps of a machine that writes nothing | No failure | [output](phase-11/wakes.txt) |
 

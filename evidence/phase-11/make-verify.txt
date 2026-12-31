@@ -1,0 +1,50 @@
+test:         Builds every program, the release and the dev builds, and runs all unit tests with vet and the race detector
+command:      make verify
+directory:    the root of the repo
+commit:       7bf421c772c2a502914065d69bf22b316e54df6c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 8c6515911e30 with uncommitted changes, sha256 6aa94a0b160bf73c...
+akuda-wal:    commit 8c6515911e30 with uncommitted changes, sha256 c26d36fca8f84a99...
+akuda-guest:  commit 8c6515911e30 with uncommitted changes, sha256 7f2e1287211064c4...
+writer:       commit 8c6515911e30 with uncommitted changes, sha256 20e04cf117715356...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T09:07:33.992Z
+=== output, stdout and stderr
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/ ./cmd/... ./tools/...
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-gateway-dev ./cmd/akuda-gateway
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags dev -o bin/akuda-dev ./cmd/akuda
+go vet ./... && go vet -tags dev ./...
+go test -race ./...
+ok  	github.com/linoxbt/akuda/cmd/akuda	(cached)
+?   	github.com/linoxbt/akuda/cmd/akuda-gateway	[no test files]
+ok  	github.com/linoxbt/akuda/cmd/akuda-guest	(cached)
+ok  	github.com/linoxbt/akuda/cmd/akuda-wal	(cached)
+ok  	github.com/linoxbt/akuda/internal/certs	(cached)
+?   	github.com/linoxbt/akuda/internal/client	[no test files]
+ok  	github.com/linoxbt/akuda/internal/create	(cached)
+ok  	github.com/linoxbt/akuda/internal/fork	(cached)
+ok  	github.com/linoxbt/akuda/internal/gateway	(cached)
+?   	github.com/linoxbt/akuda/internal/guest	[no test files]
+?   	github.com/linoxbt/akuda/internal/identity	[no test files]
+ok  	github.com/linoxbt/akuda/internal/mirror	(cached)
+ok  	github.com/linoxbt/akuda/internal/pending	(cached)
+?   	github.com/linoxbt/akuda/internal/pgfile	[no test files]
+ok  	github.com/linoxbt/akuda/internal/policy	(cached)
+ok  	github.com/linoxbt/akuda/internal/restore	(cached)
+ok  	github.com/linoxbt/akuda/internal/standby	7.012s
+?   	github.com/linoxbt/akuda/internal/standbyfiles	[no test files]
+ok  	github.com/linoxbt/akuda/internal/status	(cached)
+ok  	github.com/linoxbt/akuda/internal/store	(cached)
+ok  	github.com/linoxbt/akuda/internal/vx	(cached)
+ok  	github.com/linoxbt/akuda/internal/walg	(cached)
+ok  	github.com/linoxbt/akuda/internal/zeroloss	(cached)
+?   	github.com/linoxbt/akuda/tools/walbench	[no test files]
+ok  	github.com/linoxbt/akuda/tools/writer	(cached)
+=== end of output
+ended:        2026-12-31T09:07:46.793Z
+exit code:    0

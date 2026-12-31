@@ -1,0 +1,53 @@
+test:         What a client notices while the second server's copy falls asleep
+command:      PSQL=~/p10/pg/psql PGBENCH=~/p10/pgb/pgbench test/zero-loss/asleep.sh akuda-3 akuda-2
+directory:    the root of the repo
+commit:       7bf421c772c2a502914065d69bf22b316e54df6c
+server:       akuda-3
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+server:       akuda-2
+virtax:       vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+nodes:        ctl-0 build c4473dc9b62ba4b2, worker-0 build c4473dc9b62ba4b2, ingress-0 build c4473dc9b62ba4b2
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 198e1ddc1253, sha256 be17b22e0aa0f768..., as it runs on the server
+akuda:        commit 198e1ddc1253, sha256 b93c5bd38b37d0a4...
+akuda-wal:    commit 198e1ddc1253, sha256 dda2c33a37b4f9e5...
+akuda-guest:  commit 198e1ddc1253, sha256 6744fc1b24c142dc...
+writer:       commit 198e1ddc1253, sha256 548e7939edd4049c...
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T08:59:26.148Z
+=== output, stdout and stderr
+round 1, from 08:59:54: the standby is new, has caught up and falls asleep
+      0 to 5 s after that                 1697 commits, median 2.5 ms, 99% under 5.1 ms, longest 258 ms
+      5 to 10 s after that                 282 commits, median 3.1 ms, 99% under 440.3 ms, longest 573 ms
+      10 to 15 s after that               1633 commits, median 2.8 ms, 99% under 3.9 ms, longest 244 ms
+      15 to 20 s after that               1766 commits, median 2.7 ms, 99% under 4.0 ms, longest 31 ms
+ok    the standby sleeps now: yes
+      30 s later, asleep                  1591 commits, median 2.9 ms, 99% under 5.0 ms, longest 278 ms
+round 2, from 09:01:20: the standby is new, has caught up and falls asleep
+      0 to 5 s after that                 1336 commits, median 2.7 ms, 99% under 7.5 ms, longest 285 ms
+      5 to 10 s after that                 519 commits, median 2.9 ms, 99% under 261.7 ms, longest 573 ms
+      10 to 15 s after that               1749 commits, median 2.7 ms, 99% under 3.6 ms, longest 233 ms
+      15 to 20 s after that               1782 commits, median 2.7 ms, 99% under 4.1 ms, longest 6 ms
+ok    the standby sleeps now: yes
+      30 s later, asleep                  1653 commits, median 2.7 ms, 99% under 4.6 ms, longest 327 ms
+round 3, from 09:02:47: the standby is new, has caught up and falls asleep
+      0 to 5 s after that                 1400 commits, median 2.6 ms, 99% under 6.9 ms, longest 347 ms
+      5 to 10 s after that                 583 commits, median 2.6 ms, 99% under 209.0 ms, longest 680 ms
+      10 to 15 s after that               1735 commits, median 2.7 ms, 99% under 3.7 ms, longest 254 ms
+      15 to 20 s after that               1836 commits, median 2.6 ms, 99% under 3.8 ms, longest 26 ms
+ok    the standby sleeps now: yes
+      30 s later, asleep                  1671 commits, median 2.7 ms, 99% under 4.6 ms, longest 340 ms
+ASLEEP DONE
+=== end of output
+ended:        2026-12-31T09:03:54.257Z
+exit code:    0

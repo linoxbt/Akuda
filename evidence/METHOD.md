@@ -32,7 +32,8 @@ In Phase 11 the servers were deleted and made again many times. Google's quota l
 
 The unit test `TestAutoMakesTheStandbyReady` was corrected after `198e1dd`, together with
 documents and demo scripts. No program changed, so the recordings on servers stay those of
-`198e1dd`. In F10 of Phase 11 the old server was started again by hand, with `gcloud`. One
+`198e1dd`. The test of commits while the copy falls asleep was added then. It ran the
+programs of `198e1dd` too, with the slower disk on the first server. In F10 of Phase 11 the old server was started again by hand, with `gcloud`. One
 recording of power cuts was stopped by hand before its first result, and is not kept.
 
 Before that last group, both servers got all updates of Ubuntu and were restarted, see [the failed runs](README.md#runs-that-failed).

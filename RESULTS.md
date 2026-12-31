@@ -254,7 +254,13 @@ client was a third computer. Medians, with the range in brackets:
 | `pgbench`, average time of a transaction | 16.1 ms (16.1 to 16.2) | **21.1 ms** (19.3 to 22.8) |
 
 **So a client that writes one row after the other gets about a quarter as many done.** The second
-server had a slow disk, 500 GB `pd-standard`. A faster one may cost less, and we did not measure it.
+server had a slow disk, 500 GB `pd-standard`. With the faster one, `pd-balanced`, a commit took
+[about as long](evidence/phase-11/asleep.txt), 2.7 to 2.9 ms. `pgbench` was not measured with it.
+
+**While the copy falls asleep, commits are much slower for some seconds.** That happens at most 6
+times a day. In [three runs](evidence/phase-11/asleep.txt) 99% of the commits in the worst 5 seconds
+took under **209 to 440 ms**, and the longest one 680 ms. virtax writes the copy's memory to the same
+disk on which the second server confirms.
 
 **What it gives.** The first server's power was cut under a writing client. All times in seconds:
 

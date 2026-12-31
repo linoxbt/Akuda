@@ -55,6 +55,7 @@ It is off unless you switch it on, and then these come with it:
 - **It can guess wrong.** If only the network between the two servers is away for 6 seconds, it takes over although the first one lives. That costs a switch, and no confirmed write. Switch it off before you restart the first server.
 - **It needs the bucket to decide.** If the second server cannot reach the bucket, no takeover begins.
 - **Whoever has the bucket's key can mislead a takeover.** The note that commits wait is in the database's record there. A false one is refused or warned about, but it can hold up a takeover.
+- **Commits are slower for some seconds while the copy falls asleep**, at most 6 times a day. virtax then writes its memory to the disk on which the second server confirms each commit. In [three runs](../evidence/phase-11/asleep.txt) 99% of the commits in the worst 5 seconds took under 209 to 440 ms in place of about 5, and the longest one 680 ms.
 - **A sleeping copy costs storage.** Each sleep keeps about 0.26 GiB of virtax's pool until the copy is removed. It sleeps at most 6 times a day, and stays awake once less than 35% of the pool is free.
 - **Tried only with two servers in one Google Cloud zone**, and databases of 1 CPU and 1 GB of memory. Farther apart, every commit takes longer.
 

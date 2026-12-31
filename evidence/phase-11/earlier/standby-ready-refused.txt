@@ -1,0 +1,35 @@
+test:         TestAutoMakesTheStandbyReady as it was before, on a network that refuses: it fails there
+command:      old=$(mktemp -d); git show 198e1dd:internal/standby/standby_test.go >$old/old_test.go; echo "{\"Replace\": {\"$PWD/internal/standby/standby_test.go\": \"$old/old_test.go\"}}" >$old/overlay.json; test/any-network.sh -overlay $old/overlay.json -run TestAutoMakesTheStandbyReady ./internal/standby
+directory:    the root of the repo
+commit:       7bf421c772c2a502914065d69bf22b316e54df6c
+virtax:       vx 0.1.23, built from 5e2917f343511869346a308d7e0c051f359caeeb.
+nodes:        ctl-0 build 517bf4dd52412aa4, worker-0 build 517bf4dd52412aa4, ingress-0 build 517bf4dd52412aa4
+system:       Ubuntu 26.04.1 LTS, kernel 7.0.0-1022-gcp, 4 CPUs, n2-standard-4
+go:           go1.27.5
+gateway:      commit 143d0719e3c4, sha256 8a1343542853bff5..., as it runs on the server
+akuda:        commit 8c6515911e30 with uncommitted changes, sha256 6aa94a0b160bf73c...
+akuda-wal:    commit 8c6515911e30 with uncommitted changes, sha256 c26d36fca8f84a99...
+akuda-guest:  commit 8c6515911e30 with uncommitted changes, sha256 7f2e1287211064c4...
+writer:       commit 8c6515911e30 with uncommitted changes, sha256 20e04cf117715356...
+wal-g:        wal-g version v3.0.10 c4f30d4 2026.11.17_20:44:42 PostgreSQL
+postgres:     postgres:17.12-trixie
+started:      2026-12-31T08:55:29.228Z
+=== output, stdout and stderr
+=== network: none
+a connection to 192.0.2.1 ends with curl's code 7 (7 is refused or no way there, 28 no answer)
+ok  	github.com/linoxbt/akuda/internal/standby	3.507s
+=== network: refuses
+a connection to 192.0.2.1 ends with curl's code 7 (7 is refused or no way there, 28 no answer)
+--- FAIL: TestAutoMakesTheStandbyReady (3.50s)
+    auto.go:158: watching the first server of shop, 192.0.2.1
+    standby_test.go:307: did [], context deadline exceeded
+FAIL
+FAIL	github.com/linoxbt/akuda/internal/standby	3.509s
+FAIL
+=== network: silent
+a connection to 192.0.2.1 ends with curl's code 28 (7 is refused or no way there, 28 no answer)
+ok  	github.com/linoxbt/akuda/internal/standby	3.508s
+ANY NETWORK FAIL
+=== end of output
+ended:        2026-12-31T08:55:43.158Z
+exit code:    1
