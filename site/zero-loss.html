@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zero loss - Akuda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A second server confirms every write before your app does. When the first one dies, it takes over by itself, and no confirmed write is lost.">
+<meta property="og:title" content="Akuda: with a second server, no confirmed write is lost">
+<meta property="og:description" content="A second server confirms every write before your app does. When the first one dies, it takes over by itself, and no confirmed write is lost.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="go" viewBox="0 0 18 18"><path d="M5 13L13 5M6.5 5H13v6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="1" y="1" width="10" height="10" rx="2"/><rect x="1" y="13" width="10" height="10" rx="2"/><rect x="13" y="13" width="10" height="10" rx="2"/></g><rect x="13" y="1" width="10" height="10" rx="2" fill="var(--lost)"/></svg>Akuda</a>
+  <nav aria-label="Main"><a href="how-it-works.html">How it works</a><a href="zero-loss.html" aria-current="page">Zero loss</a><a href="forks.html">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <div class="acts"><button class="icon" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 10.6A6.5 6.5 0 0 1 7.4 3a6.5 6.5 0 1 0 7.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button><a class="gh" href="https://github.com/linoxbt/Akuda">GitHub</a><a class="btn dark" href="guide.html">Quick start</a><details class="menu" id="menu"><summary class="icon" aria-label="Menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6h12M3 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="zero-loss.html" aria-current="page">Zero loss</a><a href="forks.html">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a><a href="https://github.com/linoxbt/Akuda">GitHub</a></div></details></div>
+</div></header>
+
+<main id="main">
+<div class="band phead"><section class="rail"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="say"><h1 class="rv">The first server dies. <em>The second one has it all.</em></h1><p class="lead rv" style="--w8:90ms">With one server, Akuda can lose the last few seconds. Add a second one, and no write that your app was told is saved gets lost. The second server takes over by itself.</p></div>
+  <div class="flow rv" style="--w8:160ms">
+    <div><b>Your app</b><span>Sends a write, and waits.</span></div><i class="lane" aria-hidden="true"></i>
+    <div><b>First server</b><span>Runs the database. Passes the write on before it answers.</span></div><i class="lane" aria-hidden="true"></i>
+    <div><b>Second server</b><span>Puts the write on its own disk, and says so.</span></div><i class="lane" aria-hidden="true"></i>
+    <div class="ok"><b>Saved</b><span>Only now does your app hear it.</span></div>
+  </div>
+</section></div>
+
+<div class="band tint"><section class="rail" id="cut">
+  <div class="head"><h2 class="rv">From the power cut to the next saved write in 9.8 seconds</h2><p class="lead rv">We cut the first server&rsquo;s power while a client was writing. Nobody typed anything after that.</p></div>
+  <div class="time cut grow rv" role="img" aria-label="About 6 seconds without an answer, 2.2 seconds for the takeover, 1.6 seconds until the client's next write is confirmed">
+    <div style="flex:60 1 0"><i></i><b>6.0 s</b><span>No answer from the first server</span></div><div class="hit" style="flex:22 1 0"><i></i><b>2.2 s</b><span>Takeover</span></div><div style="flex:16 1 0"><i></i><b>1.6 s</b><span>Until the next write</span></div>
+  </div>
+  <div class="stage" style="margin-top:56px"><div class="glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="card win rv"><div class="wbar"><u></u><u></u><u></u><span>The second server&rsquo;s log, shortened</span><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/auto-cuts-1.txt#L31">Full output</a></div><pre class="solo fold" tabindex="0">10.132.0.44 has <s>not answered for 2.0 s</s>, so the standby is made ready
+10.132.0.44 has <s>not answered for 6.0 s</s>, to 24 probes. Taking zl-cut-1 over
+from now on this server confirms nothing for the old one
+the standby has everything up to 0/703EAD8, and is promoted
+zl-cut-1 <em>runs on this server now</em>
+
+confirmed writes        440
+confirmed writes lost   <em>0</em>
+holes                   <em>0</em></pre></div></div>
+  <div class="facts"><p class="rv"><b class="num">0 of 49,824</b>confirmed writes lost, in 58 power cuts</p><p class="rv" style="--w8:90ms"><b class="num">12.2 s at worst</b>and 9.8 s in the middle, in 25 cuts where nobody typed anything</p><p class="rv" style="--w8:180ms"><b class="num">0 of 30</b>false alarms made it take over</p></div>
+</section></div>
+
+<div class="band"><section class="rail" id="how">
+  <div class="head"><h2 class="rv">What a takeover does, in order</h2><p class="lead rv">Between takeovers the copy sleeps, as a hibernated virtax machine. It wakes now and then to catch up.</p></div>
+  <ol class="order"><li class="rv"><b>Notice the silence</b><span>No ping and no connection is answered for 6 seconds.</span></li><li class="rv"><b>Shut the first server out</b><span>From now on the second server confirms nothing for it. This is written to disk before anything else happens.</span></li><li class="rv"><b>Wake the copy</b><span>It replays the last changes that the second server received.</span></li><li class="rv"><b>Become the database</b><span>Your app&rsquo;s connection line names both servers, so it finds the new one by itself.</span></li></ol>
+</section></div>
+
+<div class="band tint"><section class="rail" id="never">
+  <div class="head"><h2 class="rv">Two servers never both say &ldquo;saved&rdquo;</h2></div>
+  <ul class="three"><li class="rv"><b>A wrong guess is safe</b>The first server cannot confirm a write without the second one. We cut only the network between them, and it confirmed <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/wrong-guess.txt#L54">0 of 28 tries</a>.</li><li class="rv" style="--w8:90ms"><b>An interrupted takeover goes on</b>We killed it, or reset its server, <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/kills.txt">at every step</a>. It finished in 24 of 24 tries.</li><li class="rv" style="--w8:180ms"><b>A fork cannot pretend</b>It wakes up with the open connection, and still cannot use it. We made 40 forks, 20 <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/forks-on.txt">with the guest service</a> and 20 <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/forks-off.txt">without it</a>. None got a false &ldquo;saved&rdquo;.</li></ul>
+</section></div>
+
+<div class="band"><section class="rail" id="price">
+  <div class="head"><h2 class="rv">What it costs</h2><p class="lead rv">Every write waits for another computer. These are medians of 3 runs, with both servers in one Google Cloud zone.</p></div>
+  <table class="tbl stack rv"><thead><tr><th></th><th>One server</th><th>With the second one</th></tr></thead><tbody><tr><td>One write</td><td data-l="One server">0.68 ms</td><td data-l="With the second one">2.83 ms</td></tr><tr><td>99 of 100 writes are faster than</td><td data-l="One server">1.51 ms</td><td data-l="With the second one">4.74 ms</td></tr><tr><td><code>pgbench</code>, 8 clients</td><td data-l="One server">496 transactions a second</td><td data-l="With the second one">380 transactions a second</td></tr></tbody></table>
+  <p class="note"><a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/price.txt#L30">Every run</a></p>
+</section></div>
+
+<div class="band tint"><section class="rail" id="care">
+  <div class="head"><h2 class="rv">Know this before you switch it on</h2></div>
+  <dl class="limits two"><div class="rv"><dt>Writes stop without the second server</dt><dd>If it is down, nothing is confirmed until it is back or you switch the mode off.</dd></div><div class="rv"><dt>A server that still answers is not taken over</dt><dd>If only its database has stopped, type <code>akuda takeover</code>. One dying server went on answering, and clients waited <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/deleted-load.txt#L65">98.8 seconds</a>.</dd></div><div class="rv"><dt>After a takeover the mode is off</dt><dd>Give the database another second server, and switch it on again.</dd></div><div class="rv"><dt>If both die at once, the bucket is left</dt><dd>Then you restore from it, and lose the last seconds: <a href="https://github.com/linoxbt/Akuda/blob/main/evidence/phase-11/deleted-both.txt#L46">4.18 seconds</a> in our test.</dd></div></dl>
+  <p class="note"><a href="limits.html#second">All limits of this mode</a></p>
+  <div class="row rv" style="margin-top:36px"><a class="btn dark" href="guide.html#second">Switch it on, step by step</a></div>
+</section></div>
+
+<div class="band next"><a class="rail" href="forks.html"><span>Next</span><b>Forks</b><p>Copy a running database to test on, without risking its backups.</p><svg aria-hidden="true"><use href="#go"/></svg></a></div>
+</main>
+<footer class="rail foot">
+  <div><a class="brand" href="index.html">Akuda</a><p>Lose the server. Keep the database.</p></div>
+  <nav aria-label="Pages"><b>Pages</b><a href="how-it-works.html">How it works</a><a href="zero-loss.html">Zero loss</a><a href="forks.html">Forks</a><a href="agents.html">AI agents</a><a href="tests.html">Tests</a><a href="limits.html">Limits</a><a href="guide.html">Guide</a></nav>
+  <nav aria-label="Project"><b>Project</b><a href="https://github.com/linoxbt/Akuda">Source code</a><a href="https://github.com/linoxbt/Akuda#scorecard">Scorecard</a><a href="https://github.com/linoxbt/Akuda/blob/main/RESULTS.md">Benchmarks</a><a href="https://github.com/linoxbt/Akuda/blob/main/docs/SPEC.md">Design</a></nav>
+  <nav aria-label="Built with"><b>Built with</b><a href="https://docs.virtax.dev">virtax</a><a href="https://www.postgresql.org">PostgreSQL</a><a href="https://github.com/wal-g/wal-g">WAL-G</a><a href="https://developers.cloudflare.com/r2/">Cloudflare R2</a></nav>
+  <p class="legal">MIT licence, © 2026 linoxbt. An independent project, not affiliated with virtax, PostgreSQL or Cloudflare.</p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
