@@ -2,7 +2,7 @@
 
 Everything we know that Akuda does not do, does badly, or has not been tested for. The [README](../README.md#limits) has the eight that matter most.
 
-- **The last seconds are lost.** Writes that were not archived when the server died are gone: 8.1 seconds at most in 19 recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](../demo).
+- **The last seconds are lost.** Writes that were not archived when the server died are gone: 8.1 seconds at most in 23 recorded runs, with small rows, and 10.7 and 10.9 seconds in two rehearsals of the [demo](../demo).
 - **During a bulk load it is more than a minute.** A server deleted in the middle of a 5 GB load lost [69 s of writes](../evidence/phase-9/bulk-load.txt), 2,330 of the 3,500 MB loaded so far among them, with 0 holes. It was [76 s](../evidence/phase-8/bulk-load.txt) before uploads became [about a third faster](../RESULTS.md#pushing-wal-faster). The later it dies the more is lost: after 5 GB in 276 s, about 3 GB was not in the bucket yet and needed [268 s more](../evidence/phase-5/bench-5gb.txt#L24), measured with the slower uploads. `akuda status` shows how far behind it is, but it still says PROTECTED until that is 60 s.
 - **When virtax's storage pool is full, Postgres stands still with no error.** All databases on a server share one pool. When it has almost no room left, their writes wait, without a message from Postgres: in [one of our tests](../evidence/phase-8/earlier/wal-pushes-pool-full.txt) for over an hour. They go on when a disk you no longer need is removed. Akuda does not watch the pool, so look yourself, before a big load and from time to time. `worker-0` is the server's name in `vx node list`:
 

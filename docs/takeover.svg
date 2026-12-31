@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 366" width="940" height="366" role="img" aria-label="The recorded output of F11: the power of the first server is cut 13 times, the second server takes over without a command, and 0 of 6958 confirmed writes are lost">
+<rect width="940" height="366" rx="10" fill="#0d1117" stroke="#30363d"/>
+<text x="22" y="28" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#e6edf3">F11: the first server loses its power, and the second one takes over by itself</text>
+<line x1="0" x2="940" y1="42" y2="42" stroke="#30363d"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14">
+<text x="72.7" y="66" fill="#e6edf3" xml:space="preserve" textLength="422.5" lengthAdjust="spacingAndGlyphs">watching the first server of zl-cut-1, 10.132.0.44</text>
+<text x="72.7" y="87" fill="#e6edf3" xml:space="preserve" textLength="574.6" lengthAdjust="spacingAndGlyphs">10.132.0.44 has not answered for 2.0 s, so the standby is made ready</text>
+<text x="72.7" y="108" fill="#e6edf3" xml:space="preserve" textLength="625.3" lengthAdjust="spacingAndGlyphs">10.132.0.44 has not answered for 6.0 s, to 24 probes. Taking zl-cut-1 over</text>
+<text x="72.7" y="129" fill="#e6edf3" xml:space="preserve" textLength="845.0" lengthAdjust="spacingAndGlyphs">from now on this server confirms nothing for the old one. The last WAL is in 00000001000000000000...</text>
+<text x="72.7" y="150" fill="#e6edf3" xml:space="preserve" textLength="498.5" lengthAdjust="spacingAndGlyphs">the standby has everything up to 0/703EAD8, and is promoted</text>
+<text x="72.7" y="171" fill="#e6edf3" xml:space="preserve" textLength="845.0" lengthAdjust="spacingAndGlyphs">zl-cut-1 runs on this server now: machine mch_e915acb3e2b8ae9a07a1, lineage lin_01MB5BS8ZXC5H3S1G...</text>
+<text x="22.0" y="192" fill="#8b949e" xml:space="preserve" textLength="25.3" lengthAdjust="spacingAndGlyphs">...</text>
+<text x="22.0" y="213" fill="#8b949e" xml:space="preserve" textLength="118.3" lengthAdjust="spacingAndGlyphs">--- all rounds</text>
+<text x="22.0" y="234" fill="#e6edf3" xml:space="preserve" textLength="388.7" lengthAdjust="spacingAndGlyphs">power cuts                                  13</text>
+<text x="22.0" y="255" fill="#e6edf3" xml:space="preserve" textLength="405.6" lengthAdjust="spacingAndGlyphs">confirmed writes                            6958</text>
+<text x="22.0" y="276" fill="#ffd479" xml:space="preserve" textLength="380.2" lengthAdjust="spacingAndGlyphs">confirmed writes lost                       0</text>
+<text x="22.0" y="297" fill="#ffd479" xml:space="preserve" textLength="380.2" lengthAdjust="spacingAndGlyphs">holes                                       0</text>
+<text x="22.0" y="318" fill="#ffd479" xml:space="preserve" textLength="591.5" lengthAdjust="spacingAndGlyphs">from the cut to the first new write         median 9.8 s, worst 12.2 s</text>
+<text x="22.0" y="339" fill="#7ee787" xml:space="preserve" textLength="126.7" lengthAdjust="spacingAndGlyphs">POWER CUTS PASS</text>
+</g>
+</svg>

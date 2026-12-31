@@ -2,7 +2,7 @@
 """Draws the README's pictures from the recorded outputs, as text in a terminal
 window. Every line is a line of the recording; "..." marks what is left out.
 
-usage: scripts/pictures.py            writes docs/recovery.svg and docs/fork.svg
+usage: scripts/pictures.py            writes docs/recovery.svg, docs/fork.svg and docs/takeover.svg
 """
 import os
 from html import escape
@@ -23,7 +23,7 @@ def colour(line):
     s = line.strip()
     if s.startswith("$"): return "#79c0ff"
     if s.endswith("PASS") or s.startswith("ok"): return "#7ee787"
-    if s.startswith(("rows lost", "seconds lost", "holes", "all, from")): return "#ffd479"
+    if s.startswith(("rows lost", "confirmed writes lost", "from the cut", "seconds lost", "holes", "all, from")): return "#ffd479"
     return "#8b949e" if s == "..." or s.startswith("---") else "#e6edf3"
 
 def draw(name, title, label, rows):
@@ -47,3 +47,6 @@ draw("recovery.svg", "F8: the server is deleted, and a brand-new one takes over"
 draw("fork.svg", "F2: a fork under load tries to write to its parent's backups", "The recorded output of F2: the fork's writes to its parent's archive are refused with 403, and the parent is restored with 0 rows lost and 0 holes",
      list(lines("evidence/phase-10/f2.txt", "$ akuda fork", "ok    akuda fork", "machine", None, "--- the fork tries to write", "$ akuda-wal push", "ok    exit code: 1", None, "ok    a direct PUT of a new", "ok    a direct PUT over",
                 "what the gateway logged", "2 get_object", "2 put_object", None, "ok    writes from the fork", None, "ok    akuda restore --latest, of the parent", None, "rows lost", "seconds lost", "holes", None, "F2 PASS")))
+draw("takeover.svg", "F11: the first server loses its power, and the second one takes over by itself", "The recorded output of F11: the power of the first server is cut 13 times, the second server takes over without a command, and 0 of 6958 confirmed writes are lost",
+     list(lines("evidence/phase-11/auto-cuts-1.txt", "watching the first server", "10.132.0.44 has not answered for 2.0 s", "10.132.0.44 has not answered for 6.0 s", "from now on this server confirms nothing", "the standby has everything", "zl-cut-1 runs on this server", None,
+                "--- all rounds", "power cuts", "confirmed writes", "confirmed writes lost", "holes", "from the cut to the first new write", "POWER CUTS PASS")))

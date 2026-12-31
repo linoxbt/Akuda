@@ -614,7 +614,6 @@ The project is alive if a database restores onto an empty server by the end of D
 
 **Dec 26, 2026 Prove the ground**
 
-- [ ] Read vxpg’s README for S3 backup or point-in-time restore
 - [x] Server up, virtax installed, T1 to T6 run and results written down
 
 **Dec 27, 2026 Data leaves the server**

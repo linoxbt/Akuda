@@ -4,27 +4,46 @@
 
 **Lose the server. Keep the database.**
 
-Your Postgres server dies. One command brings the database back, normally with only seconds lost, or at any second you choose. A copy of it can never damage its backups.
+Your Postgres server dies. Akuda brings the database back in one of two ways, and you choose:
 
-**With a second server, no confirmed write is lost when the first one dies**, and the second one takes over by itself. That is [an option](#the-zero-loss-mode-a-second-server-that-confirms), off unless you want it.
+- **With a second server, it takes over by itself.** In 58 power cuts, **0 of 49,824 confirmed writes were lost**, and nobody typed a command in 33 of them. This is [the zero-loss mode](#the-zero-loss-mode-a-second-server-that-confirms), and it is off until you switch it on.
+- **With one server, one command rebuilds it** from your own Cloudflare R2 bucket, normally with only seconds lost, or at any second you choose:
 
 ```bash
 akuda restore shop --latest --kit shop.recovery.json --from 203.0.113.7/32
 ```
 
-Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev), for people who run a database on a server of their own. It sends every change, encrypted, to your own Cloudflare R2 bucket.
+And a copy of the database can never damage its backups. That is harder than it sounds on [virtax](https://docs.virtax.dev), which can copy a running machine, memory and keys included: [the hard part](#the-hard-part-a-copy-that-believes-it-is-the-original).
 
-**[Watch it, 2:35](https://youtu.be/9uapHNQnhT4)** (recorded before TLS was added) · **[Website and guide](https://akuda-postgres.netlify.app)** · **[Every test result](evidence/README.md)** · **[Benchmarks](RESULTS.md)** · **[Design](docs/SPEC.md)**
+Akuda is self-hosted managed Postgres on virtax, for people who run a database on servers of their own.
 
-![The recorded output of F8: the server is deleted, and the database is back on a new one with 6.26 s lost and 0 holes](docs/recovery.svg)
+**[Watch it, 2:35](https://youtu.be/9uapHNQnhT4)** (recorded before the zero-loss mode) · **[Website and guide](https://akuda-postgres.netlify.app)** · **[Every test result](evidence/README.md)** · **[Benchmarks](RESULTS.md)** · **[Design](docs/SPEC.md)**
 
-*30 December 2026: Google Cloud deleted a server, disk and all, while a client was writing to its database. A new, empty server, set up with one line, had the database back, checked, 321 seconds after we ordered it.*
+![The recorded output of F11: the power of the first server is cut 13 times, the second server takes over without a command, and 0 of 6958 confirmed writes are lost](docs/takeover.svg)
+
+*31 December 2026: we cut the first server's power while a client was writing. [The whole recording](evidence/phase-11/auto-cuts-1.txt), and [what this mode costs](RESULTS.md#what-the-zero-loss-mode-costs).*
 
 **On this page:** [Scorecard](#scorecard) · [The proof](#the-proof-a-deleted-server-and-its-database-on-a-new-one) · [The problem](#the-problem) · [The hard part](#the-hard-part-a-copy-that-believes-it-is-the-original) · [What Akuda joins together](#what-akuda-joins-together) · [Who it is for](#who-it-is-for) · [Quick start](#quick-start) · [For AI agents](#for-ai-agents) · [Commands](#commands) · [How it works](#how-it-works) · [Zero-loss mode](#the-zero-loss-mode-a-second-server-that-confirms) · [Failure tests](#tested-by-breaking-it) · [Benchmarks](#benchmarks) · [What went wrong](#what-went-wrong-and-what-we-did) · [Security](#who-can-do-what) · [Limits](#limits) · [Check it yourself](#check-it-yourself)
 
 ## Scorecard
 
 **35 ✅ proven · 5 ⚠️ works, with a cost · 3 ❌ not there yet.** Failure tests: **20 of 20 passed**, on real virtax servers and a real R2 bucket. Every ✅ links to a recording with its command, commit and exit code.
+
+| | What we want | What we got | Score | Proof |
+| --- | --- | --- | --- | --- |
+| Confirmed writes lost when the first server loses its power | 0 | **0 of 49,824**, in 58 power cuts, with 0 holes | ✅ | [by itself](evidence/phase-11/auto-cuts-1.txt#L61), [by command](evidence/phase-11/cuts-1.txt#L48) |
+| From the power cut to the next confirmed write, and nobody types anything | Under 15 s | **9.8 s** in the middle and **12.2 s** at worst, in 25 cuts | ✅ | [1](evidence/phase-11/auto-cuts-1.txt), [2](evidence/phase-11/auto-cuts-2.txt) |
+| Both servers run, and only the network between them is cut | They never both confirm | The first one confirmed **0 of 28** tries | ✅ | [wrong guess](evidence/phase-11/wrong-guess.txt#L55) |
+| Writes by a fork that reach the original's backups | 0 | **0**, with the original's identity and key | ✅ | [F2](evidence/phase-11/f2.txt#L70) |
+| The server is deleted, and the database is back on a new one | It works, by the written steps | **249 to 321 s** from no server to a checked database, in 6 passing runs | ✅ | [loss](evidence/phase-10/f8-part-1.txt), [recovery](evidence/phase-10/f8-part-2.txt) |
+| Holes in restored data | 0 | **0** in 135 checked restores | ✅ | `make evidence` |
+| One line sets up a clean server | It works as written | Ready in **173 s**, **208 s** and **245 s** | ✅ | [install](evidence/phase-10/install.txt), [newest F8](evidence/phase-11/f8-part-2.txt#L306), [F8 before](evidence/phase-10/f8-part-2.txt#L306) |
+| What a commit costs | Little | **2.8 ms instead of 0.7**, and `pgbench` does **23% less** | ⚠️ | [price](evidence/phase-11/price.txt#L39) |
+| Writes lost when the server dies in the middle of a 5 GB import | Under 15 s | **69 s.** The uploads fall behind | ⚠️ | [bulk load](evidence/phase-9/bulk-load.txt) |
+| A warning when virtax's storage pool is full | A warning | Postgres stands still with no error | ❌ | [seen in a test](evidence/phase-8/earlier/wal-pushes-pool-full.txt) |
+
+<details>
+<summary><b>All 43 lines, each with its proof</b></summary>
 
 | | What we want | What we got | Score | Proof |
 | --- | --- | --- | --- | --- |
@@ -79,9 +98,15 @@ Akuda is self-hosted managed Postgres on [virtax](https://docs.virtax.dev), for 
 | A warning when virtax's storage pool is full | A warning | Postgres stands still with no error | ❌ | [seen in a test](evidence/phase-8/earlier/wal-pushes-pool-full.txt) |
 | Databases over 5 GB, and servers other than Google Cloud | Tested | Not tested | ❌ | [limits](docs/LIMITS.md) |
 
+</details>
+
 The [full results page](evidence/README.md) has every test, every benchmark and every failed run.
 
 ## The proof: a deleted server, and its database on a new one
+
+Google Cloud deleted a server, disk and all, while a client was writing to its database. A new, empty server, set up with one line, had the database back, checked, 321 seconds after we ordered it.
+
+![The recorded output of F8: the server is deleted, and the database is back on a new one with 6.26 s lost and 0 holes](docs/recovery.svg)
 
 Every step is a line in a recording. All times are UTC, on 30 December 2026.
 
